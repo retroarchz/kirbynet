@@ -35,9 +35,8 @@ O que faz
   quadro a quadro). Listas de variantes copiadas para 0x08F42000 com as novas no fim; ponteiros das duas em
   gSpriteTables->anims (0x084493B4 / 0x084493B8) trocados. 41 = danca (cambalhota com o corte dourado, giro da
   capa com os rastros rosa x2, floreio; pose final em laco). A PEDIDO DO USUARIO (28/11) a 41 nao tem mais as
-  fintas: ele fica PARADO, de pe, com a espada para cima na mao (quadro 0 da 0x390 e da 0x391) a danca toda
-  (DANCE_SEQ = [], DANCE_HOLD = (0, 0)); sem floreio para desfazer, a 42 e so 2 quadros e vem o mesmo sumico
-  (a capa fecha, bolinha, some). A pose do fim do floreio (29/13) NAO serve: a espada fica esticada e solta.
+  fintas: a danca toda ele fica ENROLADO NA CAPA, nos 5 primeiros quadros da 29 (66..70) indo e voltando, SEM
+  espada (variantes >= 36 nao desenham a 0x391); a 42 e so 2 quadros e a 43 vira a bolinha (fim da 35) e some.
   (Tentativas rejeitadas: capa desenhada balancando, fade com transparencia, quadros novos.) Quando a danca do Kirby acaba (flags & 2, ~150
   quadros): 42 = floreio ao contrario (com a espada), 43 = se enrola na capa sem a espada (29 ao contrario),
   vira bolinha (fim da 35) e some pouco antes de a tela escurecer. 0x0203FFC0 + jogador: 0 = 41/42, 1 = 43,

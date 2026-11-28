@@ -363,10 +363,7 @@ def hook():
     a.pool()
     # --- espada (só com a habilidade Sword e variante do Meta Knight) ---
     a.label('sword')
-    a.movh('r1', 'r9'); a.cmpi('r1', 36); a.bc('lo', 'swok')                     # 0..35: a 0x391 tem igual
-    a.cmpi('r1', DANCE_POSE); a.bfar('lo', 'disp')                               # 36..40: sem espada
-    a.cmpi('r1', VANISH_POSE); a.bfar('hi', 'disp')                              # 43 (capa) e 0xFF (Kirby)
-    a.label('swok')
+    a.movh('r1', 'r9'); a.cmpi('r1', 36); a.bfar('hs', 'disp')                   # 0xFF (Kirby), sem espada e vitória
     a.ldr_lit('r2', 0x103); a.ldrb_r('r2', 'r4', 'r2'); a.cmpi('r2', SWORD); a.bfar('ne', 'disp')
     a.mov('r0', 0x28); a.alu('mul', 'r0', 'r5')
     a.ldr_lit('r3', SWSH); a.add_r('r3', 'r3', 'r0')                             # r3 = sombra da espada
@@ -666,12 +663,12 @@ CAMBALHOTA = [((12, i), 3) for i in range(7)]
 GIRO = [((22, i), d) for i, d in enumerate([4, 2, 3, 3, 3, 3, 2, 2, 3, 8])]
 FLOREIO = [((29, i), d) for i, d in zip(range(8, 14), [4, 3, 3, 3, 3, 10])]
 # ~130 quadros de movimento (a dança do Kirby dura ~150) e depois a pose final parada em laço
-# a pedido do usuário: sem as fintas, ele fica PARADO na pose final desde o começo (o sumiço igual)
-DANCE_SEQ = []
-DANCE_HOLD = (0, 0)        # de pé, parado, com a espada para cima na mão (0x390 e 0x391 quadro 0)
-VANISH_SEQ = [((0, 0), 2)]                 # não há floreio para desfazer: vai direto para a capa (43)
-CAPE_SEQ = ([((29, 7), 10)] + [((29, i), 4) for i in range(6, -1, -1)] +
-            [((35, i), d) for i, d in zip(range(16, 23), [4, 4, 4, 3, 3, 4, 6])])
+# a pedido do usuário (28/11): a dança toda ele fica ENROLADO NA CAPA, nos 5 primeiros quadros da 29 (66..70), indo
+# e voltando (a capa mexe sem pular), SEM espada. No fim vira a bolinha (fim da 35) e some, como antes.
+DANCE_SEQ = [((29, i), 6) for i in (0, 1, 2, 3, 4, 3, 2, 1)]
+DANCE_LOOP = True
+VANISH_SEQ = [((29, 0), 2)]
+CAPE_SEQ = [((29, 0), 6)] + [((35, i), d) for i, d in zip(range(16, 23), [4, 4, 4, 3, 3, 4, 6])]
 
 
 def shows(anim, v):
@@ -685,10 +682,11 @@ def shows(anim, v):
     return pal, out
 
 
-def roteiro(anim, seq, hold=None):
+def roteiro(anim, seq, hold=None, loop=False):
     # seq: [((variante, posição), duração)]. Na espada, variante com um quadro só (0, 29) = o mesmo o tempo todo
     pal = shows(anim, 0)[0]
     b = bytearray(struct.pack('<iiHH', -2, pal[0], pal[1], pal[2]))
+    start = len(b) // 4
     last, ntiles = None, 0
     for (v, i), d in seq + ([(hold, 60)] if hold is not None else []):
         sh = shows(anim, v)[1]
@@ -696,15 +694,17 @@ def roteiro(anim, seq, hold=None):
         if t != last: b += struct.pack('<iiI', -1, *t); last = t
         ntiles = max(ntiles, t[1])
         b += struct.pack('<ii', d, f)
-    b += struct.pack('<ii', -3, 2) if hold is not None else struct.pack('<i', -4)   # volta 2 palavras: o último quadro
+    if loop: b += struct.pack('<ii', -3, len(b) // 4 - start)                    # volta ao começo (laço)
+    elif hold is not None: b += struct.pack('<ii', -3, 2)                        # volta 2 palavras: o último quadro
+    else: b += struct.pack('<i', -4)
     return bytes(b), ntiles
 
 
 def anim_patches():
     """[(deslocamento, bytes)] das listas novas e dos ponteiros trocados; e os blocos do corpo nas variantes 41..43."""
     from am import ANIMS, u32
-    body = [roteiro(MK_ANIM, DANCE_SEQ, DANCE_HOLD), roteiro(MK_ANIM, VANISH_SEQ), roteiro(MK_ANIM, CAPE_SEQ)]
-    sw = [roteiro(SW_ANIM, DANCE_SEQ, DANCE_HOLD), roteiro(SW_ANIM, VANISH_SEQ)]
+    body = [roteiro(MK_ANIM, DANCE_SEQ, loop=True), roteiro(MK_ANIM, VANISH_SEQ), roteiro(MK_ANIM, CAPE_SEQ)]
+    sw = [roteiro(SW_ANIM, [((0, 0), 60)], loop=True)] * 2      # a espada não é desenhada na vitória
     out, blob, at = [], bytearray(), ANIMLIST + 4 * 44 * 2
     lists = []
     for anim, n, news in ((MK_ANIM, 41, body), (SW_ANIM, 36, sw)):
