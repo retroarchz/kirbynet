@@ -689,13 +689,14 @@ def site3():
 # juntos quadro a quadro; duração em quadros do jogo. Usa a 29 (a capa se abrindo, 0..7, com a espada esticada
 # para o lado): 73/72 = parado com a capa balançando; 71..66 = a capa cobrindo (ao contrário). A 0x23 do jogo é ele
 # SEM máscara: não usar.
-# 41 = parado com a capa balançando (73 <-> 72 da 29), espada esticada para o lado (a 0x391 da 29); em laço
-BALANCO = [((29, 7), 12), ((29, 6), 8)]
+# 41 = parado com a capa balançando de leve: 0 (parado) -> 73 -> 72 (capa abanando) -> 73, em laço.
+# A espada é SEMPRE a da pose parada (0x391 v0: na mão); a da 29 fica esticada e solta, longe da mão.
+BALANCO = [((0, 0), 16), ((29, 7), 10), ((29, 6), 8), ((29, 7), 10)]
 DANCE_SEQ = BALANCO
-DANCE_LOOP = True
-VANISH_SEQ = BALANCO * 2 + [((29, 7), 6)]                                   # 42: ~46 quadros
-CAPE_SEQ = [((29, i), 4) for i in range(5, -1, -1)]                        # 43: se cobre (71 -> 66); fica na 66
+VANISH_SEQ = BALANCO[:2] + [((0, 0), 10), ((29, 7), 6), ((29, 6), 5), ((29, 5), 5)]   # 42: a capa vem cobrindo (71)
+CAPE_SEQ = [((29, i), 4) for i in range(4, -1, -1)]                        # 43: a capa fecha (70 -> 66); fica na 66
 CAPE_HOLD = (29, 0)
+SW_KEY = (0, 0)            # espada: o mesmo quadro (na mão) em toda a vitória
 
 
 def shows(anim, v):
@@ -716,6 +717,7 @@ def roteiro(anim, seq, hold=None, loop=False):
     start = len(b) // 4
     last, ntiles = None, 0
     for (v, i), d in seq + ([(hold, 60)] if hold is not None else []):
+        if anim == SW_ANIM: v, i = SW_KEY
         sh = shows(anim, v)[1]
         t, f = sh[min(i, len(sh) - 1)]
         if t != last: b += struct.pack('<iiI', -1, *t); last = t

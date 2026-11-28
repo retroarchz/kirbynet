@@ -33,9 +33,10 @@ O que faz
 - Danca da vitoria (poses 154..184 do Kirby, sub_0804C410): ele fica PARADO, de mascara, com a espada esticada e
   a capa balancando; quando a danca acaba se cobre com a capa e some aos poucos (transparencia). Variantes novas
   da 0x390 (corpo) e da 0x391 (espada, mesmo numero): listas copiadas para 0x08F42000 com as novas no fim,
-  ponteiros em gSpriteTables->anims (0x084493B4 / 0x084493B8) trocados. Quadros da 29 (a capa se abrindo):
-  41 = 73 <-> 72 em laco; 42 (quando flags & 2 do Kirby, fim da danca, ~150 q) = mais ~46 q balancando;
-  43 = 71 -> 66 (a capa cobre; sem espada) e fica na 66 enquanto some: corpo em OBJ semitransparente
+  ponteiros em gSpriteTables->anims (0x084493B4 / 0x084493B8) trocados. Corpo: 0 (parado) e quadros da 29 (a
+  capa se abrindo); espada SEMPRE a da pose parada (0x391 v0, na mao; a da 29 fica esticada e solta).
+  41 = 0 -> 73 -> 72 -> 73 em laco; 42 (quando flags & 2 do Kirby, fim da danca, ~150 q) = mais um balanco e a
+  capa vem cobrindo (72, 71); 43 = 70 -> 66 (a capa fecha; sem espada) e fica na 66 enquanto some: corpo em OBJ semitransparente
   (unk8 |= 0x80) e gBldRegs (0x030024E8) com 2o alvo BG0..3+fundo e BLDALPHA de 16/0 a 0/16 em 32 quadros;
   no fim devolve o bldCnt/bldAlpha guardados em 0x0203FFC8. 0x0203FFC0 + jogador: 0 = 41/42, 1 = 43,
   2 = sumiu (nao desenha mais ate sair da pose); 0x0203FFC4 + jogador = quadros do sumico. A 0x23 do jogo e
