@@ -30,4 +30,5 @@ function romMK(){
  g.press(K.SELECT,4,0); g.run(3); const depoisSel=tarefas();
  console.log('SELECT: habilidade logo depois', hab(), '| tarefas antes', antes, 'depois', depoisSel, '(estrela = +1 ou +2)');
  g.run(60); console.log('1 s depois do SELECT: habilidade', hab(), '(26 = espada de volta)'); foto('_fim');
+ g.run(180); foto('_fim3s');
 })().catch(e=>{ console.error(e); process.exit(1); });

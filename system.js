@@ -13,7 +13,7 @@ const SYSTEMS = {
     buttons: ["A", "B", "L", "R", "Start", "Select", "Cima", "Baixo", "Esquerda", "Direita", "Especial", "Cutter"],
     bit: { A: 1, B: 2, Select: 4, Start: 8, Direita: 16, Esquerda: 32, Cima: 64, Baixo: 128, R: 256, L: 512, Especial: 1024, Cutter: 2048 },
     kb: [
-      { A: "KeyZ", B: "KeyX", L: "KeyA", R: "KeyS", Start: "Enter", Select: "Backspace", Especial: "KeyC", Cutter: "Digit1",
+      { A: "KeyZ", B: "KeyX", L: "KeyA", R: "KeyS", Start: "Enter", Select: "Backspace", Especial: "KeyC", Cutter: "Numpad1",
         Cima: "ArrowUp", Baixo: "ArrowDown", Esquerda: "ArrowLeft", Direita: "ArrowRight" },
       { A: "Numpad1", B: "Numpad2", L: "Numpad7", R: "Numpad9", Start: "NumpadAdd", Select: "NumpadSubtract",
         Cima: "Numpad8", Baixo: "Numpad5", Esquerda: "Numpad4", Direita: "Numpad6" },

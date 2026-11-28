@@ -56,9 +56,10 @@ O que faz
   quadro): ele e o Meta Knight sem ter a Sapphire na colecao e sem a Collection Room, tambem em save novo/apagado.
   Nao da para escolher outra tinta com ele ligado. Como todo codigo: so sozinho ou "Mesmo PC" (no Mesmo PC vale para
   todos os GBAs daqui); em sala continua valendo escolher a Sapphire. Teste: teste/t_sempre.js (save vazio).
-- Tecla 1 = Cutter (botao "Cutter" do site, bit 0x800; o worker escreve 1 byte por jogador em 0x0203FFD0, so sozinho
+- Tecla 1 do teclado numerico (Numpad1) = Cutter (botao "Cutter" do site, bit 0x800; o worker escreve 1 byte por jogador em 0x0203FFD0, so sozinho
   ou "Mesmo PC": em sala o bit nao viaja). Na hora que aperta (0x0203FFD4 = quadro anterior), parado/andando/pulando
-  (pose <= 25), o Meta Knight ganha a habilidade 6 (sub_0806F260/sub_0806EFF8/sub_0806F288, como o jogo). Backspace:
+  (pose <= 25), o Meta Knight ganha a habilidade 6 (sub_0806F260/sub_0806EFF8/sub_0806F288, como o jogo) e o HUD
+  mostra "CUTTER" (sub_08035E28(6), so o jogador deste aparelho). Backspace:
   a Cutter some SEM estrela (hook3 tambem vale para a Cutter) e a espada volta sozinha (se nao estava guardada).
   Bumerangue azul so no Meta Knight: o comando de animacao -2 (paleta) das duas tabelas de comandos
   (0x08D5FDE4+4 -> 0x08F41B00, 0x08D6081C+4 -> 0x08F41B80) troca a paleta 139 pela BLUEPAL (0x08F4300C: os amarelos

@@ -51,6 +51,7 @@ AGAIN = 0x0203FFBC         # 4 bytes: 1 = apertou B de novo durante o corte da i
 CUTKEY = 0x0203FFD0        # 4 bytes: 1 = tecla 1 apertada agora
 CUTPREV = 0x0203FFD4       # 4 bytes: tecla 1 no quadro anterior (só ganha a Cutter na hora que aperta)
 CUTTER = 6                 # KIRBY_ABILITY_CUTTER
+HUD_NAME = 0x08035E28      # sub_08035E28(habilidade): nome da habilidade no HUD (só do jogador deste aparelho)
 # bumerangue da Cutter azul só no Meta Knight: o comando de animação "paleta" (-2) das duas tabelas de comandos
 # (gUnk_08D5FDE4 e 0x08D6081C) passa por HOOK11A/B: paleta 139 numa fileira 4..7 (objeto do jogador 0..3) de um
 # jogador Meta Knight -> carrega BLUEPAL (mesmas cores, os amarelos viram os azuis/lilases da paleta 442 dele)
@@ -279,6 +280,8 @@ def hook():
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_ANIMS | 1); a.bl('callr3')
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_PAL | 1); a.bl('callr3')
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_OBJ | 1); a.bl('callr3')
+    a.ldr_lit('r0', LOCAL); a.ldrb_i('r0', 'r0', 0); a.alu('cmp', 'r0', 'r5'); a.bc('ne', 'nocut')
+    a.mov('r0', CUTTER); a.ldr_lit('r3', HUD_NAME | 1); a.bl('callr3')        # avisa: "CUTTER" no HUD
     a.label('nocut')
     a.ldr_lit('r0', 0x103); a.ldrb_r('r0', 'r4', 'r0')
     a.ldr_lit('r2', PREVAB); a.strb_r('r0', 'r2', 'r5')
