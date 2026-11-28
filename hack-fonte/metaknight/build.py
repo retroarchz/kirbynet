@@ -112,6 +112,7 @@ SET_PAL = 0x0806EFF8       # paleta do chapéu
 SET_OBJ = 0x0806F288       # objeto da habilidade (a Sword cria o da espada)
 MK_ANIM, SW_ANIM = 0x390, 0x391
 MKPAL_ROM = 0x084BB0EC + 0x20 * 442   # paleta 442 (corpo do Meta Knight)
+SWORD_COPIA = 18           # KIRBY_ABILITY_SWORD (copiada de inimigo): desenhada igual à Master (mesmas poses e espada)
 SWORD = 26                 # habilidade da espada sacada: KIRBY_ABILITY_MASTER (segurar B carrega e solta a onda)
 GRANT = int(__import__('os').environ.get('MK_GRANT', SWORD))   # só para testes: dar outra habilidade
 NUM_HUMANS = 0x0203AD30    # gNumHumanPlayers
@@ -364,7 +365,9 @@ def hook():
     a.mov('r0', 0)                                                               # fora da tabela: parado
     a.label('idxok')
     a.ldr_lit('r1', MAPA)
-    a.ldr_lit('r2', 0x103); a.ldrb_r('r2', 'r4', 'r2'); a.cmpi('r2', SWORD); a.bc('ne', 'nosw')
+    a.ldr_lit('r2', 0x103); a.ldrb_r('r2', 'r4', 'r2'); a.cmpi('r2', SWORD); a.bc('eq', 'usesw')
+    a.cmpi('r2', SWORD_COPIA); a.bc('ne', 'nosw')                                # a Sword copiada também
+    a.label('usesw')
     a.ldr_lit('r1', MAPS)
     a.label('nosw')
     a.ldrb_r('r1', 'r1', 'r0')
@@ -417,7 +420,9 @@ def hook():
     # --- espada (só com a habilidade Sword e variante do Meta Knight) ---
     a.label('sword')
     a.movh('r1', 'r9'); a.cmpi('r1', 36); a.bfar('hs', 'disp')                   # 0xFF (Kirby), sem espada e vitória
-    a.ldr_lit('r2', 0x103); a.ldrb_r('r2', 'r4', 'r2'); a.cmpi('r2', SWORD); a.bfar('ne', 'disp')
+    a.ldr_lit('r2', 0x103); a.ldrb_r('r2', 'r4', 'r2'); a.cmpi('r2', SWORD); a.bc('eq', 'swlayer')
+    a.cmpi('r2', SWORD_COPIA); a.bfar('ne', 'disp')                              # Sword copiada: também com a espada
+    a.label('swlayer')
     a.mov('r0', 0x28); a.alu('mul', 'r0', 'r5')
     a.ldr_lit('r3', SWSH); a.add_r('r3', 'r3', 'r0')                             # r3 = sombra da espada
     a.ldr_lit('r0', BODYT); a.ldrb_r('r0', 'r0', 'r1'); a.lsl('r0', 'r0', 5)

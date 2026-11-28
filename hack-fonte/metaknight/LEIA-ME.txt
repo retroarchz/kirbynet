@@ -67,6 +67,9 @@ O que faz
 - Nome no HUD (so o jogador deste aparelho, sub_08035E28): toda habilidade que o hack da (espada ao sacar/voltar depois
   do dano, Cutter) mostra o nome ("MASTER" / "CUTTER"); quando o hack tira a espada no Backspace, volta a "NORMAL".
   Teste: teste/t_espada_hud.js.
+- Sword COPIADA de inimigo (habilidade 18): desenhada igual a Master (tabela MAPS e a camada da espada 0x391); antes
+  ele ficava sem espada nenhuma (o golpe da Sword do Kirby e escondido para o Meta Knight). O Backspace/dano com a
+  Sword copiada seguem o jogo (solta estrela) e depois volta a Master. Teste: ROM com MK_GRANT=18 (o hack da a 18).
   Bumerangue azul so no Meta Knight: o comando de animacao -2 (paleta) das duas tabelas de comandos
   (0x08D5FDE4+4 -> 0x08F41B00, 0x08D6081C+4 -> 0x08F41B80) troca a paleta 139 pela BLUEPAL (0x08F4300C: os amarelos
   viram os azuis/lilases da 442) quando a fileira e a 4 + jogador de um Meta Knight. Teste: teste/t_cutter.js.
