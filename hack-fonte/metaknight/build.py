@@ -46,6 +46,8 @@ PARRYCD = 0x0203FFB0       # 4 bytes: quadros até poder tocar o "parry" de novo
 HUDSAVED = 0x0203FFB4      # 1 = HUDBAK tem o ícone/cores originais do HUD (o hack trocou)
 AGAIN = 0x0203FFBC         # 4 bytes: 1 = apertou B de novo durante o corte da investida (giro inteiro);
                            # 2 = corte único (giro curto, na pose do fim do corte)
+VANISH = 0x0203FFC0        # 4 bytes: 1 = já fechou a capa e sumiu na dança da vitória (não repete a animação)
+VANISH_POSE = 0x23         # 35: fecha a capa e some (vira bolinha e some)
 DEFKEY = 0x0203FFB8        # 4 bytes: 1 = botão de defesa apertado. Não é botão do GBA (o L é a estrela, o R o
                            # celular, o SELECT a espada): o site escreve aqui o botão "Especial" (tecla C)
 HUDBAK = 0x0203FD00        # 96 bytes dos blocos do ícone + 12 bytes das cores 1..6 da paleta 15 do BG
@@ -134,6 +136,7 @@ COMMON = [
     (list(range(74, 90)), 0x15),               # girando (canhão / estrela)
     ([93, 94, 100, 101, 102], 0xB),            # segurando item / baú: braços para cima
     (list(range(123, 141)), 0x1E),             # queimando / congelado / choque
+    (list(range(154, 185)), VANISH_POSE),      # dança da vitória (sub_0804C410): fecha a capa e some
     # golpes de outras habilidades (posições vistas no teste com cada uma): cortes sem espada.
     # 53 -> 52 -> 54 são os passos de UM golpe (4+4+5 quadros): a mesma variante para os três, senão o corte
     # do Meta Knight (preparação + meia-lua rosa só no ~8º quadro) recomeçava a cada passo e nunca aparecia
@@ -315,6 +318,13 @@ def hook():
     a.cmpi('r0', 15); a.bc('lo', 'noguardpose'); a.cmpi('r0', 19); a.bc('hi', 'noguardpose')
     a.mov('r1', GUARD_POSE_AIR)                                                  # 15..19: no ar
     a.label('noguardpose')
+    # dança da vitória: depois que a capa fechou e ele sumiu, não desenha mais (até sair da pose)
+    a.ldr_lit('r2', VANISH); a.add_r('r2', 'r2', 'r5')
+    a.cmpi('r1', VANISH_POSE); a.bc('eq', 'vanchk')
+    a.mov('r3', 0); a.strb_i('r3', 'r2', 0); a.b('novan')
+    a.label('vanchk')
+    a.ldrb_i('r3', 'r2', 0); a.cmpi('r3', 0); a.bfar('ne', 'out')
+    a.label('novan')
     a.ldr_i('r2', 'r6', 8); a.mov('r3', 0x80); a.lsl('r3', 'r3', 3)              # o Meta Knight é desenhado
     a.alu('eor', 'r2', 'r3'); a.str_i('r2', 'r6', 8)                             # virado para o outro lado
     a.movh('r9', 'r1')                                                           # r9 = variante
@@ -327,6 +337,9 @@ def hook():
     a.label('step')
     a.movh('r0', 'r6'); a.ldr_lit('r3', ANIM_STEP | 1); a.bl('callr3')
     a.cmpi('r0', 0); a.bc('ne', 'sword')
+    a.movh('r1', 'r9'); a.cmpi('r1', VANISH_POSE); a.bc('ne', 'vanloop')         # dança: sumiu, fica sumido
+    a.ldr_lit('r2', VANISH); a.mov('r3', 1); a.strb_r('r3', 'r2', 'r5'); a.b('out')
+    a.label('vanloop')
     a.mov('r2', 0xFF); a.strb_i('r2', 'r6', 0x1B)                                # acabou: recomeça (laço)
     a.movh('r0', 'r6'); a.ldr_lit('r3', ANIM_STEP | 1); a.bl('callr3')
     a.mov('r0', 1); a.movh('r10', 'r0')
