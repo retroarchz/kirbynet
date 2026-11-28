@@ -70,6 +70,11 @@ O que faz
 - Sword COPIADA de inimigo (habilidade 18): desenhada igual a Master (tabela MAPS e a camada da espada 0x391); antes
   ele ficava sem espada nenhuma (o golpe da Sword do Kirby e escondido para o Meta Knight). O Backspace/dano com a
   Sword copiada seguem o jogo (solta estrela) e depois volta a Master. Teste: ROM com MK_GRANT=18 (o hack da a 18).
+  Com a Sword copiada a espada fica PRATEADA (a Master continua dourada): o mesmo desvio do comando de paleta da Cutter
+  (0x08F41B00 / 0x08F41C00) troca a paleta 443 da Galaxia pela SILVERPAL (0x08F4302C; lamina e cabo prateados, rubi e
+  rastros rosa iguais) quando o desenho e a espada do hack (0x0203FE00 + 0x28 * jogador) de quem esta com a 18.
+  0x0203FFDC + jogador = habilidade com que a espada foi desenhada por ultimo: trocou Master <-> Sword, a animacao
+  da espada recomeca e recarrega a paleta (mesmo parado na mesma pose).
   Bumerangue azul so no Meta Knight: o comando de animacao -2 (paleta) das duas tabelas de comandos
   (0x08D5FDE4+4 -> 0x08F41B00, 0x08D6081C+4 -> 0x08F41B80) troca a paleta 139 pela BLUEPAL (0x08F4300C: os amarelos
   viram os azuis/lilases da 442) quando a fileira e a 4 + jogador de um Meta Knight. Teste: teste/t_cutter.js.

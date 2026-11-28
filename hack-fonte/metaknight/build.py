@@ -57,11 +57,18 @@ HUD_NAME = 0x08035E28      # sub_08035E28(habilidade): nome da habilidade no HUD
 # bumerangue da Cutter azul só no Meta Knight: o comando de animação "paleta" (-2) das duas tabelas de comandos
 # (gUnk_08D5FDE4 e 0x08D6081C) passa por HOOK11A/B: paleta 139 numa fileira 4..7 (objeto do jogador 0..3) de um
 # jogador Meta Knight -> carrega BLUEPAL (mesmas cores, os amarelos viram os azuis/lilases da paleta 442 dele)
-HOOK11A, HOOK11B = 0x08F41B00, 0x08F41B80
+HOOK11A, HOOK11B = 0x08F41B00, 0x08F41C00
 PALCMD_TABS = [(0x08D5FDE4 + 4, 0x08154011), (0x08D6081C + 4, 0x08155401)]   # entrada do comando -2, original
 FAKECMD = 0x0203FFC4       # 12 bytes: cópia do comando -2 com a paleta azul
 BLUEPAL = 0x08F4300C       # 32 bytes, (BLUEPAL - PALETTE) múltiplo de 0x20 (o comando conta paletas de 0x20)
 CUTTER_PAL = 139
+# espada prateada com a Sword copiada (18): a paleta 443 da Galaxia (0x391, poses 0..31) no desenho da espada do hack
+# (SWSH + 0x28 * jogador) de um jogador com a habilidade 18 -> SILVERPAL (a Master continua dourada)
+GALAXIA_PAL = 443
+SILVERPAL = BLUEPAL + 0x20
+KIRBYS = 0x02020EE0        # gKirbys (0x1A8 bytes cada)
+SWAB = 0x0203FFDC          # 4 bytes: habilidade com que a espada foi desenhada por último (Master/Sword): se mudar, a
+                           # animação da espada recomeça e recarrega a paleta (dourada/prateada)
 VANISH = 0x0203FFC0        # 4 bytes: dança da vitória: 0 = dançando / guardando o floreio (42), 1 = enrolando na
                            # capa (43), 2 = sumiu (não desenha mais até sair da pose)
 # Dança da vitória: variantes novas da 0x390 (corpo, só quadros DE MÁSCARA) e da 0x391 (espada, mesmos números).
@@ -423,6 +430,9 @@ def hook():
     a.ldr_lit('r2', 0x103); a.ldrb_r('r2', 'r4', 'r2'); a.cmpi('r2', SWORD); a.bc('eq', 'swlayer')
     a.cmpi('r2', SWORD_COPIA); a.bfar('ne', 'disp')                              # Sword copiada: também com a espada
     a.label('swlayer')
+    a.ldr_lit('r3', SWAB); a.add_r('r3', 'r3', 'r5'); a.ldrb_i('r0', 'r3', 0); a.alu('cmp', 'r0', 'r2'); a.bc('eq', 'swabok')
+    a.strb_i('r2', 'r3', 0); a.mov('r0', 1); a.movh('r10', 'r0')                 # Master <-> Sword: recomeça a espada
+    a.label('swabok')
     a.mov('r0', 0x28); a.alu('mul', 'r0', 'r5')
     a.ldr_lit('r3', SWSH); a.add_r('r3', 'r3', 'r0')                             # r3 = sombra da espada
     a.ldr_lit('r0', BODYT); a.ldrb_r('r0', 'r0', 'r1'); a.lsl('r0', 'r0', 5)
@@ -692,18 +702,31 @@ def hook11(base, orig):
     # comando de animação -2 (paleta): r0 = comando, r1 = sprite. Paleta 139 (bumerangue da Cutter) na fileira
     # 4 + jogador de um Meta Knight: chama a original com uma cópia do comando que aponta para BLUEPAL
     from am import PALETTE
-    blue_idx = (BLUEPAL - PALETTE) // 0x20
+    blue_idx, silver_idx = (BLUEPAL - PALETTE) // 0x20, (SILVERPAL - PALETTE) // 0x20
     assert (BLUEPAL - PALETTE) % 0x20 == 0
     a = Asm(base)
     a.push(['r4', 'r5'], lr=True)
     a.movh('r4', 'r0'); a.movh('r5', 'r1')
-    a.ldr_i('r2', 'r4', 4); a.cmpi('r2', CUTTER_PAL); a.bc('ne', 'call')
+    a.ldr_i('r2', 'r4', 4); a.cmpi('r2', CUTTER_PAL); a.bc('ne', 'naocut')
     a.ldrb_i('r3', 'r5', 0x1F); a.subi('r3', 4); a.cmpi('r3', 3); a.bc('hi', 'call')   # fileira 4..7
     a.ldr_lit('r2', NUM_HUMANS); a.ldrb_i('r2', 'r2', 0); a.alu('cmp', 'r3', 'r2'); a.bc('hs', 'call')
     a.ldr_lit('r2', PAINT); a.ldrb_r('r2', 'r2', 'r3'); a.cmpi('r2', SAPPHIRE); a.bc('ne', 'call')
-    a.ldr_lit('r2', FAKECMD)
+    a.ldr_lit('r0', blue_idx); a.b('fake')
+    a.label('naocut')
+    # espada do hack (SWSH + 0x28 * jogador) de quem está com a Sword copiada: paleta prateada
+    a.ldr_lit('r3', GALAXIA_PAL); a.alu('cmp', 'r2', 'r3'); a.bc('ne', 'call')
+    a.ldr_lit('r3', SWSH); a.movh('r2', 'r5'); a.sub_r('r3', 'r2', 'r3')          # r3 = sprite - SWSH
+    a.cmpi('r3', 0xA0); a.bc('hs', 'call')                                       # não é a espada do hack
+    a.mov('r2', 0)
+    a.label('div')
+    a.cmpi('r3', 0x28); a.bc('lo', 'divok'); a.subi('r3', 0x28); a.addi('r2', 1); a.b('div')
+    a.label('divok')                                                             # r2 = jogador
+    a.ldr_lit('r0', 0x1A8); a.alu('mul', 'r2', 'r0'); a.ldr_lit('r0', KIRBYS); a.add_r('r0', 'r0', 'r2')
+    a.ldr_lit('r3', 0x103); a.ldrb_r('r3', 'r0', 'r3'); a.cmpi('r3', SWORD_COPIA); a.bc('ne', 'call')
+    a.ldr_lit('r0', silver_idx)
+    a.label('fake')                                                              # cópia do comando com a paleta r0
+    a.ldr_lit('r2', FAKECMD); a.str_i('r0', 'r2', 4)
     a.ldr_i('r0', 'r4', 0); a.str_i('r0', 'r2', 0)
-    a.ldr_lit('r0', blue_idx); a.str_i('r0', 'r2', 4)
     a.ldr_i('r0', 'r4', 8); a.str_i('r0', 'r2', 8)
     a.movh('r4', 'r2')
     a.label('call')
@@ -712,7 +735,9 @@ def hook11(base, orig):
     a.pop(['r4', 'r5'], pc=True)
     a.label('callr2'); a.bx('r2')
     a.pool()
-    return a.build()
+    code = a.build()
+    assert len(code) <= 0x100, hex(len(code))
+    return code
 
 
 def blue_pal():
@@ -721,6 +746,15 @@ def blue_pal():
             11: (136, 136, 248), 12: (112, 96, 216), 13: (96, 64, 176), 14: (64, 0, 88)}   # cores do Meta Knight (442)
     orig = palette(CUTTER_PAL)
     return struct.pack('<16H', *[(azul[i][0] >> 3) | (azul[i][1] >> 3) << 5 | (azul[i][2] >> 3) << 10 if i in azul
+                                 else orig[i] for i in range(16)])
+
+
+def silver_pal():
+    from am import palette
+    prata = {2: (232, 232, 240), 3: (192, 192, 208), 4: (152, 152, 168), 5: (112, 112, 128), 6: (72, 72, 88),
+             8: (248, 248, 248), 10: (40, 40, 48)}   # lâmina e cabo prateados; rubi e rastros rosa iguais
+    orig = palette(GALAXIA_PAL)
+    return struct.pack('<16H', *[(prata[i][0] >> 3) | (prata[i][1] >> 3) << 5 | (prata[i][2] >> 3) << 10 if i in prata
                                  else orig[i] for i in range(16)])
 
 
@@ -880,7 +914,7 @@ def patches():
             (DATA - 0x08000000, bytes(data))] + aps + [
             (HOOK11A - 0x08000000, hook11(HOOK11A, PALCMD_TABS[0][1])), (HOOK11B - 0x08000000, hook11(HOOK11B, PALCMD_TABS[1][1])),
             (PALCMD_TABS[0][0] - 0x08000000, struct.pack('<I', HOOK11A | 1)), (PALCMD_TABS[1][0] - 0x08000000, struct.pack('<I', HOOK11B | 1)),
-            (BLUEPAL - 0x08000000, blue_pal())]
+            (BLUEPAL - 0x08000000, blue_pal() + silver_pal())]
 
 
 if __name__ == '__main__':
