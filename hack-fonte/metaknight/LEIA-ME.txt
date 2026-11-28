@@ -30,12 +30,14 @@ O que faz
 - Estrela de viagem (poses 90/91 do Kirby; efeito 0x2DE da tarefa sub_0808EEF4): o Meta Knight vai voando com a
   capa-asas e a estrela some (0x0808EFF8 desvia para 0x08F41900: flags |= 0x400 se o dono e o Meta Knight).
   Teste: Downloads/mkhack/t_estrela2.js (estado sub_080575D8 = entra na estrela depois de 33 quadros).
-- Danca da vitoria (poses 154..184 do Kirby, sub_0804C410), sempre DE MASCARA (a 0x23 do jogo e ele sem mascara):
-  duas variantes novas da 0x390 (lista de variantes copiada para 0x08F42000 com 41 e 42 no fim; ponteiro da 0x390
-  em gSpriteTables->anims, 0x084493B4, trocado). 41 = danca (cambalhota, giro da capa x2, floreio; pose final em
-  laco); quando a danca do Kirby acaba (flags & 2, ~150 quadros) vira 42 = se enrola na capa (29 ao contrario),
-  vira bolinha (fim da 35) e some ~10 quadros antes de a tela escurecer. Quando a 42 acaba nao recomeca:
-  0x0203FFC0 + jogador = 1 e o corpo nao e mais desenhado ate sair da pose. Roteiros: DANCE_SEQ/VANISH_SEQ.
+- Danca da vitoria (poses 154..184 do Kirby, sub_0804C410), sempre DE MASCARA e COM A ESPADA (a 0x23 do jogo e ele
+  sem mascara): variantes novas da 0x390 (corpo) e da 0x391 (espada, mesmo numero; corpo e espada andam juntos
+  quadro a quadro). Listas de variantes copiadas para 0x08F42000 com as novas no fim; ponteiros das duas em
+  gSpriteTables->anims (0x084493B4 / 0x084493B8) trocados. 41 = danca (cambalhota com o corte dourado, giro da
+  capa com os rastros rosa x2, floreio; pose final em laco). Quando a danca do Kirby acaba (flags & 2, ~150
+  quadros): 42 = floreio ao contrario (com a espada), 43 = se enrola na capa sem a espada (29 ao contrario),
+  vira bolinha (fim da 35) e some pouco antes de a tela escurecer. 0x0203FFC0 + jogador: 0 = 41/42, 1 = 43,
+  2 = sumiu (nao desenha mais ate sair da pose). Roteiros: DANCE_SEQ/VANISH_SEQ/CAPE_SEQ em (variante, posicao).
   GIF: hack-fonte/metaknight/danca-vitoria.gif.
   Teste: hack-fonte/metaknight/teste/t_danca.js (AM=rom original; forca o estado sub_0804C614 com a pose 154).
 - Sprites do Meta Knight (anim 0x390, 41 poses) em PNG: hack-fonte/metaknight/sprites (TODAS-AS-POSES.png = folha geral).
