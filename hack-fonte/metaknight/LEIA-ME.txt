@@ -44,6 +44,10 @@ O que faz
   GIF: hack-fonte/metaknight/danca-vitoria.gif.
   Teste: hack-fonte/metaknight/teste/t_danca.js (AM=rom original; forca o estado sub_0804C614 com a pose 154).
 - Sprites do Meta Knight (anim 0x390, 41 poses) em PNG: hack-fonte/metaknight/sprites (TODAS-AS-POSES.png = folha geral).
+- Brilho do fim da danca (efeito 0x28F, criado em sub_0804C614): o jogo soma o deslocamento da tabela da pose do
+  Kirby (gUnk_0834C3C5 / gUnk_0834C3DB), que deixava o brilho a direita do Meta Knight. 0x0804C6F8 desvia para
+  0x08F41A00: para o Meta Knight (humano + Sapphire) o brilho volta para a posicao do Kirby (+ BRILHO_DX/DY = 0),
+  centralizado nele. Kirby normal: igual ao jogo.
 - Collection Room: a previa "CHANGE COLOR" da Sapphire mostra o Meta Knight.
 
 Como funciona (enderecos da decompilacao github.com/jiangzhengwenjz/katam, mesma ROM, sha1 274b102b...)

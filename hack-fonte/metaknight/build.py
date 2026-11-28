@@ -29,6 +29,7 @@ HOOK5 = 0x08F41380         # objeto do golpe da espada da Master (sub_08075EDC)
 HOOK6 = 0x08F41100         # golpe bloqueado pela defesa: som de "parry" do Dark Meta Knight
 HOOK7 = 0x08F41700         # fim do corte da investida (Master): giro só se apertou B de novo
 HOOK8 = 0x08F41800         # sub_0803D280 (confirma uma faixa da paleta de objetos): mantém as cores do Meta Knight
+HOOK10 = 0x08F41A00        # brilho do fim da dança da vitória (efeito 0x28F): centralizado no Meta Knight
 HOOK9 = 0x08F41900         # estrela de viagem (efeito 0x2DE embaixo do Kirby nas poses 90/91): some para o Meta Knight
 DATA = 0x08F41400
 MAPA = DATA                # 185: animationIndex -> variante da 0x390 sem espada (0xFF = animação do Kirby)
@@ -74,6 +75,11 @@ SITE8 = 0x0803D280
 # pose 90/91). Em 0x0808EFF8 "efeito->flags |= 4" (r3 = Kirby dono, r4 = efeito; r0-r2 livres): para o Meta Knight
 # também liga 0x400 (EffectObjectPostUpdate não desenha); ele vai voando com a capa virando asas
 SITE9 = 0x0808EFF8
+# sub_0804C614 (fim da dança): cria o brilho 0x28F e soma o deslocamento da tabela da pose do Kirby
+# (gUnk_0834C3C5 / gUnk_0834C3DB), que deixa o brilho fora do centro do Meta Knight. Em 0x0804C6F8 (r3 = efeito,
+# r4 = Kirby, r6 = &flyTimer): para o Meta Knight o brilho vai para a posição do Kirby + BRILHO_DX/DY
+SITE10 = 0x0804C6F8
+BRILHO_DX, BRILHO_DY = 0, 0  # px (DX para a frente dele)
 PAL_COPY = 0x081592F4
 SPIN_CONT = 0x0805F94C     # segue o giro (flags do 0x77)
 SHAKE = 0x0806FE64         # RequestScreenShake(força 0..3, objeto): tremor da tela
@@ -602,6 +608,33 @@ def hook9():
     return a.build()
 
 
+def hook10():
+    a = Asm(HOOK10)
+    a.mov('r0', 0xB0); a.lsl('r0', 'r0', 3); a.strh_i('r0', 'r3', 0x20)          # original: sprite.unk14 = 0x580
+    a.mov('r0', 0x56); a.ldrb_r('r0', 'r4', 'r0')                               # jogador
+    a.ldr_lit('r2', NUM_HUMANS); a.ldrb_i('r2', 'r2', 0); a.alu('cmp', 'r0', 'r2'); a.bc('hs', 'done')
+    a.ldr_lit('r2', PAINT); a.ldrb_r('r0', 'r2', 'r0'); a.cmpi('r0', SAPPHIRE); a.bc('ne', 'done')
+    a.ldr_lit('r1', BRILHO_DX * 0x100)
+    a.ldr_i('r0', 'r4', 8); a.mov('r2', 1); a.alu('tst', 'r0', 'r2'); a.bc('eq', 'dir')
+    a.ldr_lit('r1', -BRILHO_DX * 0x100 & 0xFFFFFFFF)                             # virado para a esquerda
+    a.label('dir')
+    a.ldr_i('r0', 'r4', 0x40); a.add_r('r0', 'r0', 'r1'); a.str_i('r0', 'r3', 0x34)
+    a.ldr_lit('r1', BRILHO_DY * 0x100 & 0xFFFFFFFF)
+    a.ldr_i('r0', 'r4', 0x44); a.add_r('r0', 'r0', 'r1'); a.str_i('r0', 'r3', 0x38)
+    a.label('done')
+    a.ldrb_i('r0', 'r6', 0)                                                      # original: r0 = flyTimer
+    a.ldr_lit('r1', (SITE10 + 8) | 1); a.bx('r1')
+    a.pool()
+    return a.build()
+
+
+def site10():
+    s = Asm(SITE10)
+    s.ldr_lit('r0', HOOK10 | 1); s.bx('r0')    # literal em SITE10+4
+    s.pool()
+    return s.build()
+
+
 def site9():
     s = Asm(SITE9)
     s.ldr_lit('r0', HOOK9 | 1); s.bx('r0')     # literal em SITE9+4
@@ -737,6 +770,8 @@ def patches():
     s7, h7 = site7(), hook7()
     s8, h8 = site8(), hook8()
     s9, h9 = site9(), hook9()
+    s10, h10 = site10(), hook10()
+    assert len(s10) == 8 and len(h10) <= 0x100
     assert len(s9) == 8 and len(h9) <= 0x100
     assert len(s8) == 8 and len(h8) <= 0x100
     assert len(s7) == 8 and HOOK7 >= DATA + 0x2B0 and len(h7) <= 0x100
@@ -750,9 +785,9 @@ def patches():
     data[0x200 + 41:0x200 + 44] = new_tiles                    # BODYT das variantes da dança (41..43)
     data[0x240:0x240 + 96] = b''.join(icon_tiles())
     data[0x2A0:0x2AC] = struct.pack('<6H', *[MKPAL[i] for i in range(1, 7)])
-    return [(SITE - 0x08000000, st), (SITE2 - 0x08000000, s2), (SITE3 - 0x08000000, s3), (SITE4 - 0x08000000, s4), (SITE5 - 0x08000000, s5), (SITE6 - 0x08000000, s6), (SITE7 - 0x08000000, s7), (SITE8 - 0x08000000, s8), (SITE9 - 0x08000000, s9),
+    return [(SITE - 0x08000000, st), (SITE2 - 0x08000000, s2), (SITE3 - 0x08000000, s3), (SITE4 - 0x08000000, s4), (SITE5 - 0x08000000, s5), (SITE6 - 0x08000000, s6), (SITE7 - 0x08000000, s7), (SITE8 - 0x08000000, s8), (SITE9 - 0x08000000, s9), (SITE10 - 0x08000000, s10),
             (prev, struct.pack('<HBb', MK_ANIM, 0, 0)), (PREV_TILES - 0x08000000, struct.pack('<H', 20)),
-            (HOOK - 0x08000000, code), (HOOK2 - 0x08000000, h2), (HOOK3 - 0x08000000, h3), (HOOK4 - 0x08000000, h4), (HOOK5 - 0x08000000, h5), (HOOK6 - 0x08000000, h6), (HOOK7 - 0x08000000, h7), (HOOK8 - 0x08000000, h8), (HOOK9 - 0x08000000, h9),
+            (HOOK - 0x08000000, code), (HOOK2 - 0x08000000, h2), (HOOK3 - 0x08000000, h3), (HOOK4 - 0x08000000, h4), (HOOK5 - 0x08000000, h5), (HOOK6 - 0x08000000, h6), (HOOK7 - 0x08000000, h7), (HOOK8 - 0x08000000, h8), (HOOK9 - 0x08000000, h9), (HOOK10 - 0x08000000, h10),
             (DATA - 0x08000000, bytes(data))] + aps
 
 
