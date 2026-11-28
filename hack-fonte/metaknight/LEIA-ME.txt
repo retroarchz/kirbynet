@@ -64,6 +64,9 @@ O que faz
   A Cutter NAO sai com dano: a tecla 1 liga 0x0203FFD8 + jogador; com ela ligada, se a habilidade cair (o jogo tira
   no dano) a Cutter volta sozinha quando ele se recupera (pose <= 25), com "CUTTER" no HUD. So o Backspace com a
   Cutter desliga. Teste: teste/t_cutter_dano.js (jogo novo, o 1o Waddle Dee acerta, a Cutter volta ~20 q depois).
+- Nome no HUD (so o jogador deste aparelho, sub_08035E28): toda habilidade que o hack da (espada ao sacar/voltar depois
+  do dano, Cutter) mostra o nome ("MASTER" / "CUTTER"); quando o hack tira a espada no Backspace, volta a "NORMAL".
+  Teste: teste/t_espada_hud.js.
   Bumerangue azul so no Meta Knight: o comando de animacao -2 (paleta) das duas tabelas de comandos
   (0x08D5FDE4+4 -> 0x08F41B00, 0x08D6081C+4 -> 0x08F41B80) troca a paleta 139 pela BLUEPAL (0x08F4300C: os amarelos
   viram os azuis/lilases da 442) quando a fileira e a 4 + jogador de um Meta Knight. Teste: teste/t_cutter.js.

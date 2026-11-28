@@ -256,6 +256,9 @@ def hook():
     a.mov('r0', 0); a.ldr_lit('r1', 0x103); a.strb_r('r0', 'r4', 'r1')   # o jogo não solta a Master: tira aqui
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_ANIMS | 1); a.bl('callr3')
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_PAL | 1); a.bl('callr3')
+    a.ldr_lit('r0', LOCAL); a.ldrb_i('r0', 'r0', 0); a.alu('cmp', 'r0', 'r5'); a.bc('ne', 'hud0')
+    a.mov('r0', 0); a.ldr_lit('r3', HUD_NAME | 1); a.bl('callr3')               # HUD: "NORMAL"
+    a.label('hud0')
     a.mov('r1', 0)
     a.label('guardou')
     a.mov('r0', 1); a.strb_i('r0', 'r6', 0); a.b('nosel')             # guardou
@@ -278,9 +281,9 @@ def hook():
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_ANIMS | 1); a.bl('callr3')
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_PAL | 1); a.bl('callr3')
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_OBJ | 1); a.bl('callr3')
-    a.ldr_lit('r0', 0x103); a.ldrb_r('r0', 'r4', 'r0'); a.cmpi('r0', CUTTER); a.bc('ne', 'swdone')
     a.ldr_lit('r0', LOCAL); a.ldrb_i('r0', 'r0', 0); a.alu('cmp', 'r0', 'r5'); a.bc('ne', 'swdone')
-    a.mov('r0', CUTTER); a.ldr_lit('r3', HUD_NAME | 1); a.bl('callr3')        # "CUTTER" no HUD de novo
+    a.ldr_lit('r0', 0x103); a.ldrb_r('r0', 'r4', 'r0')
+    a.ldr_lit('r3', HUD_NAME | 1); a.bl('callr3')                               # nome no HUD (espada ou "CUTTER")
     a.label('swdone')
     # --- tecla 1: ganha a Cutter (na hora que aperta; parado/andando/pulando, como a espada) ---
     a.ldr_lit('r2', CUTKEY); a.ldrb_r('r0', 'r2', 'r5')
