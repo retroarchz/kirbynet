@@ -30,15 +30,16 @@ O que faz
 - Estrela de viagem (poses 90/91 do Kirby; efeito 0x2DE da tarefa sub_0808EEF4): o Meta Knight vai voando com a
   capa-asas e a estrela some (0x0808EFF8 desvia para 0x08F41900: flags |= 0x400 se o dono e o Meta Knight).
   Teste: Downloads/mkhack/t_estrela2.js (estado sub_080575D8 = entra na estrela depois de 33 quadros).
-- Danca da vitoria (poses 154..184 do Kirby, sub_0804C410), sempre DE MASCARA e COM A ESPADA (a 0x23 do jogo e ele
-  sem mascara): variantes novas da 0x390 (corpo) e da 0x391 (espada, mesmo numero; corpo e espada andam juntos
-  quadro a quadro). Listas de variantes copiadas para 0x08F42000 com as novas no fim; ponteiros das duas em
-  gSpriteTables->anims (0x084493B4 / 0x084493B8) trocados. 41 = danca (cambalhota com o corte dourado, giro da
-  capa com os rastros rosa x2, floreio; pose final em laco). Quando a danca do Kirby acaba (flags & 2, ~150
-  quadros): 42 = floreio ao contrario (com a espada), 43 = se enrola na capa sem a espada (29 ao contrario),
-  vira bolinha (fim da 35) e some pouco antes de a tela escurecer. 0x0203FFC0 + jogador: 0 = 41/42, 1 = 43,
-  2 = sumiu (nao desenha mais ate sair da pose). Roteiros: DANCE_SEQ/VANISH_SEQ/CAPE_SEQ em (variante, posicao).
-  GIF: hack-fonte/metaknight/danca-vitoria.gif.
+- Danca da vitoria (poses 154..184 do Kirby, sub_0804C410): ele fica PARADO, de mascara, com a espada esticada e
+  a capa balancando; quando a danca acaba se cobre com a capa e some aos poucos (transparencia). Variantes novas
+  da 0x390 (corpo) e da 0x391 (espada, mesmo numero): listas copiadas para 0x08F42000 com as novas no fim,
+  ponteiros em gSpriteTables->anims (0x084493B4 / 0x084493B8) trocados. Quadros da 29 (a capa se abrindo):
+  41 = 73 <-> 72 em laco; 42 (quando flags & 2 do Kirby, fim da danca, ~150 q) = mais ~46 q balancando;
+  43 = 71 -> 66 (a capa cobre; sem espada) e fica na 66 enquanto some: corpo em OBJ semitransparente
+  (unk8 |= 0x80) e gBldRegs (0x030024E8) com 2o alvo BG0..3+fundo e BLDALPHA de 16/0 a 0/16 em 32 quadros;
+  no fim devolve o bldCnt/bldAlpha guardados em 0x0203FFC8. 0x0203FFC0 + jogador: 0 = 41/42, 1 = 43,
+  2 = sumiu (nao desenha mais ate sair da pose); 0x0203FFC4 + jogador = quadros do sumico. A 0x23 do jogo e
+  ele SEM mascara (nao usar). GIF: hack-fonte/metaknight/danca-vitoria.gif.
   Teste: hack-fonte/metaknight/teste/t_danca.js (AM=rom original; forca o estado sub_0804C614 com a pose 154).
 - Sprites do Meta Knight (anim 0x390, 41 poses) em PNG: hack-fonte/metaknight/sprites (TODAS-AS-POSES.png = folha geral).
 - Collection Room: a previa "CHANGE COLOR" da Sapphire mostra o Meta Knight.

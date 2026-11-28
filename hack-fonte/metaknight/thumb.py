@@ -46,6 +46,8 @@ class Asm:
     def ldrh_r(self, d, n, m): self.h(0x5A00 | r(m) << 6 | r(n) << 3 | r(d))
     def strh_r(self, d, n, m): self.h(0x5200 | r(m) << 6 | r(n) << 3 | r(d))
     def add_r(self, d, n, m): self.h(0x1800 | r(m) << 6 | r(n) << 3 | r(d))
+    def sub_r(self, d, n, m): self.h(0x1A00 | r(m) << 6 | r(n) << 3 | r(d))
+    def lsr(self, d, m, imm): assert 0 < imm < 32, imm; self.h(0x0800 | imm << 6 | r(m) << 3 | r(d))
     def alu(self, op, d, m):
         self.h(0x4000 | dict(and_=0, eor=1, orr=12, bic=14, tst=8, mul=13, cmp=10)[op] << 6 | r(m) << 3 | r(d))
     def movh(self, d, s):

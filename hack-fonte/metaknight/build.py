@@ -46,14 +46,18 @@ PARRYCD = 0x0203FFB0       # 4 bytes: quadros até poder tocar o "parry" de novo
 HUDSAVED = 0x0203FFB4      # 1 = HUDBAK tem o ícone/cores originais do HUD (o hack trocou)
 AGAIN = 0x0203FFBC         # 4 bytes: 1 = apertou B de novo durante o corte da investida (giro inteiro);
                            # 2 = corte único (giro curto, na pose do fim do corte)
-VANISH = 0x0203FFC0        # 4 bytes: dança da vitória: 0 = dançando / guardando o floreio (42), 1 = enrolando na
-                           # capa (43), 2 = sumiu (não desenha mais até sair da pose)
+VANISH = 0x0203FFC0        # 4 bytes: dança da vitória: 0 = parado com a capa balançando (41/42), 1 = cobrindo-se
+                           # com a capa e sumindo aos poucos (43), 2 = sumiu (não desenha mais até sair da pose)
+FADE = 0x0203FFC4          # 4 bytes: quadros do sumiço aos poucos (43)
+BLDSAVE = 0x0203FFC8       # gBldRegs.bldCnt/bldAlpha de antes do sumiço (devolvidos no fim)
+BLDREGS = 0x030024E8       # gBldRegs (o jogo copia para BLDCNT/BLDALPHA a cada quadro)
+FADE_N = 32                # o sumiço dura 32 quadros: a transparência vai de 16/16 a 0/16
 # Dança da vitória: variantes novas da 0x390 (corpo, só quadros DE MÁSCARA) e da 0x391 (espada, mesmos números).
 # As listas de variantes são copiadas para ANIMLIST com as novas no fim e os ponteiros das duas animações em
 # gSpriteTables->anims trocados
-DANCE_POSE = 41            # enquanto o Kirby dança: cambalhota, giro da capa, floreio e pose final parada (laço)
-VANISH_POSE = 42           # quando a dança acaba (flags & 2 do Kirby): floreio ao contrário, ainda com a espada
-CAPE_POSE = 43             # depois: se enrola na capa (sem espada), vira bolinha e some
+DANCE_POSE = 41            # enquanto o Kirby dança: parado com a espada e a capa balançando (laço)
+VANISH_POSE = 42           # quando a dança acaba (flags & 2 do Kirby): mais um pouco de capa balançando
+CAPE_POSE = 43             # depois: se cobre com a capa (a espada fica embaixo) e some aos poucos (transparência)
 ANIMLIST = 0x08F42000      # listas de ponteiros + roteiros
 DEFKEY = 0x0203FFB8        # 4 bytes: 1 = botão de defesa apertado. Não é botão do GBA (o L é a estrela, o R o
                            # celular, o SELECT a espada): o site escreve aqui o botão "Especial" (tecla C)
@@ -333,7 +337,12 @@ def hook():
     # dança da vitória: depois que a capa fechou e ele sumiu, não desenha mais (até sair da pose)
     a.ldr_lit('r2', VANISH); a.add_r('r2', 'r2', 'r5')
     a.cmpi('r1', VANISH_POSE); a.bc('eq', 'vanchk')
-    a.mov('r3', 0); a.strb_i('r3', 'r2', 0); a.b('novan')
+    a.mov('r3', 0); a.strb_i('r3', 'r2', 0)
+    a.ldr_lit('r2', FADE); a.ldrb_r('r3', 'r2', 'r5'); a.cmpi('r3', 0); a.bc('eq', 'novan')
+    a.cmpi('r3', FADE_N); a.bc('hs', 'fadez')                                    # parou no meio do sumiço:
+    a.ldr_lit('r0', BLDSAVE); a.ldr_i('r3', 'r0', 0); a.ldr_lit('r0', BLDREGS); a.str_i('r3', 'r0', 0)  # devolve
+    a.label('fadez')
+    a.mov('r3', 0); a.strb_r('r3', 'r2', 'r5'); a.b('novan')
     a.label('vanchk')
     a.ldrb_i('r3', 'r2', 0); a.cmpi('r3', 2); a.bfar('eq', 'out')                 # 2 = sumiu
     a.cmpi('r3', 1); a.bc('ne', 'novan'); a.mov('r1', CAPE_POSE)                 # 1 = enrolando na capa
@@ -390,6 +399,26 @@ def hook():
     a.movh('r0', 'r3'); a.ldr_lit('r3', ANIM_STEP | 1); a.bl('callr3')
     a.movh('r0', 'r8'); a.ldr_lit('r3', DISPLAY | 1); a.bl('callr3')         # espada na frente
     a.label('disp')
+    # sumiço aos poucos (43): o corpo fica semitransparente (OBJ modo 1) e o BLDALPHA vai de 16/0 a 0/16
+    a.movh('r1', 'r9'); a.cmpi('r1', CAPE_POSE); a.bc('ne', 'dodisp')
+    a.ldr_lit('r2', FADE); a.ldrb_r('r3', 'r2', 'r5')
+    a.cmpi('r3', 0); a.bc('ne', 'fsaved')
+    a.ldr_lit('r0', BLDREGS); a.ldr_i('r1', 'r0', 0); a.ldr_lit('r0', BLDSAVE); a.str_i('r1', 'r0', 0)
+    a.label('fsaved')
+    a.addi('r3', 1); a.strb_r('r3', 'r2', 'r5')
+    a.cmpi('r3', FADE_N); a.bc('lo', 'fading')
+    a.ldr_lit('r2', VANISH); a.mov('r3', 2); a.strb_r('r3', 'r2', 'r5')         # sumiu
+    a.ldr_lit('r0', BLDSAVE); a.ldr_i('r1', 'r0', 0); a.ldr_lit('r0', BLDREGS); a.str_i('r1', 'r0', 0)
+    a.b('out')
+    a.label('fading')
+    a.lsr('r3', 'r3', 1)                                                         # EVB = t/2
+    a.mov('r1', 16); a.sub_r('r1', 'r1', 'r3')                                   # EVA = 16 - t/2
+    a.lsl('r3', 'r3', 8); a.alu('orr', 'r1', 'r3')
+    a.ldr_lit('r0', BLDREGS); a.strh_i('r1', 'r0', 2)
+    a.ldr_lit('r1', BLDSAVE); a.ldrh_i('r1', 'r1', 0); a.ldr_lit('r3', 0x2F00)  # 2º alvo: BG0..3 + fundo
+    a.alu('orr', 'r1', 'r3'); a.strh_i('r1', 'r0', 0)
+    a.ldr_i('r1', 'r6', 8); a.mov('r3', 0x80); a.alu('orr', 'r1', 'r3'); a.str_i('r1', 'r6', 8)
+    a.label('dodisp')
     a.movh('r0', 'r6'); a.ldr_lit('r3', DISPLAY | 1); a.bl('callr3')
     a.b('out')
     a.pool()
@@ -657,20 +686,16 @@ def site3():
 
 
 # Roteiros novos: (variante, posição) do jogo = o mesmo instante no corpo (0x390) e na espada (0x391), que andam
-# juntos quadro a quadro; duração em quadros do jogo, um pouco maior que no original (mais fluido).
-# 0 parado; 12 cambalhota (corte dourado); 22 giro da capa (rastros rosa); 29 = a capa se abrindo (0..7) e o
-# floreio (8..13), com a espada esticada para o lado; 35 (fim) a capa vira bolinha (ele SEM máscara: só os quadros
-# de capa). A espada some na 43 (capa fechando).
-PARADO = [((0, 0), 10)]
-CAMBALHOTA = [((12, i), 3) for i in range(7)]
-GIRO = [((22, i), d) for i, d in enumerate([4, 2, 3, 3, 3, 3, 2, 2, 3, 8])]
-FLOREIO = [((29, i), d) for i, d in zip(range(8, 14), [4, 3, 3, 3, 3, 10])]
-# ~130 quadros de movimento (a dança do Kirby dura ~150) e depois a pose final parada em laço
-DANCE_SEQ = PARADO + CAMBALHOTA + [((0, 0), 6)] + GIRO + FLOREIO + [((0, 0), 8)] + GIRO + FLOREIO[:-1]
-DANCE_HOLD = (29, 13)
-VANISH_SEQ = [((29, i), d) for i, d in zip(range(13, 7, -1), [4, 3, 3, 3, 3, 3])]   # floreio ao contrário
-CAPE_SEQ = ([((29, 7), 10)] + [((29, i), 4) for i in range(6, -1, -1)] +
-            [((35, i), d) for i, d in zip(range(16, 23), [4, 4, 4, 3, 3, 4, 6])])
+# juntos quadro a quadro; duração em quadros do jogo. Usa a 29 (a capa se abrindo, 0..7, com a espada esticada
+# para o lado): 73/72 = parado com a capa balançando; 71..66 = a capa cobrindo (ao contrário). A 0x23 do jogo é ele
+# SEM máscara: não usar.
+# 41 = parado com a capa balançando (73 <-> 72 da 29), espada esticada para o lado (a 0x391 da 29); em laço
+BALANCO = [((29, 7), 12), ((29, 6), 8)]
+DANCE_SEQ = BALANCO
+DANCE_LOOP = True
+VANISH_SEQ = BALANCO * 2 + [((29, 7), 6)]                                   # 42: ~46 quadros
+CAPE_SEQ = [((29, i), 4) for i in range(5, -1, -1)]                        # 43: se cobre (71 -> 66); fica na 66
+CAPE_HOLD = (29, 0)
 
 
 def shows(anim, v):
@@ -684,10 +709,11 @@ def shows(anim, v):
     return pal, out
 
 
-def roteiro(anim, seq, hold=None):
+def roteiro(anim, seq, hold=None, loop=False):
     # seq: [((variante, posição), duração)]. Na espada, variante com um quadro só (0, 29) = o mesmo o tempo todo
     pal = shows(anim, 0)[0]
     b = bytearray(struct.pack('<iiHH', -2, pal[0], pal[1], pal[2]))
+    start = len(b) // 4
     last, ntiles = None, 0
     for (v, i), d in seq + ([(hold, 60)] if hold is not None else []):
         sh = shows(anim, v)[1]
@@ -695,15 +721,17 @@ def roteiro(anim, seq, hold=None):
         if t != last: b += struct.pack('<iiI', -1, *t); last = t
         ntiles = max(ntiles, t[1])
         b += struct.pack('<ii', d, f)
-    b += struct.pack('<ii', -3, 2) if hold is not None else struct.pack('<i', -4)   # volta 2 palavras: o último quadro
+    if loop: b += struct.pack('<ii', -3, len(b) // 4 - start)                  # volta ao começo (laço)
+    elif hold is not None: b += struct.pack('<ii', -3, 2)                        # volta 2 palavras: o último quadro
+    else: b += struct.pack('<i', -4)
     return bytes(b), ntiles
 
 
 def anim_patches():
     """[(deslocamento, bytes)] das listas novas e dos ponteiros trocados; e os blocos do corpo nas variantes 41..43."""
     from am import ANIMS, u32
-    body = [roteiro(MK_ANIM, DANCE_SEQ, DANCE_HOLD), roteiro(MK_ANIM, VANISH_SEQ), roteiro(MK_ANIM, CAPE_SEQ)]
-    sw = [roteiro(SW_ANIM, DANCE_SEQ, DANCE_HOLD), roteiro(SW_ANIM, VANISH_SEQ)]
+    body = [roteiro(MK_ANIM, DANCE_SEQ, loop=True), roteiro(MK_ANIM, VANISH_SEQ), roteiro(MK_ANIM, CAPE_SEQ, CAPE_HOLD)]
+    sw = [roteiro(SW_ANIM, DANCE_SEQ, loop=True), roteiro(SW_ANIM, VANISH_SEQ)]
     out, blob, at = [], bytearray(), ANIMLIST + 4 * 44 * 2
     lists = []
     for anim, n, news in ((MK_ANIM, 41, body), (SW_ANIM, 36, sw)):

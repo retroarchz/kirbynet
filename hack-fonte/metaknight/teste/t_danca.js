@@ -25,7 +25,7 @@ function romMK(){
  ram.w16(KB+0x8,g.r16(KB+0x8)&~2);
  let last='';
  for(let t=0;t<(+(process.env.Q||260));t++){ g.run(1);
-   const s=`st ${g.r32(KB+0x78).toString(16)} anim ${g.r16(KB+0xD4)} some ${g.r16(0x0203FFC0)&0xff} fl2 ${g.r16(KB+8)&2} fly ${g.r16(KB+0xD8)&0xff>>4} var ${g.r16(0x0203FF1A)&0xff}`;
+   const s=`st ${g.r32(KB+0x78).toString(16)} anim ${g.r16(KB+0xD4)} some ${g.r16(0x0203FFC0)&0xff} fl2 ${g.r16(KB+8)&2} fly ${g.r16(KB+0xD8)&0xff>>4} var ${g.r16(0x0203FF1A)&0xff} fade ${g.r16(0x0203FFC4)&0xff} bld ${g.r32(0x030024E8).toString(16)}`;
    if(s!==last){ console.log('t',t,s); last=s; }
    if(t%(+(process.env.PASSO||8))===0){ g.s.video(0,px); fs.writeFileSync(path.join(FOTOS,TAG+String(t).padStart(3,'0')+'.png'),png(240,160,px,2)); }
  }
