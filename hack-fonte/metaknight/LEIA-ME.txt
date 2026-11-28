@@ -30,17 +30,20 @@ O que faz
 - Estrela de viagem (poses 90/91 do Kirby; efeito 0x2DE da tarefa sub_0808EEF4): o Meta Knight vai voando com a
   capa-asas e a estrela some (0x0808EFF8 desvia para 0x08F41900: flags |= 0x400 se o dono e o Meta Knight).
   Teste: Downloads/mkhack/t_estrela2.js (estado sub_080575D8 = entra na estrela depois de 33 quadros).
-- Danca da vitoria (poses 154..184 do Kirby, sub_0804C410): ele fica PARADO, de mascara, com a espada esticada e
-  a capa balancando; quando a danca acaba se cobre com a capa e some aos poucos (transparencia). Variantes novas
-  da 0x390 (corpo) e da 0x391 (espada, mesmo numero): listas copiadas para 0x08F42000 com as novas no fim,
-  ponteiros em gSpriteTables->anims (0x084493B4 / 0x084493B8) trocados. Corpo: 0 (parado) e quadros da 29 (a
-  capa se abrindo); espada SEMPRE a da pose parada (0x391 v0, na mao; a da 29 fica esticada e solta).
-  41 = 0 -> 73 -> 72 -> 73 em laco; 42 (quando flags & 2 do Kirby, fim da danca, ~150 q) = mais um balanco e a
-  capa vem cobrindo (72, 71); 43 = 70 -> 66 (a capa fecha; sem espada) e fica na 66 enquanto some: corpo em OBJ semitransparente
-  (unk8 |= 0x80) e gBldRegs (0x030024E8) com 2o alvo BG0..3+fundo e BLDALPHA de 16/0 a 0/16 em 32 quadros;
-  no fim devolve o bldCnt/bldAlpha guardados em 0x0203FFC8. 0x0203FFC0 + jogador: 0 = 41/42, 1 = 43,
-  2 = sumiu (nao desenha mais ate sair da pose); 0x0203FFC4 + jogador = quadros do sumico. A 0x23 do jogo e
-  ele SEM mascara (nao usar). GIF: hack-fonte/metaknight/danca-vitoria.gif.
+- Danca da vitoria (poses 154..184 do Kirby, sub_0804C410): ele fica PARADO, de mascara, com a espada na mao e
+  a CAPA BALANCANDO atras dele; quando a danca acaba se cobre com a capa e some aos poucos (transparencia).
+  O jogo nao tem quadro dele parado com a capa a mostra: capa.py desenha a capa (cores da paleta 442) atras do
+  corpo do quadro 0, com a barra ondulando, em 6 quadros NOVOS da 0x390 (117..122: uma peca 64x32 cada, mesma
+  caixa/ponto do quadro 0, entao o espelhamento deixa a capa sempre atras). Tabela de quadros e de pecas da
+  0x390 copiadas para 0x08F43000/0x08F43600 (+ desenhos em 0x08F43C0C) e ponteiros trocados (0x08479804,
+  0x084BB080). Variantes novas da 0x390 e da 0x391 (espada SEMPRE a da pose parada, v0, na mao): listas em
+  0x08F42000, ponteiros 0x084493B4 / 0x084493B8. 41 = capa balancando em laco; 42 (flags & 2 do Kirby, fim da
+  danca, ~150 q) = mais um balanco e a capa vem cobrindo (72, 71 da 29); 43 = 70 -> 66 (a capa fecha; sem
+  espada) e fica na 66 enquanto some: corpo em OBJ semitransparente (unk8 |= 0x80) e gBldRegs (0x030024E8)
+  com 2o alvo BG0..3+fundo e BLDALPHA de 16/0 a 0/16 em 32 quadros; no fim devolve o bldCnt/bldAlpha
+  guardados em 0x0203FFC8. 0x0203FFC0 + jogador: 0 = 41/42, 1 = 43, 2 = sumiu; 0x0203FFC4 + jogador =
+  quadros do sumico. A 0x23 do jogo e ele SEM mascara (nao usar). Previa da capa: AM=rom python capa.py.
+  GIF: hack-fonte/metaknight/danca-vitoria.gif.
   Teste: hack-fonte/metaknight/teste/t_danca.js (AM=rom original; forca o estado sub_0804C614 com a pose 154).
 - Sprites do Meta Knight (anim 0x390, 41 poses) em PNG: hack-fonte/metaknight/sprites (TODAS-AS-POSES.png = folha geral).
 - Collection Room: a previa "CHANGE COLOR" da Sapphire mostra o Meta Knight.

@@ -59,6 +59,8 @@ DANCE_POSE = 41            # enquanto o Kirby dança: parado com a espada e a ca
 VANISH_POSE = 42           # quando a dança acaba (flags & 2 do Kirby): mais um pouco de capa balançando
 CAPE_POSE = 43             # depois: se cobre com a capa (a espada fica embaixo) e some aos poucos (transparência)
 ANIMLIST = 0x08F42000      # listas de ponteiros + roteiros
+CAPA_AT = 0x08F43000       # quadros novos (capa.py): tabela de quadros da 0x390 copiada (+6), peças (+1) e desenhos
+CAPA_F0 = 117              # número do primeiro quadro novo da 0x390 (o jogo tem 0..116)
 DEFKEY = 0x0203FFB8        # 4 bytes: 1 = botão de defesa apertado. Não é botão do GBA (o L é a estrela, o R o
                            # celular, o SELECT a espada): o site escreve aqui o botão "Especial" (tecla C)
 HUDBAK = 0x0203FD00        # 96 bytes dos blocos do ícone + 12 bytes das cores 1..6 da paleta 15 do BG
@@ -689,14 +691,53 @@ def site3():
 # juntos quadro a quadro; duração em quadros do jogo. Usa a 29 (a capa se abrindo, 0..7, com a espada esticada
 # para o lado): 73/72 = parado com a capa balançando; 71..66 = a capa cobrindo (ao contrário). A 0x23 do jogo é ele
 # SEM máscara: não usar.
-# 41 = parado com a capa balançando de leve: 0 (parado) -> 73 -> 72 (capa abanando) -> 73, em laço.
-# A espada é SEMPRE a da pose parada (0x391 v0: na mão); a da 29 fica esticada e solta, longe da mão.
-BALANCO = [((0, 0), 16), ((29, 7), 10), ((29, 6), 8), ((29, 7), 10)]
+# 41 = parado com a capa balançando: quadros NOVOS (capa.py desenha a capa atrás do corpo do quadro 0, a barra
+# ondulando), em laço. A espada é SEMPRE a da pose parada (0x391 v0: na mão).
+BALANCO = [(('capa', k), 5) for k in range(6)]
 DANCE_SEQ = BALANCO
-VANISH_SEQ = BALANCO[:2] + [((0, 0), 10), ((29, 7), 6), ((29, 6), 5), ((29, 5), 5)]   # 42: a capa vem cobrindo (71)
+VANISH_SEQ = BALANCO + [((29, 7), 6), ((29, 6), 5), ((29, 5), 5)]     # 42: e a capa vem cobrindo (72, 71)
 CAPE_SEQ = [((29, i), 4) for i in range(4, -1, -1)]                        # 43: a capa fecha (70 -> 66); fica na 66
 CAPE_HOLD = (29, 0)
 SW_KEY = (0, 0)            # espada: o mesmo quadro (na mão) em toda a vitória
+
+
+def capa_patches():
+    """Quadros novos CAPA_F0.. (corpo parado + capa): cada um é UMA peça 64x32 (32 blocos) na mesma caixa do
+    quadro 0 (ox/oy 20: o jogo espelha em volta desse ponto, a capa fica sempre atrás). Devolve (patches, blocos)."""
+    from am import ROM, ATTRS, OAMDATA, TILES4, R, u32, palette
+    import capa
+    rgb = {}
+    for i, c in enumerate(palette(442)):
+        if i: rgb.setdefault(((c & 31) * 8, ((c >> 5) & 31) * 8, ((c >> 10) & 31) * 8), i)
+    ent_at, ent_od = R(ATTRS) + 4 * MK_ANIM, R(OAMDATA) + 4 * MK_ANIM
+    at0, od0 = R(u32(ent_at)), R(u32(ent_od))
+    n_oam = 211
+    attrs = bytearray(ROM[at0:at0 + 12 * CAPA_F0])
+    oam = bytearray(ROM[od0:od0 + 6 * n_oam]) + struct.pack('<HHH', 0 | 1 << 14, 0 | 3 << 14, 0)   # 64x32 em (0,0)
+    a_new, o_new = CAPA_AT, CAPA_AT + 0x600
+    t_new = CAPA_AT + 0xC00
+    t_new += (TILES4 - t_new) % 32                            # os blocos contam a partir de TILES4 de 32 em 32
+    tiles = bytearray()
+    blocos = []
+    for k, (im, _) in enumerate(capa.quadros()):
+        attrs += struct.pack('<HHHHhh', n_oam, 1, 64, 32, 20, 20)
+        caixa = im.crop((64 - 20, 96 - 20, 64 - 20 + 64, 96 - 20 + 32))   # mesma caixa do quadro 0 (render_frame)
+        assert im.getbbox()[3] <= 96 - 20 + 32 and im.getbbox()[2] <= 64 - 20 + 64, im.getbbox()
+        px = caixa.load()
+        blocos.append(((t_new + len(tiles) - TILES4) // 32, 32))
+        for ty in range(4):
+            for tx in range(8):
+                for y in range(8):
+                    for x in range(0, 8, 2):
+                        v = []
+                        for xx in (x, x + 1):
+                            c = px[tx * 8 + xx, ty * 8 + y]
+                            v.append(rgb[c[:3]] if c[3] else 0)
+                        tiles.append(v[0] | v[1] << 4)
+    assert len(attrs) <= 0x600 and len(oam) <= 0x600
+    return [(ent_at, struct.pack('<I', a_new)), (ent_od, struct.pack('<I', o_new)),
+            (a_new - 0x08000000, bytes(attrs)), (o_new - 0x08000000, bytes(oam)),
+            (t_new - 0x08000000, bytes(tiles))], blocos
 
 
 def shows(anim, v):
@@ -718,8 +759,11 @@ def roteiro(anim, seq, hold=None, loop=False):
     last, ntiles = None, 0
     for (v, i), d in seq + ([(hold, 60)] if hold is not None else []):
         if anim == SW_ANIM: v, i = SW_KEY
-        sh = shows(anim, v)[1]
-        t, f = sh[min(i, len(sh) - 1)]
+        if v == 'capa':
+            t, f = capa_patches()[1][i], CAPA_F0 + i
+        else:
+            sh = shows(anim, v)[1]
+            t, f = sh[min(i, len(sh) - 1)]
         if t != last: b += struct.pack('<iiI', -1, *t); last = t
         ntiles = max(ntiles, t[1])
         b += struct.pack('<ii', d, f)
@@ -782,7 +826,7 @@ def patches():
     return [(SITE - 0x08000000, st), (SITE2 - 0x08000000, s2), (SITE3 - 0x08000000, s3), (SITE4 - 0x08000000, s4), (SITE5 - 0x08000000, s5), (SITE6 - 0x08000000, s6), (SITE7 - 0x08000000, s7), (SITE8 - 0x08000000, s8), (SITE9 - 0x08000000, s9),
             (prev, struct.pack('<HBb', MK_ANIM, 0, 0)), (PREV_TILES - 0x08000000, struct.pack('<H', 20)),
             (HOOK - 0x08000000, code), (HOOK2 - 0x08000000, h2), (HOOK3 - 0x08000000, h3), (HOOK4 - 0x08000000, h4), (HOOK5 - 0x08000000, h5), (HOOK6 - 0x08000000, h6), (HOOK7 - 0x08000000, h7), (HOOK8 - 0x08000000, h8), (HOOK9 - 0x08000000, h9),
-            (DATA - 0x08000000, bytes(data))] + aps
+            (DATA - 0x08000000, bytes(data))] + aps + capa_patches()[0]
 
 
 if __name__ == '__main__':
