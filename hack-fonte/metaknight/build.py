@@ -76,9 +76,12 @@ SITE8 = 0x0803D280
 # também liga 0x400 (EffectObjectPostUpdate não desenha); ele vai voando com a capa virando asas
 SITE9 = 0x0808EFF8
 # sub_0804C614 (fim da dança): cria o brilho 0x28F e soma o deslocamento da tabela da pose do Kirby
-# (gUnk_0834C3C5 / gUnk_0834C3DB), que deixa o brilho fora do centro do Meta Knight. Em 0x0804C6F8 (r3 = efeito,
-# r4 = Kirby, r6 = &flyTimer): para o Meta Knight o brilho vai para a posição do Kirby + BRILHO_DX/DY
-SITE10 = 0x0804C6F8
+# (gUnk_0834C3C5 / gUnk_0834C3DB), que deixa o brilho fora do centro do Meta Knight. Em 0x0804C6F0 (fim da soma do
+# y; r1 = deslocamento y << 8 já pronto, r3 = efeito, r4 = Kirby): para o Meta Knight o brilho vai para a posição do
+# Kirby + BRILHO_DX/DY. NÃO usar 0x0804C6F8..0x0804C6FF: 0x0804C6FE é destino de salto (todo quadro com flyTimer != 0;
+# o desvio ali travava o jogo no fim da dança). Poses fora das tabelas (165..171) pulam para 0x0804C6F8 sem
+# deslocamento: o brilho já fica na posição do Kirby.
+SITE10 = 0x0804C6F0
 BRILHO_DX, BRILHO_DY = 0, 0  # px (DX para a frente dele)
 PAL_COPY = 0x081592F4
 SPIN_CONT = 0x0805F94C     # segue o giro (flags do 0x77)
@@ -610,7 +613,7 @@ def hook9():
 
 def hook10():
     a = Asm(HOOK10)
-    a.mov('r0', 0xB0); a.lsl('r0', 'r0', 3); a.strh_i('r0', 'r3', 0x20)          # original: sprite.unk14 = 0x580
+    a.lsl('r1', 'r1', 8); a.ldr_i('r0', 'r3', 0x38); a.add_r('r0', 'r0', 'r1'); a.str_i('r0', 'r3', 0x38)   # original: y += r1 << 8
     a.mov('r0', 0x56); a.ldrb_r('r0', 'r4', 'r0')                               # jogador
     a.ldr_lit('r2', NUM_HUMANS); a.ldrb_i('r2', 'r2', 0); a.alu('cmp', 'r0', 'r2'); a.bc('hs', 'done')
     a.ldr_lit('r2', PAINT); a.ldrb_r('r0', 'r2', 'r0'); a.cmpi('r0', SAPPHIRE); a.bc('ne', 'done')
@@ -622,8 +625,7 @@ def hook10():
     a.ldr_lit('r1', BRILHO_DY * 0x100 & 0xFFFFFFFF)
     a.ldr_i('r0', 'r4', 0x44); a.add_r('r0', 'r0', 'r1'); a.str_i('r0', 'r3', 0x38)
     a.label('done')
-    a.ldrb_i('r0', 'r6', 0)                                                      # original: r0 = flyTimer
-    a.ldr_lit('r1', (SITE10 + 8) | 1); a.bx('r1')
+    a.ldr_lit('r1', (SITE10 + 8) | 1); a.bx('r1')                               # volta em 0x0804C6F8
     a.pool()
     return a.build()
 

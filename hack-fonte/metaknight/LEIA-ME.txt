@@ -45,9 +45,12 @@ O que faz
   Teste: hack-fonte/metaknight/teste/t_danca.js (AM=rom original; forca o estado sub_0804C614 com a pose 154).
 - Sprites do Meta Knight (anim 0x390, 41 poses) em PNG: hack-fonte/metaknight/sprites (TODAS-AS-POSES.png = folha geral).
 - Brilho do fim da danca (efeito 0x28F, criado em sub_0804C614): o jogo soma o deslocamento da tabela da pose do
-  Kirby (gUnk_0834C3C5 / gUnk_0834C3DB), que deixava o brilho a direita do Meta Knight. 0x0804C6F8 desvia para
-  0x08F41A00: para o Meta Knight (humano + Sapphire) o brilho volta para a posicao do Kirby (+ BRILHO_DX/DY = 0),
-  centralizado nele. Kirby normal: igual ao jogo.
+  Kirby (gUnk_0834C3C5 / gUnk_0834C3DB), que deixava o brilho a direita do Meta Knight. 0x0804C6F0 (fim da soma do
+  y) desvia para 0x08F41A00: para o Meta Knight (humano + Sapphire) o brilho volta para a posicao do Kirby
+  (+ BRILHO_DX/DY = 0), centralizado nele. Kirby normal: igual ao jogo. CUIDADO: 0x0804C6FE e destino de salto
+  (todo quadro com flyTimer != 0); a 1a versao (desvio em 0x0804C6F8..FF) caia no meio e TRAVAVA o jogo depois da
+  danca (o usuario travou no chefe da Moonlight Mansion). Teste: t_danca.js com Q=420 (e POSE=166/172 com Q=1200)
+  tem que chegar em st 8055d9d (troca de sala) e depois 803ff65 (jogando).
 - Pronto "Sempre Meta Knight" (site, "?"): a tinta escolhida (gUnk_0203ADE0) so existe na memoria (o jogo zera ao
   abrir e copia para gUnk_0203AD1C[0] ao entrar na partida). O pronto aplica o hack e o codigo 3203ADE0 0007 (todo
   quadro): ele e o Meta Knight sem ter a Sapphire na colecao e sem a Collection Room, tambem em save novo/apagado.
