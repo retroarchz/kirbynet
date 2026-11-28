@@ -967,7 +967,7 @@ const Cheats = {
 // jogo grava sozinho. O save mudado é guardado na hora, então fica valendo também na sala.
 // Prontos com "rom" mudam a ROM (a cópia que vai para o motor) ao abrir o jogo, como um hack de ROM.
 const CHEAT_PRESETS = {
-  B8KE: [{ id: "colecao", name: "Collection Room completa (tintas, músicas, mapas e vidas)", patch: amCollectionRoom },
+  B8KE: [{ id: "colecao", name: "Collection Room completa (tintas, músicas, mapas e vidas; o espelho não)", patch: amCollectionRoom },
          { id: "metaknight", name: "Jogar de Meta Knight (tinta Sapphire na Collection Room; Backspace guarda/saca a espada, segurar B solta a onda, C defende)", rom: amMetaKnight,
            especial: AM_MK_ESPECIAL },   // botão Especial (tecla C / LT) = defesa; o L continua sendo o L do jogo
          // a tinta escolhida (gUnk_0203ADE0) só existe na memória: o jogo zera ao abrir e copia para o jogador ao entrar
@@ -1028,8 +1028,11 @@ function amMetaKnight(rom) {
 }
 // Kirby & The Amazing Mirror (USA): cada arquivo tem 2 cópias no save. Em cada cópia, 3 somas de
 // conferência (+0x18: soma, ~soma, -soma das palavras de 16 bits) e a coleção em 9 palavras (+0x30E),
-// as mesmas que o código CodeBreaker "42038970 FFFF / 00000009 0002" liga. Testado: o jogo aceita o save
-// e mostra a Collection Room cheia, igual a quando ele mesmo grava com o código ligado.
+// as mesmas que o código CodeBreaker "42038970 FFFF / 00000009 0002" liga (gTreasures + 0x10 na memória). Testado: o
+// jogo aceita o save e mostra a Collection Room cheia, igual a quando ele mesmo grava com o código ligado.
+// As 2 primeiras palavras são os PEDAÇOS DO ESPELHO (gTreasures.shardField): ficam como estão, o espelho a pessoa
+// monta jogando (antes o pronto completava o espelho a cada abertura, mesmo com o save apagado). As outras 7:
+// tintas, músicas/partituras, baús grandes e vidas.
 // Devolve quantas cópias mudaram (0 = já estava tudo liberado ou não é save desse jogo).
 function amCollectionRoom(save) {
   const dv = new DataView(save.buffer, save.byteOffset, save.byteLength);
@@ -1038,7 +1041,7 @@ function amCollectionRoom(save) {
     const c1 = dv.getUint16(base + 0x18, true);
     if (dv.getUint16(base + 0x1A, true) !== (~c1 & 0xFFFF) || dv.getUint16(base + 0x1C, true) !== (-c1 & 0xFFFF)) continue;
     let delta = 0;
-    for (let i = 0; i < 9; i++) {
+    for (let i = 2; i < 9; i++) {   // 0 e 1 = pedaços do espelho: não mexe
       const at = base + 0x30E + 2 * i;
       delta += 0xFFFF - dv.getUint16(at, true);
       dv.setUint16(at, 0xFFFF, true);
