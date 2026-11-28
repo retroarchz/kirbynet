@@ -48,6 +48,11 @@ O que faz
   Kirby (gUnk_0834C3C5 / gUnk_0834C3DB), que deixava o brilho a direita do Meta Knight. 0x0804C6F8 desvia para
   0x08F41A00: para o Meta Knight (humano + Sapphire) o brilho volta para a posicao do Kirby (+ BRILHO_DX/DY = 0),
   centralizado nele. Kirby normal: igual ao jogo.
+- Pronto "Sempre Meta Knight" (site, "?"): a tinta escolhida (gUnk_0203ADE0) so existe na memoria (o jogo zera ao
+  abrir e copia para gUnk_0203AD1C[0] ao entrar na partida). O pronto aplica o hack e o codigo 3203ADE0 0007 (todo
+  quadro): ele e o Meta Knight sem ter a Sapphire na colecao e sem a Collection Room, tambem em save novo/apagado.
+  Nao da para escolher outra tinta com ele ligado. Como todo codigo: so sozinho ou "Mesmo PC" (no Mesmo PC vale para
+  todos os GBAs daqui); em sala continua valendo escolher a Sapphire. Teste: teste/t_sempre.js (save vazio).
 - Collection Room: a previa "CHANGE COLOR" da Sapphire mostra o Meta Knight.
 
 Como funciona (enderecos da decompilacao github.com/jiangzhengwenjz/katam, mesma ROM, sha1 274b102b...)

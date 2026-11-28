@@ -732,7 +732,7 @@ function startRun(opts) {
   const roms = opts.rom.slice();   // cópia: a original continua aqui para uma próxima partida
   Cheats.game = romGameCode(opts.rom);
   run.cheatList = Cheats.usable(run) ? Cheats.load() : [];   // os códigos deste jogo, ligados na partida
-  const cheats = Cheats.codes(run.cheatList);
+  const cheats = Cheats.usable(run) ? Cheats.codes(run.cheatList).concat(CheatPresets.codes()) : [];
   // prontos que mudam o save (ex.: Collection Room): entram já no save e ele é guardado na hora
   const patched = Cheats.usable(run) ? CheatPresets.apply(opts.saves) : null;
   if (patched) { run.saves = opts.saves = patched; persistSaves(run, patched, false); toast("❓ Pronto! Já está no seu save."); }
@@ -969,7 +969,12 @@ const Cheats = {
 const CHEAT_PRESETS = {
   B8KE: [{ id: "colecao", name: "Collection Room completa (tintas, músicas, mapas e vidas)", patch: amCollectionRoom },
          { id: "metaknight", name: "Jogar de Meta Knight (tinta Sapphire na Collection Room; Backspace guarda/saca a espada, segurar B solta a onda, C defende)", rom: amMetaKnight,
-           especial: AM_MK_ESPECIAL }],   // botão Especial (tecla C / LT) = defesa; o L continua sendo o L do jogo
+           especial: AM_MK_ESPECIAL },   // botão Especial (tecla C / LT) = defesa; o L continua sendo o L do jogo
+         // a tinta escolhida (gUnk_0203ADE0) só existe na memória: o jogo zera ao abrir e copia para o jogador ao entrar
+         // na partida. Com ela sempre 7 (Sapphire) ele é o Meta Knight sem ter a tinta e sem a Collection Room, também
+         // num save novo/apagado (teste: hack-fonte/metaknight/teste/t_sempre.js). Não dá para escolher outra tinta.
+         { id: "mksempre", name: "Sempre Meta Knight (não precisa ter a tinta Sapphire: vale em save novo ou apagado)", rom: amMetaKnight,
+           especial: AM_MK_ESPECIAL, codes: ["3203ADE0 0007"] }],
 };
 // Kirby & The Amazing Mirror (USA): quem escolhe a tinta Sapphire na Collection Room vira o Meta Knight (desenhos
 // do próprio jogo: corpo 0x390 e espada Galaxia 0x391). Espada sacada = habilidade Master do jogo (golpes com dano;
@@ -1065,6 +1070,11 @@ const CheatPresets = {
   // ao abrir o jogo: aplica os ligados que mudam a ROM (na cópia que vai para o motor)
   // pronto ligado que usa o botão Especial: o endereço (na memória do jogo) onde o worker escreve se ele
   // está apertado, um byte por jogador. 0 = nenhum
+  // códigos fixos dos prontos ligados (vão depois dos códigos da pessoa)
+  codes() {
+    const on = this.on();
+    return this.list().filter(p => on[p.id] && p.codes).flatMap(p => p.codes);
+  },
   especial() {
     const on = this.on();
     for (const p of this.list()) if (on[p.id] && p.especial) return p.especial;
@@ -1681,7 +1691,7 @@ function applyCheats() {
   if (!run || !Cheats.usable(run)) return;
   run.cheatList = list;
   $("cheats-msg").textContent = "Aplicando…";
-  run.worker.postMessage({ t: "cheats", cheats: Cheats.codes(list) });
+  run.worker.postMessage({ t: "cheats", cheats: Cheats.codes(list).concat(CheatPresets.codes()) });
 }
 // resposta do motor: para cada código ligado, 0 = entrou ou o número da linha que ele não entendeu
 function cheatsResult(run, res) {
