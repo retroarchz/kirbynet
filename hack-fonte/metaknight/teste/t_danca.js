@@ -23,6 +23,7 @@ function romMK(){
  const KB=0x02020EE0, ram=g.s.ram(0); const px=new Uint8ClampedArray(240*160*4);
  ram.w16(KB+0xD4,POSE); ram.w16(KB+0x78,0xC615); ram.w16(KB+0x7A,0x0804);
  ram.w16(KB+0x8,g.r16(KB+0x8)&~2);
+ if(process.env.LADO) ram.w16(KB+0x8,g.r16(KB+0x8)^1);                       // LADO=1: virado para o outro lado
  let last='';
  // esconde os Kirbys ajudantes e os efeitos deles (ex.: a fumacinha de andar), só na foto
  const sozinho=()=>{ if(process.env.AJUDANTES) return;
