@@ -40,6 +40,13 @@ function loadProfiles() {
         q.kb.Especial = k && !Object.values(q.kb).includes(k) ? k : "";
         if (q.padMap && !("Especial" in q.padMap)) q.padMap.Especial = Object.values(q.padMap).includes(PAD_DEFAULT.Especial) ? "" : PAD_DEFAULT.Especial;
       });
+      // guardado antes do botão Cutter existir: ganha a tecla padrão dele (P1: 1), se ela não estiver em uso
+      if (BUTTONS.includes("Cutter")) p.forEach((q, i) => {
+        if (!q || !q.kb || "Cutter" in q.kb) return;
+        const k = (KB_DEFAULT[i] || {}).Cutter || "";
+        q.kb.Cutter = k && !Object.values(q.kb).includes(k) ? k : "";
+        if (q.padMap && !("Cutter" in q.padMap)) q.padMap.Cutter = "";
+      });
       return p;
     }
   } catch (e) {}

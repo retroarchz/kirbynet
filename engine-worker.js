@@ -119,11 +119,16 @@ function stepNet(use, full) {
 }
 // botão Especial (não é do GBA; o motor só vê os 10 de verdade): o pronto que usa ele (defesa do Meta Knight) lê da
 // memória do jogo, um byte por jogador, escrito aqui em cada GBA antes do quadro (em sala também: entra no rollback)
+// botão Cutter (bit 0x800, Meta Knight ganha a Cutter): igual, mas só sozinho ou "Mesmo PC" (em sala não viaja)
 function espW(k) {
-  if (!run.especial) return;
+  if (!run.especial && !run.cutter) return;
   for (let i = 0; i < run.n; i++) {
     const ram = run.s.ram(i);
-    if (ram) for (let p = 0; p < run.n; p++) ram.w8(run.especial + p, k[p] & 0x400 ? 1 : 0);
+    if (!ram) continue;
+    for (let p = 0; p < run.n; p++) {
+      if (run.especial) ram.w8(run.especial + p, k[p] & 0x400 ? 1 : 0);
+      if (run.cutter) ram.w8(run.cutter + p, k[p] & 0x800 ? 1 : 0);
+    }
   }
 }
 function sendHash() {
@@ -950,6 +955,7 @@ onmessage = async (ev) => {
               // GBA: cabo link pela internet (só nos jogos que o linkhle.js conhece)
               cabo: m.free && !SNES ? m.cabo || null : null, hle: null, caboEarly: [], caboAuto: !!m.auto, meNovo: null,
               especial: !SNES && m.especial ? m.especial : 0,   // em sala só vem do Meta Knight (igual em todos)
+              cutter: !SNES && !m.net && m.cutter ? m.cutter : 0,   // tecla 1 do Meta Knight: nunca em sala
               rb: m.net && s.canSnapshot && !NO_RB ? { snaps: new Map(), spare: [], count: 0, resim: 0 } : null,
               // Kirby AM em sala: pode trocar para mundos separados na fase (kirbycoop.js)
               kcPossivel: !!m.net && !SNES && m.n >= 2 && !!s.romWrite && typeof KirbyCoop !== "undefined" && KirbyCoop.supports(rom0),
