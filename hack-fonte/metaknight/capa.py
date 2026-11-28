@@ -8,6 +8,8 @@ from PIL import Image
 
 N = 6                        # quadros do balanço
 OUT, ESC, MEIO, CLARO = (0, 0, 0, 255), (64, 0, 88, 255), (32, 0, 176, 255), (0, 0, 248, 255)
+BRANCO = {(248, 248, 248), (200, 200, 248)}
+TOPO = {(248, 248, 248), (200, 200, 248), (248, 248, 0), (248, 176, 0), (184, 144, 0)}   # ombreira branca e dourado
 
 
 def capa(k, body):
@@ -49,6 +51,39 @@ def capa(k, body):
     return img
 
 
+K = 8                        # quadros dele se cobrindo com a capa
+
+
+def cobrir():
+    """K quadros: a capa vem de trás (direita do desenho) e cobre o corpo como uma cortina, até ele ficar todo
+    enrolado (último quadro). Sem espada."""
+    body = frames(0x390, 0)[0][1]
+    out = []
+    for j in range(1, K + 1):
+        im = capa(j % N, body)
+        im.alpha_composite(body)
+        x0, y0, x1, y1 = im.getbbox()
+        e = j / K
+        e = 1 - (1 - e) ** 2                                   # começa rápido e assenta devagar
+        px = im.load(); orig = im.copy().load()
+        for y in range(y0, y1):
+            borda = int(round(x1 - (x1 - x0 + 2) * e + math.sin(y * 0.6 + j) * 1.2))   # borda da frente ondulada
+            for x in range(x0, x1):
+                c = orig[x, y]
+                if not c[3] or x < borda: continue
+                if c == OUT and not (borda < x): px[x, y] = OUT; continue
+                viz = [orig[x + dx, y + dy] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+                if any(v[3] == 0 for v in viz): px[x, y] = OUT                 # contorno de fora
+                elif x == borda: px[x, y] = OUT                                # borda da capa
+                elif x <= borda + 1: px[x, y] = CLARO                          # dobra clara na borda
+                elif y < y0 + 8 and c[:3] in TOPO and (x > (x0 + x1) // 2 or c[:3] not in BRANCO): continue   # ombreira/dourado à mostra
+                elif (x + int(math.sin(y * 0.35) * 1.5)) % 5 == 0 and y > y0 + 6: px[x, y] = ESC   # pregas caindo
+                elif y <= y0 + 9 and x > borda + 2: px[x, y] = CLARO if (x + y) % 3 == 0 else MEIO   # brilho em cima
+                else: px[x, y] = MEIO
+        out.append(im)
+    return out
+
+
 def quadros():
     body = frames(0x390, 0)[0][1]
     sw = frames(0x391, 0)[0][1]
@@ -61,10 +96,12 @@ def quadros():
 
 
 if __name__ == '__main__':
-    qs = quadros()
+    qs = quadros() + [(c, None) for c in cobrir()]
     fr = []
     for im, sw in qs:
-        x = Image.new('RGBA', im.size, (170, 200, 240, 255)); x.alpha_composite(im); x.alpha_composite(sw)
+        sw = None
+        x = Image.new('RGBA', im.size, (170, 200, 240, 255)); x.alpha_composite(im)
+        if sw: x.alpha_composite(sw)
         fr.append(x.crop((34, 68, 98, 110)).resize((64 * 5, 42 * 5), Image.NEAREST))
     tira = Image.new('RGBA', (fr[0].width * len(fr), fr[0].height))
     for i, f in enumerate(fr): tira.paste(f, (i * f.width, 0))

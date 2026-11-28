@@ -51,7 +51,8 @@ VANISH = 0x0203FFC0        # 4 bytes: dança da vitória: 0 = parado com a capa 
 FADE = 0x0203FFC4          # 4 bytes: quadros do sumiço aos poucos (43)
 BLDSAVE = 0x0203FFC8       # gBldRegs.bldCnt/bldAlpha de antes do sumiço (devolvidos no fim)
 BLDREGS = 0x030024E8       # gBldRegs (o jogo copia para BLDCNT/BLDALPHA a cada quadro)
-FADE_N = 32                # o sumiço dura 32 quadros: a transparência vai de 16/16 a 0/16
+FADE_DELAY = 40            # na 43: a capa cobre (8 quadros x 4) e fica fechada um pouco antes de sumir
+FADE_N = FADE_DELAY + 32   # depois some em 32 quadros: a transparência vai de 16/16 a 0/16
 # Dança da vitória: variantes novas da 0x390 (corpo, só quadros DE MÁSCARA) e da 0x391 (espada, mesmos números).
 # As listas de variantes são copiadas para ANIMLIST com as novas no fim e os ponteiros das duas animações em
 # gSpriteTables->anims trocados
@@ -374,10 +375,7 @@ def hook():
     a.pool()
     # --- espada (só com a habilidade Sword e variante do Meta Knight) ---
     a.label('sword')
-    a.movh('r1', 'r9'); a.cmpi('r1', 36); a.bc('lo', 'swok')                     # 0..35: a 0x391 tem igual
-    a.cmpi('r1', DANCE_POSE); a.bfar('lo', 'disp')                               # 36..40: sem espada
-    a.cmpi('r1', VANISH_POSE); a.bfar('hi', 'disp')                              # 43 (capa) e 0xFF (Kirby)
-    a.label('swok')
+    a.movh('r1', 'r9'); a.cmpi('r1', 36); a.bfar('hs', 'disp')                   # 0xFF (Kirby), sem espada e vitória
     a.ldr_lit('r2', 0x103); a.ldrb_r('r2', 'r4', 'r2'); a.cmpi('r2', SWORD); a.bfar('ne', 'disp')
     a.mov('r0', 0x28); a.alu('mul', 'r0', 'r5')
     a.ldr_lit('r3', SWSH); a.add_r('r3', 'r3', 'r0')                             # r3 = sombra da espada
@@ -413,6 +411,7 @@ def hook():
     a.ldr_lit('r0', BLDSAVE); a.ldr_i('r1', 'r0', 0); a.ldr_lit('r0', BLDREGS); a.str_i('r1', 'r0', 0)
     a.b('out')
     a.label('fading')
+    a.subi('r3', FADE_DELAY); a.bc('mi', 'dodisp')                               # a capa ainda está cobrindo
     a.lsr('r3', 'r3', 1)                                                         # EVB = t/2
     a.mov('r1', 16); a.sub_r('r1', 'r1', 'r3')                                   # EVA = 16 - t/2
     a.lsl('r3', 'r3', 8); a.alu('orr', 'r1', 'r3')
@@ -691,14 +690,15 @@ def site3():
 # juntos quadro a quadro; duração em quadros do jogo. Usa a 29 (a capa se abrindo, 0..7, com a espada esticada
 # para o lado): 73/72 = parado com a capa balançando; 71..66 = a capa cobrindo (ao contrário). A 0x23 do jogo é ele
 # SEM máscara: não usar.
-# 41 = parado com a capa balançando: quadros NOVOS (capa.py desenha a capa atrás do corpo do quadro 0, a barra
-# ondulando), em laço. A espada é SEMPRE a da pose parada (0x391 v0: na mão).
+# Vitória SEM espada. 41 = parado com a capa balançando: quadros NOVOS (capa.py desenha a capa atrás do corpo do
+# quadro 0, a barra ondulando), em laço. 42 = meia volta do balanço. 43 = a capa vem de trás e cobre o corpo como
+# uma cortina (quadros novos de capa.cobrir) e fica fechada; o hack some com ele aos poucos (FADE_DELAY).
 BALANCO = [(('capa', k), 5) for k in range(6)]
 DANCE_SEQ = BALANCO
-VANISH_SEQ = BALANCO + [((29, 7), 6), ((29, 6), 5), ((29, 5), 5)]     # 42: e a capa vem cobrindo (72, 71)
-CAPE_SEQ = [((29, i), 4) for i in range(4, -1, -1)]                        # 43: a capa fecha (70 -> 66); fica na 66
-CAPE_HOLD = (29, 0)
-SW_KEY = (0, 0)            # espada: o mesmo quadro (na mão) em toda a vitória
+VANISH_SEQ = BALANCO[:3]
+CAPE_SEQ = [(('capa', 6 + k), 4) for k in range(8)]
+CAPE_HOLD = ('capa', 13)
+SW_KEY = (0, 0)
 
 
 def capa_patches():
@@ -714,12 +714,12 @@ def capa_patches():
     n_oam = 211
     attrs = bytearray(ROM[at0:at0 + 12 * CAPA_F0])
     oam = bytearray(ROM[od0:od0 + 6 * n_oam]) + struct.pack('<HHH', 0 | 1 << 14, 0 | 3 << 14, 0)   # 64x32 em (0,0)
-    a_new, o_new = CAPA_AT, CAPA_AT + 0x600
-    t_new = CAPA_AT + 0xC00
+    a_new, o_new = CAPA_AT, CAPA_AT + 0x800
+    t_new = CAPA_AT + 0x1000
     t_new += (TILES4 - t_new) % 32                            # os blocos contam a partir de TILES4 de 32 em 32
     tiles = bytearray()
     blocos = []
-    for k, (im, _) in enumerate(capa.quadros()):
+    for k, im in enumerate([im for im, _ in capa.quadros()] + capa.cobrir()):
         attrs += struct.pack('<HHHHhh', n_oam, 1, 64, 32, 20, 20)
         caixa = im.crop((64 - 20, 96 - 20, 64 - 20 + 64, 96 - 20 + 32))   # mesma caixa do quadro 0 (render_frame)
         assert im.getbbox()[3] <= 96 - 20 + 32 and im.getbbox()[2] <= 64 - 20 + 64, im.getbbox()
@@ -734,7 +734,7 @@ def capa_patches():
                             c = px[tx * 8 + xx, ty * 8 + y]
                             v.append(rgb[c[:3]] if c[3] else 0)
                         tiles.append(v[0] | v[1] << 4)
-    assert len(attrs) <= 0x600 and len(oam) <= 0x600
+    assert len(attrs) <= 0x800 and len(oam) <= 0x800 and len(tiles) <= 0x5000
     return [(ent_at, struct.pack('<I', a_new)), (ent_od, struct.pack('<I', o_new)),
             (a_new - 0x08000000, bytes(attrs)), (o_new - 0x08000000, bytes(oam)),
             (t_new - 0x08000000, bytes(tiles))], blocos
@@ -777,7 +777,7 @@ def anim_patches():
     """[(deslocamento, bytes)] das listas novas e dos ponteiros trocados; e os blocos do corpo nas variantes 41..43."""
     from am import ANIMS, u32
     body = [roteiro(MK_ANIM, DANCE_SEQ, loop=True), roteiro(MK_ANIM, VANISH_SEQ), roteiro(MK_ANIM, CAPE_SEQ, CAPE_HOLD)]
-    sw = [roteiro(SW_ANIM, DANCE_SEQ, loop=True), roteiro(SW_ANIM, VANISH_SEQ)]
+    sw = [roteiro(SW_ANIM, [((0, 0), 60)], loop=True), roteiro(SW_ANIM, [((0, 0), 60)], loop=True)]   # nunca desenhadas
     out, blob, at = [], bytearray(), ANIMLIST + 4 * 44 * 2
     lists = []
     for anim, n, news in ((MK_ANIM, 41, body), (SW_ANIM, 36, sw)):
