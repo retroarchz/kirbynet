@@ -51,6 +51,8 @@ AGAIN = 0x0203FFBC         # 4 bytes: 1 = apertou B de novo durante o corte da i
 CUTKEY = 0x0203FFD0        # 4 bytes: 1 = tecla 1 apertada agora
 CUTPREV = 0x0203FFD4       # 4 bytes: tecla 1 no quadro anterior (só ganha a Cutter na hora que aperta)
 CUTTER = 6                 # KIRBY_ABILITY_CUTTER
+CUTON = 0x0203FFD8         # 4 bytes: 1 = a Cutter da tecla 1 está ligada: se cair (dano...), volta sozinha; só o
+                           # Backspace (SELECT com a Cutter) desliga, e aí volta a espada
 HUD_NAME = 0x08035E28      # sub_08035E28(habilidade): nome da habilidade no HUD (só do jogador deste aparelho)
 # bumerangue da Cutter azul só no Meta Knight: o comando de animação "paleta" (-2) das duas tabelas de comandos
 # (gUnk_08D5FDE4 e 0x08D6081C) passa por HOOK11A/B: paleta 139 numa fileira 4..7 (objeto do jogador 0..3) de um
@@ -258,16 +260,27 @@ def hook():
     a.label('guardou')
     a.mov('r0', 1); a.strb_i('r0', 'r6', 0); a.b('nosel')             # guardou
     a.label('selnotsw')
+    a.cmpi('r2', CUTTER); a.bc('ne', 'selnc')                           # Backspace com a Cutter: desliga a Cutter
+    a.ldr_lit('r3', CUTON); a.mov('r0', 0); a.strb_r('r0', 'r3', 'r5')
+    a.label('selnc')
     a.cmpi('r2', 0); a.bc('ne', 'nosel')                               # outra habilidade: o jogo solta ela
     a.ldrb_i('r0', 'r6', 0); a.mov('r3', 1); a.alu('eor', 'r0', 'r3'); a.strb_i('r0', 'r6', 0)
     a.label('nosel')
-    a.ldrb_i('r0', 'r6', 0); a.cmpi('r0', 0); a.bc('ne', 'swdone')    # guardada
-    a.cmpi('r1', 0); a.bc('ne', 'swdone')                              # já tem habilidade
-    a.mov('r0', 0xD4); a.ldrh_r('r0', 'r4', 'r0'); a.cmpi('r0', 25); a.bc('hi', 'swdone')  # só parado/andando/pulando
-    a.mov('r0', GRANT); a.ldr_lit('r1', 0x103); a.strb_r('r0', 'r4', 'r1')
+    a.cmpi('r1', 0); a.bfar('ne', 'swdone')                            # já tem habilidade
+    a.mov('r0', 0xD4); a.ldrh_r('r0', 'r4', 'r0'); a.cmpi('r0', 25); a.bfar('hi', 'swdone')  # só parado/andando/pulando
+    a.ldr_lit('r2', CUTON); a.ldrb_r('r2', 'r2', 'r5'); a.cmpi('r2', 0); a.bc('eq', 'nocuton')
+    a.mov('r0', CUTTER); a.b('give')                                   # a Cutter caiu (dano...): volta a Cutter
+    a.label('nocuton')
+    a.ldrb_i('r0', 'r6', 0); a.cmpi('r0', 0); a.bfar('ne', 'swdone')   # espada guardada
+    a.mov('r0', GRANT)
+    a.label('give')
+    a.ldr_lit('r1', 0x103); a.strb_r('r0', 'r4', 'r1')
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_ANIMS | 1); a.bl('callr3')
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_PAL | 1); a.bl('callr3')
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_OBJ | 1); a.bl('callr3')
+    a.ldr_lit('r0', 0x103); a.ldrb_r('r0', 'r4', 'r0'); a.cmpi('r0', CUTTER); a.bc('ne', 'swdone')
+    a.ldr_lit('r0', LOCAL); a.ldrb_i('r0', 'r0', 0); a.alu('cmp', 'r0', 'r5'); a.bc('ne', 'swdone')
+    a.mov('r0', CUTTER); a.ldr_lit('r3', HUD_NAME | 1); a.bl('callr3')        # "CUTTER" no HUD de novo
     a.label('swdone')
     # --- tecla 1: ganha a Cutter (na hora que aperta; parado/andando/pulando, como a espada) ---
     a.ldr_lit('r2', CUTKEY); a.ldrb_r('r0', 'r2', 'r5')
@@ -276,6 +289,7 @@ def hook():
     a.cmpi('r1', 0); a.bc('ne', 'nocut')
     a.ldr_lit('r0', 0x103); a.ldrb_r('r1', 'r4', 'r0'); a.cmpi('r1', CUTTER); a.bc('eq', 'nocut')
     a.mov('r0', 0xD4); a.ldrh_r('r0', 'r4', 'r0'); a.cmpi('r0', 25); a.bc('hi', 'nocut')
+    a.ldr_lit('r1', CUTON); a.mov('r0', 1); a.strb_r('r0', 'r1', 'r5')         # Cutter ligada
     a.mov('r0', CUTTER); a.ldr_lit('r1', 0x103); a.strb_r('r0', 'r4', 'r1')
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_ANIMS | 1); a.bl('callr3')
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_PAL | 1); a.bl('callr3')
