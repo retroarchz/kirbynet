@@ -1,0 +1,32 @@
+// Dança da vitória do Meta Knight: força o estado sub_0804C614 com a pose 154 (como sub_0804C410) e fotografa.
+// A ROM com o hack é gerada aqui mesmo, igual ao site (AM_METAKNIGHT + amMetaKnight do game.js).
+// Uso: AM=caminho/da/rom-original.gba node t_danca.js   (KIRBY=1 sem a Sapphire; POSE=n outra pose da dança)
+// Fotos em teste/fotos-danca (fora do Git).
+const {open,K,png}=require('./lib'); const fs=require('fs'), path=require('path');
+const SITE=path.join(__dirname,'..','..','..'), FOTOS=path.join(__dirname,'fotos-danca');
+const TAG=process.env.TAG||'n', POSE=+(process.env.POSE||154);
+if(!process.env.AM){ console.error('falta AM=caminho da ROM original do Amazing Mirror (USA)'); process.exit(1); }
+function romMK(){
+ const src=fs.readFileSync(path.join(SITE,'game.js'),'utf8');
+ const a=src.indexOf('const AM_METAKNIGHT'), b=src.indexOf('\n}',src.indexOf('function amMetaKnight'))+2;
+ const f=new Function(src.slice(a,b)+'; return amMetaKnight;')();
+ const rom=new Uint8Array(fs.readFileSync(process.env.AM));
+ if(!f(rom)) throw new Error('ROM diferente da esperada (o hack não aplicou)');
+ return rom;
+}
+(async()=>{
+ fs.mkdirSync(FOTOS,{recursive:true});
+ const sv=new Uint8Array(Buffer.from(require('C:/Users/Sandro/Downloads/saves-kirby-teste/sandro.json').d,'base64'));
+ const g=await open(romMK(),sv);
+ g.run(300); for(let i=0;i<4;i++){ g.press(K.START,4,50); g.press(K.A,4,50); }
+ if(!process.env.KIRBY) g.s.cheats(0,['3203AD1C 0007']); g.run(150);
+ const KB=0x02020EE0, ram=g.s.ram(0); const px=new Uint8ClampedArray(240*160*4);
+ ram.w16(KB+0xD4,POSE); ram.w16(KB+0x78,0xC615); ram.w16(KB+0x7A,0x0804);
+ ram.w16(KB+0x8,g.r16(KB+0x8)&~2);
+ let last='';
+ for(let t=0;t<260;t++){ g.run(1);
+   const s=`st ${g.r32(KB+0x78).toString(16)} anim ${g.r16(KB+0xD4)} some ${g.r16(0x0203FFC0)&0xff} var ${g.r16(0x0203FF1A)&0xff}`;
+   if(s!==last){ console.log('t',t,s); last=s; }
+   if(t%8===0){ g.s.video(0,px); fs.writeFileSync(path.join(FOTOS,TAG+String(t).padStart(3,'0')+'.png'),png(240,160,px,2)); }
+ }
+})().catch(e=>{ console.error(e); process.exit(1); });

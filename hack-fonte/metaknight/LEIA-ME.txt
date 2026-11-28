@@ -32,7 +32,8 @@ O que faz
   Teste: Downloads/mkhack/t_estrela2.js (estado sub_080575D8 = entra na estrela depois de 33 quadros).
 - Danca da vitoria (poses 154..184 do Kirby, sub_0804C410): variante 0x23 = fecha a capa e some. Quando ela
   acaba nao recomeca: 0x0203FFC0 + jogador = 1 e o corpo nao e mais desenhado ate sair da pose.
-  Teste: Downloads/mkhack/t_danca.js (forca o estado sub_0804C614 com a pose 154).
+  Teste: hack-fonte/metaknight/teste/t_danca.js (AM=rom original; forca o estado sub_0804C614 com a pose 154).
+- Sprites do Meta Knight (anim 0x390, 41 poses) em PNG: hack-fonte/metaknight/sprites (TODAS-AS-POSES.png = folha geral).
 - Collection Room: a previa "CHANGE COLOR" da Sapphire mostra o Meta Knight.
 
 Como funciona (enderecos da decompilacao github.com/jiangzhengwenjz/katam, mesma ROM, sha1 274b102b...)
