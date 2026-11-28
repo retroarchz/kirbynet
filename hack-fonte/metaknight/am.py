@@ -1,8 +1,9 @@
 # Leitor dos sprites do Kirby & The Amazing Mirror (USA), formato da decompilação katam (src/sprite.c).
-import struct
+import struct, os
 from PIL import Image
 
-ROM = open(__file__.rsplit('\\', 1)[0].rsplit('/', 1)[0] + '/am.gba', 'rb').read()
+# AM=caminho da ROM original (senão am.gba ao lado deste arquivo)
+ROM = open(os.environ.get('AM') or (__file__.rsplit('\\', 1)[0].rsplit('/', 1)[0] + '/am.gba'), 'rb').read()
 L = len(ROM)
 TABLES = 0x3B909C
 ANIMS, ATTRS, OAMDATA, PALETTE, TILES4, TILES8, _ = struct.unpack_from('<7I', ROM, TABLES)

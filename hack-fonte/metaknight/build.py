@@ -47,7 +47,11 @@ HUDSAVED = 0x0203FFB4      # 1 = HUDBAK tem o ícone/cores originais do HUD (o h
 AGAIN = 0x0203FFBC         # 4 bytes: 1 = apertou B de novo durante o corte da investida (giro inteiro);
                            # 2 = corte único (giro curto, na pose do fim do corte)
 VANISH = 0x0203FFC0        # 4 bytes: 1 = já fechou a capa e sumiu na dança da vitória (não repete a animação)
-VANISH_POSE = 0x23         # 35: fecha a capa e some (vira bolinha e some)
+# Dança da vitória: duas variantes novas da 0x390 (só quadros dele DE MÁSCARA), lista de variantes copiada para
+# ANIMLIST com as duas no fim e o ponteiro da 0x390 em gSpriteTables->anims trocado
+DANCE_POSE = 41            # enquanto o Kirby dança: cambalhota, giro da capa, floreio e pose final parada (laço)
+VANISH_POSE = 42           # quando a dança acaba (flags & 2 do Kirby): se enrola na capa, vira bolinha e some
+ANIMLIST = 0x08F42000      # 43 ponteiros + os dois roteiros
 DEFKEY = 0x0203FFB8        # 4 bytes: 1 = botão de defesa apertado. Não é botão do GBA (o L é a estrela, o R o
                            # celular, o SELECT a espada): o site escreve aqui o botão "Especial" (tecla C)
 HUDBAK = 0x0203FD00        # 96 bytes dos blocos do ícone + 12 bytes das cores 1..6 da paleta 15 do BG
@@ -136,7 +140,7 @@ COMMON = [
     (list(range(74, 90)), 0x15),               # girando (canhão / estrela)
     ([93, 94, 100, 101, 102], 0xB),            # segurando item / baú: braços para cima
     (list(range(123, 141)), 0x1E),             # queimando / congelado / choque
-    (list(range(154, 185)), VANISH_POSE),      # dança da vitória (sub_0804C410): fecha a capa e some
+    (list(range(154, 185)), DANCE_POSE),       # dança da vitória (sub_0804C410); no fim dela vira VANISH_POSE
     # golpes de outras habilidades (posições vistas no teste com cada uma): cortes sem espada.
     # 53 -> 52 -> 54 são os passos de UM golpe (4+4+5 quadros): a mesma variante para os três, senão o corte
     # do Meta Knight (preparação + meia-lua rosa só no ~8º quadro) recomeçava a cada passo e nunca aparecia
@@ -318,6 +322,11 @@ def hook():
     a.cmpi('r0', 15); a.bc('lo', 'noguardpose'); a.cmpi('r0', 19); a.bc('hi', 'noguardpose')
     a.mov('r1', GUARD_POSE_AIR)                                                  # 15..19: no ar
     a.label('noguardpose')
+    # a dança do Kirby acabou (flags & 2): agora ele some
+    a.cmpi('r1', DANCE_POSE); a.bc('ne', 'nodance')
+    a.ldr_i('r2', 'r4', 8); a.mov('r3', 2); a.alu('tst', 'r2', 'r3'); a.bc('eq', 'nodance')
+    a.mov('r1', VANISH_POSE)
+    a.label('nodance')
     # dança da vitória: depois que a capa fechou e ele sumiu, não desenha mais (até sair da pose)
     a.ldr_lit('r2', VANISH); a.add_r('r2', 'r2', 'r5')
     a.cmpi('r1', VANISH_POSE); a.bc('eq', 'vanchk')
@@ -637,6 +646,53 @@ def site3():
     return s.build()
 
 
+# roteiros novos: (quadro da 0x390, duração em quadros do jogo). Cada desenho fica um pouco mais na tela que no
+# jogo (mais fluido). Quadros: 0 parado; 28..34 cambalhota; 57..62 giro da capa; 74..78 floreio (fim da 29);
+# 66..73 a capa se abrindo (começo da 29, aqui ao contrário = fechando); 111..115 a capa vira bolinha (fim da 35)
+GIRO = [(57, 4), (58, 3), (59, 3), (60, 3), (61, 4), (62, 8)]           # giro da capa
+FLOREIO = [(74, 4), (75, 3), (74, 3), (76, 3), (77, 3), (78, 10)]
+# ~130 quadros de movimento (a dança do Kirby dura ~150) e depois a pose final
+DANCE_SEQ = ([(0, 10)] + [(f, 3) for f in range(28, 35)] + [(0, 6)] + GIRO + FLOREIO +
+             [(0, 8)] + GIRO + FLOREIO[:-1])
+DANCE_HOLD = 78            # pose final, parada em laço até a dança acabar
+VANISH_SEQ = ([(78, 4), (77, 3), (76, 3), (74, 3), (73, 10)] + [(f, 4) for f in range(72, 65, -1)] + [(66, 2)] +
+              [(111, 4), (112, 4), (113, 4), (112, 3), (113, 3), (114, 4), (115, 6)])
+
+
+def frame_tiles():
+    # quadro -> (bloco, quantos) do comando de blocos que vem antes dele nas variantes originais
+    from am import script
+    out = {}
+    for v in range(41):
+        cur = None
+        for c in script(MK_ANIM, v):
+            if c[0] == 'tiles': cur = (c[1], c[2])
+            elif c[0] == 'show' and cur: out.setdefault(c[2], cur)
+    return out
+
+
+def roteiro(seq, hold=None):
+    ft = frame_tiles()
+    b = bytearray(struct.pack('<iiHH', -2, 442, 16, 0))
+    last = None
+    for f, d in seq + ([(hold, 60)] if hold is not None else []):
+        if ft[f] != last: b += struct.pack('<iiI', -1, *ft[f]); last = ft[f]
+        b += struct.pack('<ii', d, f)
+    b += struct.pack('<ii', -3, 2) if hold is not None else struct.pack('<i', -4)   # volta 2 palavras: o último quadro
+    return bytes(b)
+
+
+def anim_list():
+    from am import ANIMS, u32
+    entry = ANIMS - 0x08000000 + 4 * MK_ANIM
+    base = u32(entry) - 0x08000000
+    ptrs = [u32(base + 4 * v) for v in range(41)]
+    dance, vanish = roteiro(DANCE_SEQ, DANCE_HOLD), roteiro(VANISH_SEQ)
+    p_dance = ANIMLIST + 4 * 43; p_vanish = p_dance + len(dance)
+    blob = struct.pack('<43I', *(ptrs + [p_dance, p_vanish])) + dance + vanish
+    return entry, struct.pack('<I', ANIMLIST), blob
+
+
 def patches():
     a = hook()
     code = a.build()
@@ -665,7 +721,12 @@ def patches():
     return [(SITE - 0x08000000, st), (SITE2 - 0x08000000, s2), (SITE3 - 0x08000000, s3), (SITE4 - 0x08000000, s4), (SITE5 - 0x08000000, s5), (SITE6 - 0x08000000, s6), (SITE7 - 0x08000000, s7), (SITE8 - 0x08000000, s8), (SITE9 - 0x08000000, s9),
             (prev, struct.pack('<HBb', MK_ANIM, 0, 0)), (PREV_TILES - 0x08000000, struct.pack('<H', 20)),
             (HOOK - 0x08000000, code), (HOOK2 - 0x08000000, h2), (HOOK3 - 0x08000000, h3), (HOOK4 - 0x08000000, h4), (HOOK5 - 0x08000000, h5), (HOOK6 - 0x08000000, h6), (HOOK7 - 0x08000000, h7), (HOOK8 - 0x08000000, h8), (HOOK9 - 0x08000000, h9),
-            (DATA - 0x08000000, bytes(data))]
+            (DATA - 0x08000000, bytes(data))] + list(zip(*[iter(anim_parts())] * 2))
+
+
+def anim_parts():
+    entry, ptr, blob = anim_list()
+    return [entry, ptr, ANIMLIST - 0x08000000, blob]
 
 
 if __name__ == '__main__':
