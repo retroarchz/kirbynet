@@ -668,8 +668,8 @@ FLOREIO = [((29, i), d) for i, d in zip(range(8, 14), [4, 3, 3, 3, 3, 10])]
 # ~130 quadros de movimento (a dança do Kirby dura ~150) e depois a pose final parada em laço
 # a pedido do usuário: sem as fintas, ele fica PARADO na pose final desde o começo (o sumiço igual)
 DANCE_SEQ = []
-DANCE_HOLD = (29, 13)
-VANISH_SEQ = [((29, i), d) for i, d in zip(range(13, 7, -1), [4, 3, 3, 3, 3, 3])]   # floreio ao contrário
+DANCE_HOLD = (0, 0)        # de pé, parado, com a espada para cima na mão (0x390 e 0x391 quadro 0)
+VANISH_SEQ = [((0, 0), 2)]                 # não há floreio para desfazer: vai direto para a capa (43)
 CAPE_SEQ = ([((29, 7), 10)] + [((29, i), 4) for i in range(6, -1, -1)] +
             [((35, i), d) for i, d in zip(range(16, 23), [4, 4, 4, 3, 3, 4, 6])])
 
