@@ -27,6 +27,6 @@ function romMK(){
  for(let t=0;t<260;t++){ g.run(1);
    const s=`st ${g.r32(KB+0x78).toString(16)} anim ${g.r16(KB+0xD4)} some ${g.r16(0x0203FFC0)&0xff} var ${g.r16(0x0203FF1A)&0xff}`;
    if(s!==last){ console.log('t',t,s); last=s; }
-   if(t%8===0){ g.s.video(0,px); fs.writeFileSync(path.join(FOTOS,TAG+String(t).padStart(3,'0')+'.png'),png(240,160,px,2)); }
+   if(t%(+(process.env.PASSO||8))===0){ g.s.video(0,px); fs.writeFileSync(path.join(FOTOS,TAG+String(t).padStart(3,'0')+'.png'),png(240,160,px,2)); }
  }
 })().catch(e=>{ console.error(e); process.exit(1); });
