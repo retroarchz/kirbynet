@@ -663,12 +663,12 @@ CAMBALHOTA = [((12, i), 3) for i in range(7)]
 GIRO = [((22, i), d) for i, d in enumerate([4, 2, 3, 3, 3, 3, 2, 2, 3, 8])]
 FLOREIO = [((29, i), d) for i, d in zip(range(8, 14), [4, 3, 3, 3, 3, 10])]
 # ~130 quadros de movimento (a dança do Kirby dura ~150) e depois a pose final parada em laço
-# a pedido do usuário (28/11): a dança toda ele fica ENROLADO NA CAPA, parado, SEM espada; só a capa mexe (66 <-> 67:
-# nos quadros 68..70 da 29 ele vira a cabeça e mostra a máscara). No fim vira a bolinha (fim da 35) e some, como antes.
-DANCE_SEQ = [((29, 0), 8), ((29, 1), 8)]    # só os quadros 66/67: a cabeça fica parada, só a capa mexe
-DANCE_LOOP = True
-VANISH_SEQ = [((29, 0), 2)]
-CAPE_SEQ = [((29, 0), 6)] + [((35, i), d) for i, d in zip(range(16, 23), [4, 4, 4, 3, 3, 4, 6])]
+# a pedido do usuário (28/11): na dança ele faz as 5 primeiras poses da 29 (a capa abrindo, 66..70) UMA vez e fica
+# parado na 5ª, SEM espada. No fim a capa fecha (70 -> 66), vira a bolinha (fim da 35) e some.
+DANCE_SEQ = [((29, i), 6) for i in range(4)]   # as 5 poses da 29 em ordem, UMA vez (66..69, e a 70 parada)
+DANCE_HOLD = (29, 4)
+VANISH_SEQ = [((29, 4), 2)]
+CAPE_SEQ = [((29, i), 4) for i in range(4, -1, -1)] + [((35, i), d) for i, d in zip(range(16, 23), [4, 4, 4, 3, 3, 4, 6])]
 
 
 def shows(anim, v):
@@ -703,7 +703,7 @@ def roteiro(anim, seq, hold=None, loop=False):
 def anim_patches():
     """[(deslocamento, bytes)] das listas novas e dos ponteiros trocados; e os blocos do corpo nas variantes 41..43."""
     from am import ANIMS, u32
-    body = [roteiro(MK_ANIM, DANCE_SEQ, loop=True), roteiro(MK_ANIM, VANISH_SEQ), roteiro(MK_ANIM, CAPE_SEQ)]
+    body = [roteiro(MK_ANIM, DANCE_SEQ, DANCE_HOLD), roteiro(MK_ANIM, VANISH_SEQ), roteiro(MK_ANIM, CAPE_SEQ)]
     sw = [roteiro(SW_ANIM, [((0, 0), 60)], loop=True)] * 2      # a espada não é desenhada na vitória
     out, blob, at = [], bytearray(), ANIMLIST + 4 * 44 * 2
     lists = []
