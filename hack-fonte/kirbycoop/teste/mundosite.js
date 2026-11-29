@@ -64,7 +64,16 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
     for (let t = 0; t < 900 && ap[1].km.modo() !== 'convidado'; t++) await roda(['', '']);
     for (let t = 0; t < +(process.env.DEPOIS || 120); t++) await roda(['', '']);
     { const g = motorB().ram(0); console.log('LOCAL', g.r8(0x0203AD3C), 'tela', g.r8(0x0203AD3C), 'cor dos kirbys', [0, 1].map(i => g.r8(K0 + i * KSZ + 0xDF)), 'fila de chamadas', g.r8(require('../../../kirbycoop.js').patches.chamadas), 'humanos', g.r8(0x0203AD30)); }
+    console.log('depois de entrar, salas dos 4 Kirbys:', [0, 1, 2, 3].map(i => motorB().ram(0).r16(K0 + i * KSZ + 0x60)).join(' '));
+    { const pos = () => [2, 3].map(i => { const g = motorB().ram(0), k = K0 + i * KSZ; return g.r16(k + 0x60) + ':' + (s32(g, k + 0x40) >> 8) + ',' + (s32(g, k + 0x44) >> 8); }).join('  '); const a = pos(); for (let t = 0; t < 900; t++) await roda(['', '']); console.log('Kirbys do computador:', a, ' 15 s depois:', pos(), '| botoes forcados neles:', [2, 3].map(i => motorB().ram(0).r32(0x0203F900 + 4 * i))); }
     const m = motorB().ram(0);
+    if (process.env.SETA) {   // mesma sala, o B se afasta: a seta na borda aponta para o host
+      for (let t = 0, n = 0; t < 700; t++) {
+        await roda(['', t % 40 < 10 ? 'R|A' : 'R']);
+        if (t % 100 === 99) { const g = motorB().ram(0); console.log('foto', n, 'x host', s32(g, K0 + 0x40) >> 8, 'x B', s32(g, K0 + KSZ + 0x40) >> 8, 'salas', g.r16(K0 + 0x60), g.r16(K0 + KSZ + 0x60)); ap[0].W.shot('sA' + n + '.png'); ap[1].mundo.shot('sB' + n + '.png'); n++; }
+      }
+      process.exit(0);
+    }
     console.log('logo depois de entrar:', [0, 1].map(i => m.r16(K0 + i * KSZ + 0x60) + ' (' + (s32(m, K0 + i * KSZ + 0x40) >> 8) + ',' + (s32(m, K0 + i * KSZ + 0x44) >> 8) + ')').join('  convidado '));
     ap[0].W.shot('msA.png'); ap[1].mundo.shot('msB.png');
     for (let t = 0; t < 200; t++) await roda(['', t < 100 ? 'R' : '']);

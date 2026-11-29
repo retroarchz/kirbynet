@@ -345,3 +345,6 @@ botão "📋 Log do coop", Pokémon do meio alinhado, 3 contra 1 sem reiniciar. 
 - Quem entra é TRAZIDO até o host antes da cópia (o computador ficava em salas antigas) e redesenha a própria sala
   (mundo.py redesenha + cores; gMainFlags certo = 0x03002440, 0x03003670 é só cópia). Teste: LONGE=60 node mundosite.js
 - Seta do Meta Knight (tinta 7) usa o desenho de um Kirby comum na paleta dele (setaDoKnight). Teste: MK=1 node mundosite.js
+- O gancho só dá botões aos humanos (antes congelava os Kirbys do computador). Seta do Knight: bloco próprio em OBJ
+  VRAM 0x06017800 (emprestar o de outro Kirby estragava o ícone dele). Aberto: usuário viu os Kirbys do computador
+  "virem junto" quando o Luan entrou; não reproduzido (a rotina leva só um).

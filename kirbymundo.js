@@ -12,7 +12,7 @@
   "use strict";
   const KC = typeof require !== "undefined" ? require("./kirbycoop.js") : root.KirbyCoop;
   // gerado por hack-fonte/kirbycoop/embute.py a partir de mundo.json (não editar à mão)
-  const G = /*MUNDO*/{"redesenha":150472585,"fila":33811968,"conta":33815008,"ligada":33815012,"sorteio":33815016,"patches":[[16254720,[119,180,24,76,37,104,1,53,37,96,23,72,0,104,23,73,8,96,23,72,0,104,0,40,32,208,63,32,40,64,0,1,20,73,68,24,32,104,168,66,24,209,0,38,112,0,4,48,0,25,2,136,144,5,128,13,1,33,201,7,8,67,177,0,13,77,73,25,8,96,80,5,192,15,12,73,136,85,16,5,192,15,11,73,136,85,1,54,4,46,231,219,119,188,9,75,24,71,192,70,224,249,3,2,216,104,0,3,232,249,3,2,228,249,3,2,0,238,3,2,0,249,3,2,184,255,3,2,208,255,3,2,69,4,248,8,16,181,130,176,4,28,0,169,1,170,11,75,0,240,19,248,0,168,1,169,9,75,0,240,14,248,9,75,0,240,11,248,8,72,96,67,8,73,64,24,8,75,0,240,4,248,2,176,16,188,1,188,0,71,24,71,173,8,0,8,81,210,3,8,57,52,0,8,104,6,0,0,48,53,2,2,249,25,0,8]],[1386132,[0,75,24,71,1,7,248,8]]]}/*FIM*/;
+  const G = /*MUNDO*/{"redesenha":150472597,"fila":33811968,"conta":33815008,"ligada":33815012,"sorteio":33815016,"patches":[[16254720,[119,180,26,76,37,104,1,53,37,96,25,72,0,104,25,73,8,96,25,72,0,104,0,40,37,208,63,32,40,64,0,1,22,73,68,24,32,104,168,66,29,209,0,38,112,0,4,48,0,25,2,136,144,5,128,13,1,33,201,7,8,67,16,73,9,120,142,66,0,211,0,32,177,0,14,77,73,25,8,96,80,5,192,15,12,73,136,85,16,5,192,15,11,73,136,85,1,54,4,46,226,219,119,188,9,75,24,71,224,249,3,2,216,104,0,3,232,249,3,2,228,249,3,2,0,238,3,2,48,173,3,2,0,249,3,2,184,255,3,2,208,255,3,2,69,4,248,8,16,181,130,176,4,28,0,169,1,170,11,75,0,240,19,248,0,168,1,169,9,75,0,240,14,248,9,75,0,240,11,248,8,72,96,67,8,73,64,24,8,75,0,240,4,248,2,176,16,188,1,188,0,71,24,71,173,8,0,8,81,210,3,8,57,52,0,8,104,6,0,0,48,53,2,2,249,25,0,8]],[1386132,[0,75,24,71,1,7,248,8]]]}/*FIM*/;
 
   const KIRBYS = 0x02020EE0, KSZ = 0x1A8, MULTI = 0x03002558, NKIRBYS = 0x0203AD44, NHUM = 0x0203AD30, LOCAL = 0x0203AD3C;
   const MAIN_FLAGS = 0x03002440, D10 = 0x0203AD10, TELA = 0x02023354, TINTA = 0x0203AD1C, PALETA_KIRBY = 0x0803E558;
@@ -54,24 +54,21 @@
     }
     chama(m, G.redesenha, eu);   // o cenário da minha sala (posso estar longe do host)
   }
-  // A seta copia o desenho do próprio personagem, e o Meta Knight (tinta Sapphire) é desenhado de outro jeito: a seta
-  // dele saía como um bloco embaralhado. Ela passa a usar a carinha de um Kirby comum, na cor do Knight (a paleta da
-  // entrada continua sendo a dele). Só desenho: cada aparelho arruma o seu painel
-  const SAPPHIRE = 7;
+  // A seta que aponta um Kirby fora da vista (e a carinha dele no topo) é desenhada no bloco do próprio Kirby, que fica
+  // sobrando quando ele sai de vista. O Meta Knight (tinta Sapphire) continua escrevendo no bloco dele e apagava a seta,
+  // que sumia. A seta dele passa a ter um bloco só dela no fim da memória de vídeo (o jogo reserva até 0x06014000); a
+  // cor continua a do Knight. Só desenho: cada aparelho arruma o seu. Pegar o bloco de outro Kirby estragava o dele
+  const SAPPHIRE = 7, SETA_KNIGHT = 0x06017800;   // 0x200 bytes por Knight
   function setaDoKnight(m) {
     const t = m.r32(PAINEL), main = t >= 0x03000000 && t < 0x03008000 ? m.r32(t + 8) : 0;
     if (!main) return;
     const fl = m.r16(t + 0x12), off = m.r16(t + 6), base = (fl & 0x10 ? 0x02000000 + off * 4 : 0x03000000 + off) + 0x20;
-    const eu = m.r8(LOCAL), knight = [0, 1, 2, 3].map(i => m.r8(TINTA + i) === SAPPHIRE);
+    const eu = m.r8(LOCAL);
     for (let i = 0; i < 4; i++) {
-      if (i === eu || !knight[i]) continue;
-      const j = [3, 2, 1, 0].find(k => k !== i && !knight[k]);
-      if (j === undefined) continue;
-      // a seta tem 3 pedaços, um atrás do outro no painel (sub_080338B4): carinha, o que fica ao lado e o chapéu
-      const k = KIRBYS + j * KSZ, desenho = m.r32(k + 0x10);
-      for (const [onde, v] of [[0, desenho], [0xA0, desenho + 0x80], [0x140, m.r32(k + 0x7C)]]) {
+      if (i === eu || m.r8(TINTA + i) !== SAPPHIRE) continue;
+      for (const [onde, v] of [[0, SETA_KNIGHT + 0x200 * i], [0xA0, SETA_KNIGHT + 0x200 * i + 0x80]]) {
         const s = base + onde + 0x28 * i;
-        if (m.r32(s) !== v >>> 0) w32(m, s, v >>> 0);
+        if (m.r32(s) !== v) w32(m, s, v);
       }
     }
   }
