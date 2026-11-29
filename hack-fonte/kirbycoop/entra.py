@@ -13,7 +13,10 @@ LE, VOLTA = 0x0803F3A0, 0x0803F3C2
 TECLAS, CEREBRO = 0x03002E90, 0x02038590
 REMOTO = 0x0203F900          # 4 x u32, um por Kirby
 BASE = 0x08F80400
-assert all(x == 0xFF for x in d[BASE - B:BASE - B + 0x80]), 'área não está livre'
+CABO = 0x08F80201         # função do cabo.py (MultiSioMain nova)
+ENTRADA, LEVAR = 0x08152694, 0x0805BDF4
+BLOCO = 0x0203F920        # 4 x 16 bytes: argumentos do leva
+assert all(x == 0xFF for x in d[BASE - B:BASE - B + 0x100]), 'área não está livre'
 assert d[LE - B:LE - B + 8] == bytes.fromhex('0125211c56310878'), 'ROM diferente da esperada'
 
 a = Asm(BASE)
@@ -31,10 +34,31 @@ a.lsl('r3', 'r3', 16); a.lsr('r3', 'r3', 16)
 a.label('volta')
 a.ldr_lit('r0', VOLTA | 1); a.bx('r0')
 a.pool()
+
+# gancho do GetInput (0x08152694, 1 vez por quadro, também no jogo solo): atende a caixa de correio do cabo.py (mortes e
+# chamadas) e segue a função original
+a.label('gancho')
+a.push(['r0', 'r1', 'r2'], lr=True)
+a.ldr_lit('r3', CABO); a.bl('via_r3')
+a.pop(['r0', 'r1', 'r2']); a.pop(['r3']); a.movh('lr', 'r3')
+for k in range(4): a.h(struct.unpack_from('<H', d, ENTRADA - B + 2 * k)[0])     # push/mov deslocados
+a.ldr_lit('r3', (ENTRADA + 8) | 1); a.bx('r3')
+a.label('via_r3'); a.bx('r3')
+a.pool()
+# leva(r0 = bloco {Kirby, sala, x, y}): chama sub_0805BDF4 (a rotina do jogo que leva um Kirby para outra sala)
+a.label('leva')
+a.push(['r4'], lr=True)
+a.ldr_i('r3', 'r0', 12); a.ldr_i('r2', 'r0', 8); a.ldr_i('r1', 'r0', 4); a.ldr_i('r0', 'r0', 0)
+a.ldr_lit('r4', LEVAR | 1); a.bl('via_r4')
+a.pop(['r4']); a.pop(['r0']); a.bx('r0')
+a.label('via_r4'); a.bx('r4')
+a.pool()
 codigo = a.build()
 
 # no lugar da leitura original: ldr r0,[pc,#0]; bx r0; .word BASE|1
 salto = struct.pack('<HHI', 0x4800, 0x4700, BASE | 1)
-saida = {'remoto': REMOTO, 'patches': [[BASE - B, list(codigo)], [LE - B, list(salto)]]}
+gancho = struct.pack('<HHI', 0x4B00, 0x4718, a.labels['gancho'] | 1)
+saida = {'remoto': REMOTO, 'leva': a.labels['leva'] | 1, 'bloco': BLOCO,
+         'patches': [[BASE - B, list(codigo)], [LE - B, list(salto)], [ENTRADA - B, list(gancho)]]}
 Path(__file__).with_name('entra.json').write_text(json.dumps(saida, separators=(',', ':')))
 print(len(codigo), 'bytes em', hex(BASE))

@@ -7,6 +7,7 @@ cabo = json.loads((aqui / 'cabo.json').read_text())
 fan = json.loads((aqui / 'fantasma.json').read_text())
 p = {k: cabo[k] for k in ('golpes', 'caixa', 'bandeiras', 'max', 'chamadas', 'maxch')}
 p['patches'] = cabo['patches']; p['fantasma'] = fan
+p['entra'] = json.loads((aqui / 'entra.json').read_text())   # jogo solo
 s = site.read_text(encoding='utf-8')
 novo = re.sub(r'/\*PATCHES\*/.*?/\*FIM\*/', lambda _: '/*PATCHES*/' + json.dumps(p, separators=(',', ':')) + '/*FIM*/', s, flags=re.S)
 assert novo != s or '/*PATCHES*/null' not in s

@@ -397,9 +397,16 @@ function tick() {
         }
         if (run.hle && run.meNovo != null && run.hle.troca(run.meNovo)) { run.me = run.meNovo; run.meNovo = null; }
         if (run.hle) { run.hle.pre(); k[0] = run.hle.teclas(k[0]); }
+        if (run.solokc && !run.ks) {
+          const ram = run.s.ram(0);
+          if (ram) run.ks = KirbyCoop.createSolo({ m: ram, me: run.me, romWrite: (o, b) => run.s.romWrite(o, b),
+            send: (b, conf) => postMessage({ t: "kc", bytes: b, conf: !!conf }, [b.buffer]) });
+        }
+        if (run.ks) run.ks.pre();
         run.s.runFrame(k);
         relogio();
         if (run.hle) run.hle.post();
+        if (run.ks) run.ks.post(k[0] & 0x3FF);
       }
       // acelerando: só a imagem do último quadro da rodada vai para a tela; o som de todos entra no ffAudio
       if (speed > 1 && run.frames + 1 < due && ran + 1 < cap && performance.now() + (run.busyN ? run.busy / run.busyN : 4) < budget) {
@@ -483,7 +490,7 @@ function tick() {
     // carga do motor: quanto do tempo de 1 quadro (16,7 ms) ele gasta rodando os GBAs (100% = no limite)
     const load = run.busyN ? Math.round(run.busy / run.busyN / (1000 / FPS) * 100) : null;
     postMessage({ t: "status", fps: run.fpsN / ((now - run.fpsT) / 1000), frame: run.frames, waiting, waitMs,
-                  delay: run.net ? run.delay : null, load, marg: run.marg, coop: run.hle ? run.hle.resumo : null,
+                  delay: run.net ? run.delay : null, load, marg: run.marg, coop: run.ks ? run.ks.resumo() : run.hle ? run.hle.resumo : null, kcs: run.ks ? run.ks.medidas() : null,
                   cabo: run.hle && run.hle.medidas ? run.hle.medidas() : null, kc: run.kc ? run.kc.medidas() : null,
                   rb: run.rb ? { count: run.rb.count, resim: run.rb.resim, limit: predLimit() } : null, luta: lutaDiag() });
     run.fpsT = now; run.fpsN = 0; run.busy = 0; run.busyN = 0; run.marg = {};
@@ -959,7 +966,9 @@ onmessage = async (ev) => {
               rb: m.net && s.canSnapshot && !NO_RB ? { snaps: new Map(), spare: [], count: 0, resim: 0 } : null,
               // Kirby AM em sala: pode trocar para mundos separados na fase (kirbycoop.js)
               kcPossivel: !!m.net && !SNES && m.n >= 2 && !!s.romWrite && typeof KirbyCoop !== "undefined" && KirbyCoop.supports(rom0),
-              kc: null, kcPede: false, kcEarly: [] };
+              kc: null, kcPede: false, kcEarly: [],
+              // Kirby AM jogando sozinho com conexão automática: o amigo assume um Kirby do computador (createSolo)
+              solokc: !!m.solokc && !SNES && !!s.romWrite && typeof KirbyCoop !== "undefined" && KirbyCoop.supports(rom0), ks: null };
       run.snapT = performance.now();
       try { run.snapSig = sigOf(grabSaves()); } catch (e) { run.snapSig = null; }
       if (run.net) for (let f = 0; f < run.delay; f++) run.book.set(f, new Array(run.n).fill(0));
@@ -1032,8 +1041,12 @@ onmessage = async (ev) => {
   else if (m.t === "caboMe") { if (run && run.cabo) run.meNovo = m.me; }
   else if (m.t === "caboPrio") { if (run && run.cabo) { run.caboPrio = m.v; if (run.hle) run.hle.prioridade = m.v; } }   // quem manda no coop automático      // coop automático: vaga na sala nova
   else if (m.t === "caboFim") { if (run && run.hle) run.hle.soltaTodos(); }   // coop automático: a sala acabou
+  else if (m.t === "ksMe") { if (run && run.solokc) { run.me = m.me; if (run.ks) run.ks.eu(m.me); } }
+  else if (m.t === "ksSaiu") { if (run && run.ks) run.ks.saiu(m.from); }
+  else if (m.t === "ksFim") { if (run && run.ks) run.ks.solta(); }
   else if (m.t === "kc") {   // retrato/aviso de outro jogador (Kirby, mundos separados): quem ainda não trocou, troca já
-    if (run && run.kc) run.kc.recv(new Uint8Array(m.bytes));
+    if (run && run.solokc) { if (run.ks) run.ks.recv(new Uint8Array(m.bytes)); }
+    else if (run && run.kc) run.kc.recv(new Uint8Array(m.bytes));
     else if (run && run.kcPossivel) { if (run.kcEarly.length < 600) run.kcEarly.push(new Uint8Array(m.bytes)); run.kcPede = true; }
   }
   else if (m.t === "bufs") { for (const b of m.bufs) if (b.byteLength === FRAME_BYTES && pool.length < 48) pool.push(b); }

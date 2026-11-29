@@ -23,7 +23,7 @@
   const OSZ = 0xB4, eChefe = (tipo) => tipo >= 0x38 && tipo <= 0x52;
   const PORTA = new Set([0x08055C15, 0x08055D9D]);   // estados do Kirby entrando numa porta (sub_08055C14, sub_08055D9C)
   // gerado por hack-fonte/kirbycoop/embute.py a partir de cabo.json e fantasma.json (não editar à mão)
-  const P = /*PATCHES*/{"golpes":33813504,"caixa":33814656,"bandeiras":33814720,"max":8,"chamadas":33814736,"maxch":4,"patches":[[16253440,[240,181,30,72,30,73,1,128,30,76,37,120,8,45,0,217,8,37,0,32,32,112,0,38,174,66,20,210,176,0,0,25,71,104,0,47,13,208,56,120,1,40,10,209,0,32,128,33,120,82,240,1,20,73,64,24,248,102,56,28,19,75,0,240,27,248,1,54,232,231,18,76,37,120,4,45,0,217,4,37,0,32,32,112,0,38,174,66,9,210,240,0,0,25,67,104,128,104,0,43,1,208,0,240,7,248,1,54,243,231,9,72,0,104,240,188,2,188,8,71,24,71,192,70,52,1,0,4,0,128,0,0,128,248,3,2,0,244,3,2,229,177,9,8,208,248,3,2,192,248,3,2]],[1405704,[0,75,24,71,1,2,248,8]]],"fantasma":[[16252928,[0,40,43,208,1,120,0,41,20,208,130,33,65,92,163,41,36,208,164,41,34,208,3,34,0,111,0,40,30,208,1,14,2,41,27,211,3,41,25,216,1,120,0,41,2,208,1,58,242,209,19,224,86,33,65,92,138,0,9,75,210,24,18,104,0,42,9,219,7,74,18,120,145,66,7,208,0,42,3,209,5,74,18,120,145,66,1,210,1,32,112,71,0,32,112,71,0,249,3,2,60,173,3,2,48,173,3,2,30,181,12,28,255,247,198,255,0,40,2,209,32,28,255,247,193,255,30,188,8,188,24,71,8,188,7,181,255,247,240,255,0,40,7,188,156,70,8,188,158,70,99,70,1,208,0,32,112,71,240,181,7,28,13,28,174,104,128,33,137,0,1,180,1,72,132,70,1,188,96,71,241,100,3,8,8,188,7,181,255,247,214,255,0,40,7,188,156,70,8,188,158,70,99,70,1,208,0,32,112,71,240,181,79,70,70,70,192,180,7,28,13,28,1,180,1,72,132,70,1,188,96,71,213,101,3,8,8,188,7,181,255,247,188,255,0,40,7,188,156,70,8,188,158,70,99,70,1,208,0,32,112,71,240,181,71,70,128,180,4,28,15,28,32,120,1,180,1,72,132,70,1,188,96,71,169,105,3,8]],[222436,[8,180,1,75,24,71,192,70,133,0,248,8]],[222664,[8,180,1,75,24,71,192,70,185,0,248,8]],[223644,[8,180,1,75,24,71,192,70,237,0,248,8]]]}/*FIM*/;
+  const P = /*PATCHES*/{"golpes":33813504,"caixa":33814656,"bandeiras":33814720,"max":8,"chamadas":33814736,"maxch":4,"patches":[[16253440,[240,181,30,72,30,73,1,128,30,76,37,120,8,45,0,217,8,37,0,32,32,112,0,38,174,66,20,210,176,0,0,25,71,104,0,47,13,208,56,120,1,40,10,209,0,32,128,33,120,82,240,1,20,73,64,24,248,102,56,28,19,75,0,240,27,248,1,54,232,231,18,76,37,120,4,45,0,217,4,37,0,32,32,112,0,38,174,66,9,210,240,0,0,25,67,104,128,104,0,43,1,208,0,240,7,248,1,54,243,231,9,72,0,104,240,188,2,188,8,71,24,71,192,70,52,1,0,4,0,128,0,0,128,248,3,2,0,244,3,2,229,177,9,8,208,248,3,2,192,248,3,2]],[1405704,[0,75,24,71,1,2,248,8]]],"fantasma":[[16252928,[0,40,43,208,1,120,0,41,20,208,130,33,65,92,163,41,36,208,164,41,34,208,3,34,0,111,0,40,30,208,1,14,2,41,27,211,3,41,25,216,1,120,0,41,2,208,1,58,242,209,19,224,86,33,65,92,138,0,9,75,210,24,18,104,0,42,9,219,7,74,18,120,145,66,7,208,0,42,3,209,5,74,18,120,145,66,1,210,1,32,112,71,0,32,112,71,0,249,3,2,60,173,3,2,48,173,3,2,30,181,12,28,255,247,198,255,0,40,2,209,32,28,255,247,193,255,30,188,8,188,24,71,8,188,7,181,255,247,240,255,0,40,7,188,156,70,8,188,158,70,99,70,1,208,0,32,112,71,240,181,7,28,13,28,174,104,128,33,137,0,1,180,1,72,132,70,1,188,96,71,241,100,3,8,8,188,7,181,255,247,214,255,0,40,7,188,156,70,8,188,158,70,99,70,1,208,0,32,112,71,240,181,79,70,70,70,192,180,7,28,13,28,1,180,1,72,132,70,1,188,96,71,213,101,3,8,8,188,7,181,255,247,188,255,0,40,7,188,156,70,8,188,158,70,99,70,1,208,0,32,112,71,240,181,71,70,128,180,4,28,15,28,32,120,1,180,1,72,132,70,1,188,96,71,169,105,3,8]],[222436,[8,180,1,75,24,71,192,70,133,0,248,8]],[222664,[8,180,1,75,24,71,192,70,185,0,248,8]],[223644,[8,180,1,75,24,71,192,70,237,0,248,8]]],"entra":{"remoto":33814784,"leva":150471785,"bloco":33814816,"patches":[[16253952,[1,37,33,28,86,49,9,120,136,0,10,74,128,24,3,104,0,43,11,219,0,41,2,209,7,72,3,136,8,224,244,32,72,67,6,74,128,24,158,48,3,136,1,224,27,4,27,12,3,72,0,71,0,249,3,2,144,46,0,3,144,133,3,2,195,243,3,8,7,181,6,75,0,240,9,248,7,188,8,188,158,70,240,181,79,70,70,70,192,180,2,75,24,71,24,71,1,2,248,8,157,38,21,8,16,181,195,104,130,104,65,104,0,104,3,76,0,240,3,248,16,188,1,188,0,71,32,71,245,189,5,8]],[258976,[0,72,0,71,1,4,248,8]],[1386132,[0,75,24,71,69,4,248,8]]]}}/*FIM*/;
 
   const w32 = (m, a, v) => { m.w16(a, v & 0xFFFF); m.w16(a + 2, (v >>> 16) & 0xFFFF); };
   const s32 = (m, a) => m.r32(a) | 0;
@@ -352,9 +352,246 @@
     return { liga, pre, post, recv, medidas };
   }
 
+  // ------------------------------------------------------------------ jogo SOLO (sem sala, sem menu de multiplayer)
+  // Cada um joga o seu jogo, com o seu save. O amigo assume um Kirby do computador no meu mundo (entra.py: os botões
+  // dele; espelho: o estado dele; fantasma: ele não bate em nada aqui) e muda de sala junto (sub_0805BDF4). Inimigos:
+  // o dano que eu dou é avisado. Chefes: manda quem está há mais tempo na sala. Amigo sumiu: o computador reassume.
+  // Mensagens: 5 = retrato, 6 = chefes, 1 = dano em inimigo, 2 = estrela de habilidade que sumiu.
+  const MAIN_FLAGS = 0x03002440, SOME = 120, ESPERA_LEVA = 60, NOVATO = 120;
+  // jogando uma fase no solo (não no título, menus, demonstração nem multiplayer)
+  function naFaseSolo(m) {
+    return !!m && m.r8(MULTI) === 0 && m.r8(NKIRBYS) === 4 && m.r8(0x0203AD30) === 1 && (m.r32(MAIN_FLAGS) & 0x10) !== 0 &&
+      (m.r32(0x0203AD10) & 0x12) === 0 && m.r16(KIRBYS + 0x60) !== 0;
+  }
+  function encSolo(me, seq, k, sala, idade, m) {
+    const b = new Uint8Array(16 + KSZ), dv = new DataView(b.buffer);
+    b[0] = 5; b[1] = me; dv.setUint32(2, seq, true); dv.setUint16(6, k, true); dv.setUint16(8, sala, true); dv.setUint32(10, idade, true);
+    for (let j = 0; j < KSZ; j++) b[16 + j] = m.r8(KIRBYS + j);
+    return b;
+  }
+  function encSoloChefes(me, seq, sala, idade, lista, m) {
+    const b = new Uint8Array(14 + lista.length * (6 + OSZ)), dv = new DataView(b.buffer);
+    b[0] = 6; b[1] = me; dv.setUint32(2, seq, true); dv.setUint16(6, sala, true); dv.setUint32(8, idade, true); b[12] = lista.length;
+    lista.forEach(([s, ob], i) => { const o = 14 + i * (6 + OSZ); dv.setUint32(o, ob.tpl, true); dv.setInt16(o + 4, ob.hp, true); for (let j = 0; j < OSZ; j++) b[o + 6 + j] = m.r8(s + j); });
+    return b;
+  }
+  function decodeSolo(b) {
+    if (!b || b.length < 2) return null;
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    if (b[0] === 5 && b.length >= 16 + KSZ) return { t: 5, from: b[1], seq: dv.getUint32(2, true), k: dv.getUint16(6, true), sala: dv.getUint16(8, true), idade: dv.getUint32(10, true), kb: b.slice(16, 16 + KSZ) };
+    if (b[0] === 6 && b.length >= 14) {
+      const lista = [];
+      for (let i = 0; i < b[12] && 14 + (i + 1) * (6 + OSZ) <= b.length; i++) { const o = 14 + i * (6 + OSZ); lista.push({ tpl: dv.getUint32(o, true), hp: dv.getInt16(o + 4, true), ob: b.slice(o + 6, o + 6 + OSZ) }); }
+      return { t: 6, from: b[1], seq: dv.getUint32(2, true), sala: dv.getUint16(6, true), idade: dv.getUint32(8, true), lista };
+    }
+    if (b[0] === 1 || b[0] === 2) return decode(b);
+    return null;
+  }
+  // como o espelho da sala, MENOS o id (+0x56): aqui o Kirby do amigo é o meu Kirby 1, 2 ou 3
+  function espelhoSolo(m, kb, b) {
+    const cp = (a, z) => { for (let j = a; j < z; j++) if (j !== 0x56) m.w8(kb + j, b[j]); };
+    cp(0x04, 0x10); cp(0x38, 0x6C); cp(0x78, 0x7C); cp(0xD0, 0xE8); cp(0xEC, 0x1A8);
+    for (const sp of [0x7C, 0xA4]) { cp(sp + 8, sp + 0x10); cp(sp + 0x1A, sp + 0x1B); }
+  }
+
+  // m = memória do meu GBA, me = minha vaga na conexão, romWrite, send(bytes, confiavel)
+  function createSolo(o) {
+    const { m, romWrite, send } = o, E = P.entra;
+    let me = o.me | 0, q = 0, evId = 0, puxa = [], sala = 0, idade = 0, ligado = false, ativo = false;
+    const peers = new Map();   // vaga na conexão -> { slot (meu Kirby), fila, soube, mudo, espera }
+    const ant = new Map(), porAviso = new Set(), eventos = [], vistos = new Set(), estApagadas = new Set();
+    let estAnt = new Map();
+    const chefes = new Map();   // vaga -> último pacote de chefes dele
+    const est = { mandados: 0, recebidos: 0, avisosM: 0, avisosR: 0, levas: 0, chefes: 0 };
+    const remoto = (slot, v) => w32(m, E.remoto + 4 * slot, v >>> 0);
+    function liga() {
+      for (const lista of [P.patches, P.fantasma, E.patches]) for (const [off, bytes] of lista) romWrite(off, new Uint8Array(bytes));
+      w32(m, P.bandeiras, 0); m.w8(P.caixa, 0); m.w8(P.chamadas, 0);
+      for (let i = 0; i < 4; i++) remoto(i, 0);
+      ligado = true;
+    }
+    function peer(id) {
+      let p = peers.get(id);
+      if (p) return p;
+      const usados = new Set([...peers.values()].map(x => x.slot)), slot = [1, 2, 3].find(s => !usados.has(s));
+      if (!slot) return null;
+      p = { slot, fila: [], soube: null, ultimo: -1, mudo: 0, espera: 0, chegou: 0 };
+      peers.set(id, p);
+      return p;
+    }
+    const daqui = (slot) => { for (const [id, p] of peers) if (p.slot === slot) return id; return -1; };
+    // o amigo saiu: o Kirby volta a ser do computador
+    function saiu(id) { const p = peers.get(id); if (p) { if (ativo) remoto(p.slot, 0); peers.delete(id); chefes.delete(id); } }
+    function solta() { for (const id of [...peers.keys()]) saiu(id); eventos.length = 0; puxa = []; ant.clear(); porAviso.clear(); estAnt = new Map(); }
+    function recv(bytes) {
+      const d = decodeSolo(bytes);
+      if (!d || d.from === me || !ativo) return;
+      if (d.t === 5) {
+        const p = peer(d.from);
+        if (!p) return;
+        // contador muito para trás = ele recarregou o jogo: começa de novo
+        if (d.seq <= p.ultimo) { if (p.ultimo - d.seq < 600) return; p.fila.length = 0; p.ultimo = -1; }
+        if (p.fila.some(x => x.seq === d.seq)) return;
+        p.fila.push(d); p.fila.sort((a, b) => a.seq - b.seq);
+        if (p.fila.length > 60) p.fila.splice(0, p.fila.length - 60);
+        p.chegou++; est.recebidos++;
+      } else if (d.t === 6) chefes.set(d.from, d);
+      else {
+        const key = d.from + ":" + d.t + ":" + d.id;
+        if (vistos.has(key)) return;
+        vistos.add(key); if (vistos.size > 2000) vistos.clear();
+        eventos.push(d);
+      }
+    }
+    function mata(s, slot) {
+      const nn = m.r8(P.caixa);
+      if (nn >= P.max) return;
+      const G = P.golpes + nn * 0x80, kb = kirby(slot);
+      for (let j = 0; j < 0x80; j += 2) m.w16(G + j, 0);
+      m.w8(G, 2); w32(m, G + 0x40, m.r32(kb + 0x40)); w32(m, G + 0x44, m.r32(kb + 0x44)); m.w8(G + 0x56, slot); m.w8(G + 0x63, 1);
+      m.w16(G + 0x64, 0x200); m.w16(G + 0x66, 0x200); w32(m, G + 0x68, 0x82); w32(m, G + 0x70, kb);
+      w32(m, P.caixa + 4 + 4 * nn, s); m.w8(P.caixa, nn + 1);
+    }
+    function chama(fn, r0) {
+      const nn = m.r8(P.chamadas);
+      if (nn >= P.maxch) return false;
+      w32(m, P.chamadas + 4 + 8 * nn, fn | 1); w32(m, P.chamadas + 8 + 8 * nn, r0); m.w8(P.chamadas, nn + 1);
+      return true;
+    }
+    function leva(slot, para, x, y) {
+      const B = E.bloco + 16 * slot;
+      w32(m, B, kirby(slot)); w32(m, B + 4, para); w32(m, B + 8, (x >> 12) & 0xFF); w32(m, B + 12, (y >> 12) & 0xFF);
+      // o jogo não processa um Kirby do computador que está numa sala vazia (nunca terminaria a passagem): a marca
+      // 0x2000 (sub_0803EE18) manda processar assim mesmo
+      w32(m, kirby(slot) + 8, (m.r32(kirby(slot) + 8) | 0x2000) >>> 0);
+      if (chama(E.leva, B)) est.levas++;
+    }
+    function avisos() {
+      if (!eventos.length) return;
+      const agora = objs(m);
+      for (const ev of eventos.splice(0)) {
+        const p = peers.get(ev.from);
+        if (!p) continue;
+        if (ev.t === 2) {   // estrela de habilidade: dono = vaga na conexão de quem soltou
+          const dono = ev.dono === me ? 0 : (peers.get(ev.dono) || {}).slot;
+          for (const [s, d] of estrelasHab(m)) if (d === dono) { w32(m, s + 8, m.r32(s + 8) | 0x1000); estApagadas.add(s); }
+          continue;
+        }
+        let ob = null, s = 0;
+        for (const [ss, x] of agora) if (x.tpl === ev.tpl) { ob = x; s = ss; break; }
+        if (!ob || ob.hp <= 0) continue;
+        const nv = ev.dano != null && ev.hp > 0 ? ob.hp - ev.dano : ev.hp;
+        if (!(nv < ob.hp)) continue;
+        est.avisosR++;
+        ob.hp = nv;
+        if (nv > 0) { m.w16(s + 0x80, nv & 0xFFFF); const a0 = ant.get(s); if (a0 && a0.tpl === ob.tpl) a0.hp = Math.min(a0.hp, nv); continue; }
+        porAviso.add(s);
+        if (ob.tipo >= 0x5E && ob.tipo <= 0x6C) { m.w16(s + 0x80, 0); w32(m, s + 8, ob.fl | 0x1000); }   // comida/item: só some
+        else if (ev.eng) puxa.push({ s, atk: p.slot, n: 0 });
+        else mata(s, p.slot);
+      }
+    }
+    // engolido pelo amigo: vai até a boca dele e some
+    function puxados() {
+      puxa = puxa.filter(p => {
+        if (m.r8(p.s) !== 1) return false;
+        const kk = kirby(p.atk), ox = s32(m, p.s + 0x40), oy = s32(m, p.s + 0x44), dx = s32(m, kk + 0x40) - ox, dy = s32(m, kk + 0x44) - oy;
+        m.w16(p.s + 0x80, 1);
+        if ((Math.abs(dx) < 10 * 256 && Math.abs(dy) < 10 * 256) || ++p.n > 40) { m.w16(p.s + 0x80, 0); w32(m, p.s + 8, m.r32(p.s + 8) | 0x1000); return false; }
+        const f = Math.min(1, Math.round((0.5 + p.n * 0.2) * 256) / (Math.hypot(dx, dy) || 1));
+        w32(m, p.s + 0x40, ox + Math.trunc(dx * f)); w32(m, p.s + 0x44, oy + Math.trunc(dy * f)); m.w16(p.s + 0x50, 0); m.w16(p.s + 0x52, 0);
+        return true;
+      });
+    }
+    function amigos() {
+      for (const [id, p] of [...peers]) {
+        const kb = kirby(p.slot);
+        let novo = false;
+        if (p.fila.length) {
+          while (p.fila.length > MAXFILA) p.fila.shift();
+          p.soube = p.fila.shift(); p.ultimo = p.soube.seq; p.mudo = 0; novo = true;
+        } else if (++p.mudo > SOME) { saiu(id); continue; }   // sumiu (caiu, fechou, foi para o menu)
+        const d = p.soube;
+        if (!d) continue;
+        const b = d.kb, stB = (b[0x78] | b[0x79] << 8 | b[0x7A] << 16 | b[0x7B] << 24) >>> 0;
+        const porta = PORTA.has(stB), outra = m.r16(kb + 0x60) !== d.sala;
+        // atravessando uma porta ou em outra sala: sem botões aqui (o "cima" dele abriria a porta daqui também, e um Kirby
+        // emprestado do computador não sabe terminar a passagem: ficava preso nela para sempre)
+        remoto(p.slot, 0x80000000 | (p.mudo <= MUDO && !porta && !outra ? d.k & 0x3FF : 0));
+        if (p.espera > 0) p.espera--;
+        if (!novo || porta) continue;
+        if (!outra) { espelhoSolo(m, kb, b); continue; }
+        // ele está em outra sala: o Kirby dele vai para lá
+        if (p.espera > 0) continue;
+        const dv = new DataView(b.buffer, b.byteOffset);
+        leva(p.slot, d.sala, dv.getInt32(0x40, true), dv.getInt32(0x44, true)); p.espera = ESPERA_LEVA;
+      }
+    }
+    // chefes: na mesma sala, manda quem chegou primeiro (empate: vaga menor); quem chega pega a vida que já resta
+    function chefesDele() {
+      for (const [id, d] of chefes) {
+        // o retrato chega com alguns quadros de atraso: diferença pequena de idade conta como "juntos" (senão nenhum mandava)
+        if (d.sala !== sala || !(d.idade > idade + 30 || (Math.abs(d.idade - idade) <= 30 && id < me))) continue;
+        const aqui = objs(m), agarra = m.r32(KIRBYS + 0x78) === AGARRADO ? m.r32(KIRBYS + 0x6C) : 0;
+        for (const c of d.lista) for (const [s, ob] of aqui) if (ob.tpl === c.tpl && eChefe(ob.tipo) && !(ob.fl & 0x1000)) {
+          if (s !== agarra) { copiaChefe(m, s, c.ob); est.chefes++; }
+          if (idade < NOVATO && c.hp > 0 && c.hp < ob.hp) { m.w16(s + 0x80, c.hp); ant.delete(s); }
+          break;
+        }
+      }
+      chefes.clear();
+    }
+    // antes de cada quadro. Devolve false quando não estou numa fase (nada é mexido)
+    function pre() {
+      if (!naFaseSolo(m)) { if (ativo) { solta(); ativo = false; } return false; }
+      if (!ligado) liga();
+      if (!ativo) { for (let i = 0; i < 4; i++) remoto(i, 0); m.w8(P.caixa, 0); m.w8(P.chamadas, 0); ativo = true; sala = 0; }
+      const s = m.r16(KIRBYS + 0x60);
+      if (s !== sala) { sala = s; idade = 0; puxa = []; ant.clear(); porAviso.clear(); estAnt = new Map(); } else idade++;
+      avisos(); puxados(); amigos(); chefesDele();
+      return true;
+    }
+    // depois de cada quadro, com os botões que o meu jogo acabou de usar
+    function post(minhas) {
+      if (!ativo || !naFaseSolo(m)) return;
+      send(encSolo(me, q, minhas & 0x3FF, m.r16(KIRBYS + 0x60), idade, m), false);
+      est.mandados++;
+      const agora = objs(m);
+      if (peers.size) {
+        const lista = [...agora].filter(([, ob]) => eChefe(ob.tipo) && !(ob.fl & 0x1000)).slice(0, 6);
+        if (lista.length) send(encSoloChefes(me, q, sala, idade, lista, m), false);
+        for (const [s, ob] of agora) {
+          const a0 = ant.get(s);
+          if (!a0 || a0.tpl !== ob.tpl || !(ob.hp < a0.hp) || a0.hp <= 0 || porAviso.has(s)) continue;
+          const h = m.r32(s + 0x6C);
+          if (h > KIRBYS && h < KIRBYS + 4 * KSZ) continue;   // dano de Kirby do computador: fica no meu mundo
+          send(encEv(me, ++evId, { tpl: ob.tpl, hp: ob.hp, dano: a0.hp - ob.hp, atk: 0, eng: ob.hp <= 0 && !!(ob.fl & 0x40000) && !(ob.fl & 0x01000000) }), true);
+          est.avisosM++;
+        }
+      }
+      for (const s of porAviso) if (!agora.has(s) || agora.get(s).tpl !== (ant.get(s) || {}).tpl) porAviso.delete(s);
+      ant.clear(); for (const [s, ob] of agora) ant.set(s, ob);
+      const estAgora = estrelasHab(m);
+      for (const [s, d] of estAnt) if (peers.size && !estAgora.has(s) && !estApagadas.has(s)) {
+        const dono = d === 0 ? me : daqui(d);
+        if (dono >= 0) send(encHab(me, ++evId, dono), true);
+      }
+      estApagadas.clear(); estAnt = estAgora;
+      q++;
+    }
+    function medidas() {
+      const r = { ...est, ativo, sala, peers: {} };
+      for (const [id, p] of peers) { r.peers[id] = { slot: p.slot, chegou: p.chegou, fila: p.fila.length, sala: p.soube ? p.soube.sala : 0 }; p.chegou = 0; }
+      for (const k of Object.keys(est)) est[k] = 0;
+      return r;
+    }
+    const resumo = () => ({ amigos: peers.size, ativo });
+    return { pre, post, recv, saiu, solta, medidas, resumo, eu: (v) => { if (v !== me) { solta(); me = v; } } };
+  }
+
   // o multiplayer do jogo conectou (depois do OK com 2 ou mais): só para avisar; a troca mesmo é na fase
   function conectado(m) { return !!m && m.r8(MULTI) === 1; }
-  const api = { supports, naFase, conectado, create, decode, pacote, objs };
+  const api = { supports, naFase, conectado, create, createSolo, naFaseSolo, decode, pacote, objs };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.KirbyCoop = api;
 })(typeof self !== "undefined" ? self : this);

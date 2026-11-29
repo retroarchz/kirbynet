@@ -317,6 +317,16 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const KcLog = {
   linhas: [],
   evento(msg) { this.linhas.push(`${CaboLog.hora()} 📶 ${msg}`); },
+  // jogo solo junto: uma linha por segundo com o que chega de cada amigo e em que sala está o Kirby dele
+  solo(st, run) {
+    const k = st.kcs;
+    if (!k || !k.ativo) return;
+    const partes = Object.entries(k.peers).map(([s, p]) => `${CaboLog.nome(run, s)}: ${p.chegou} retratos/s` + (p.chegou < 50 ? " ⚠️" : "") + `, sala ${p.sala}`);
+    this.linhas.push(`${CaboLog.hora()} ${st.fps.toFixed(1)} fps · minha sala ${k.sala}` + (k.levas ? ` · ${k.levas} troca(s) de sala` : "") +
+                     (k.avisosM || k.avisosR ? ` · inimigos: mandei ${k.avisosM}, recebi ${k.avisosR}` : "") + (k.chefes ? ` · chefe copiado ${k.chefes}` : "") +
+                     (partes.length ? " | " + partes.join(" | ") : " | sozinho"));
+    if (this.linhas.length > 3600) this.linhas.splice(0, this.linhas.length - 3600);
+  },
   liga(run, frame, solo) { this.linhas.push(`${CaboLog.hora()} === mundos separados ligados no quadro ${frame} (eu sou P${(run.slot | 0) + 1})` + (solo ? " · motor só com o meu GBA" : "")); },
   anota(st, run) {
     const k = st.kc, net = run && run.net;
@@ -356,8 +366,11 @@ const KcLog = {
   },
 };
 const SALA_FECHOU = "A sala fechou.", AUTO_SEM_RESPOSTA = 6000;
+// Kirby & The Amazing Mirror (USA): cada um no próprio jogo solo, o amigo assume um Kirby do computador (kirbycoop.js)
+const KIRBY_AM = "274b102b6d940f46861a92b4e65f89a51815c12c";
 function autoCoopServe(sha1) {
-  return typeof SITE !== "undefined" && SITE && typeof Peer !== "undefined" && SYS.id === "gba" && typeof LinkHLE !== "undefined" && LinkHLE.supports(sha1);
+  return typeof SITE !== "undefined" && SITE && typeof Peer !== "undefined" && SYS.id === "gba" &&
+    (sha1 === KIRBY_AM || (typeof LinkHLE !== "undefined" && LinkHLE.supports(sha1)));
 }
 const AutoCoop = {
   run: null, nome: "", gen: 0, net: null, timer: 0, vigia: 0, motivo: "",
@@ -403,11 +416,15 @@ const AutoCoop = {
   entra(gen, sock) {
     const run = this.run;
     const net = this.net = netJoin(sock, { name: this.nome, rom: run.romSha1, save: "", eng: SYS.engineV, site: typeof ASSET_V !== "undefined" ? ASSET_V : "" }, {
-      onLobby: () => { if (gen === this.gen && SiteRoom.on && SiteRoom.auto && !SiteRoom.running) SiteRoom.handle({ t: "start", delay: 1, rtc: false }); },
+      onLobby: () => { if (gen === this.gen && SiteRoom.on && SiteRoom.auto && !SiteRoom.running) SiteRoom.handle({ t: "start", delay: 1, rtc: !!run.solokc }); },
       onStart: (info) => {
         if (gen !== this.gen) return;
         run.link = net; this.motivo = "";
         net.onCabo = (u8) => { const b = u8.slice(); run.worker.postMessage({ t: "cabo", bytes: b.buffer }, [b.buffer]); };
+        if (run.solokc) {
+          net.onKc = (u8) => { const b = u8.slice(); run.worker.postMessage({ t: "kc", bytes: b.buffer }, [b.buffer]); };
+          run.worker.postMessage({ t: "ksMe", me: net.slot });
+        }
         run.worker.postMessage({ t: "caboMe", me: net.slot });
         this.prioridade(run, info.names);
         run.names = info.names; this.antes = info.names.slice();
@@ -442,6 +459,7 @@ const AutoCoop = {
     if (!net || !run || !run.link) return "🔗 procurando no seu Wi-Fi…";
     const nomes = (run.names || []).filter((n, i) => n != null && i !== net.slot);
     if (!nomes.length) return "🔗 sozinho no Wi-Fi";
+    if (run.solokc) return c && c.amigos ? "🔗 jogando junto: " + nomes.join(", ") : "🔗 " + nomes.join(", ") + " no Wi-Fi: o coop liga quando os dois estiverem numa fase";
     if (!c) return "🔗 " + nomes.join(", ") + " no Wi-Fi";
     if (c.desligou) return "🔗 você desconectou: abra o COOP no menu para voltar" + (c.acel ? " · ⏩ acelerando" : "");
     if (c.acel && !c.ligados) return "🔗 ⏩ acelerando: o coop liga quando você parar";
@@ -466,7 +484,7 @@ const AutoCoop = {
     if (gen !== this.gen || net !== this.net) return;
     const run = this.run;
     this.net = null;
-    if (run) { run.link = null; run.worker.postMessage({ t: "caboFim" }); }
+    if (run) { run.link = null; run.worker.postMessage({ t: run.solokc ? "ksFim" : "caboFim" }); }
     this.topo([]);   // sala acabou: no topo fica só eu até achar alguém de novo
     if (SiteRoom.on && SiteRoom.auto) SiteRoom.close();
     // recusado (outra casa na mesma internet, sala cheia, site antigo): nada a fazer agora, só olha de novo de vez em quando.
@@ -574,7 +592,7 @@ const SiteRoom = {
   },
   // Mundo livre: cada um no seu jogo (dá para entrar e sair com a partida rolando). SNES: sempre.
   // GBA: nos jogos com cabo link pela internet (linkhle.js, ex.: Pokémon Quetzal)
-  isFree() { return !!SYS.freeRooms || (SYS.id === "gba" && typeof LinkHLE !== "undefined" && LinkHLE.supports(this.sha1)); },
+  isFree() { return !!SYS.freeRooms || (this.auto && this.sha1 === KIRBY_AM) || (SYS.id === "gba" && typeof LinkHLE !== "undefined" && LinkHLE.supports(this.sha1)); },
   // Kirby em mundos separados: daqui em diante quem cair não para a partida e volta para a vaga dele
   mundos() { if (this.running) this.free = this.kc = true; },
   // volta depois de cair: mesma vaga, achada pelo id (a conexão velha pode nem ter percebido que morreu)

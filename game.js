@@ -655,6 +655,7 @@ function netJoin(url, hello, cb) {
         S.players = j.names; renderGame(S, false);
         run.worker.postMessage({ t: "resend" });   // manda de novo os desenhos do meu boneco para quem chegou
         if (run.cabo && j.left != null) run.worker.postMessage({ t: "caboLeft", from: j.left });   // o jogo sai do coop com ele
+        if (run.solokc && j.left != null) run.worker.postMessage({ t: "ksSaiu", from: j.left });   // o computador reassume o Kirby dele
         if (run.auto) AutoCoop.mudou(j);
         else if (run.kcOn) toast(j.left == null ? "📶 Reconectado: estão todos juntos de novo."
           : `📶 ${quemSaiu || "P" + (j.left + 1)} perdeu a conexão. O jogo continua; volta sozinho.`);
@@ -715,7 +716,7 @@ function startRun(opts) {
   // Coop automático (Quetzal pelo site): é uma partida sozinho de verdade, com prontos e tudo. Só o cabo fica pronto, e
   // quem aparece no mesmo Wi-Fi é ligado em paralelo (AutoCoop, em sitenet.js), sem parar o jogo.
   opts = { ...opts, auto: !!opts.auto && autoCoopServe(opts.romSha1) };
-  if (opts.auto) opts.cabo = opts.romSha1;
+  if (opts.auto) { if (opts.romSha1 === KIRBY_AM) opts.solokc = true; else opts.cabo = opts.romSha1; }
   // ?semrollback no endereço da página: sala sem rollback (só espera, como antes) — para comparar
   const worker = new Worker(`engine-worker.js?sys=${SYS.id}&v=${ASSET_V}${/[?&]semrollback\b/.test(location.search) ? "&rb=0" : ""}`);
   const run = { ...opts, worker, desync: null, raf: 0, lastKeys: "",
@@ -752,7 +753,7 @@ function startRun(opts) {
   quetzalOndas(roms);   // rastro de ondinhas também no mar (como no lago)
   run.moto = quetzalNuvem(roms);   // deu certo: a tecla 0 pode trocar o desenho da moto
   worker.postMessage({ t: "start", module: Play.mod, n: run.n, rom: roms, saves: opts.saves,
-                       net: !!run.net && !run.free, free: !!run.free || run.auto, auto: run.auto, me: run.slot | 0, slot: run.free ? 0 : run.slot,
+                       net: !!run.net && !run.free, free: !!run.free || (run.auto && !run.solokc), auto: run.auto, solokc: !!run.solokc, me: run.slot | 0, slot: run.free ? 0 : run.slot,
                        cabo: run.cabo || null, especial: Cheats.usable(run) ? CheatPresets.especial() : mkSala ? AM_MK_ESPECIAL : 0,
                        cutter: Cheats.usable(run) ? CheatPresets.cutter() : 0,
                        delay: run.delay || 0, cheats: cheats.length ? cheats : null }, [roms.buffer]);
@@ -816,7 +817,7 @@ function cycleTurboSpeed() {
 }
 // em coop automático o turbo só para enquanto o cabo estiver ligado (ou ligando) com alguém: desconectou, cada um acelera
 // o seu. run.coop = último resumo do cabo (linkhle.resumo), chega no status 1 vez por segundo
-const emGrupo = (run) => !!run.net || !!(run.link && run.link.nPeers > 0 && run.coop && (run.coop.ligados > 1 || run.coop.fase));
+const emGrupo = (run) => !!run.net || !!(run.link && run.link.nPeers > 0 && run.coop && (run.coop.ligados > 1 || run.coop.fase || run.coop.amigos));
 function toggleTurbo() {
   if (Play.run && emGrupo(Play.run)) return toast("⏩ Acelerar não funciona com o cabo ligado: desconecte no COOP do menu.");
   Turbo.locked = !Turbo.locked; updateTurboButton();
@@ -1758,7 +1759,7 @@ function onWorker(run, m) {
     drawDue(run, performance.now() + run.vsync * 0.5);   // já pronto? desenha agora (entra no próximo vsync)
   }
   else if (m.t === "net") { if (run.net) run.net.send(m.kind, m.bytes); }
-  else if (m.t === "kc") { if (run.net && run.net.kc) run.net.kc(new Uint8Array(m.bytes), m.conf); }   // Kirby, mundos separados
+  else if (m.t === "kc") { const n = run.net || run.link; if (n && n.kc) n.kc(new Uint8Array(m.bytes), m.conf); }   // Kirby: mundos separados e jogo solo junto
   else if (m.t === "kcConectou") { if (Play.run === run) toast("🌍 Conectados! Os mundos separados ligam sozinhos assim que a fase começar."); }
   else if (m.t === "kcOn") {
     run.kcOn = true; run.desync = null; S.desync = null; S.kc = true; KcLog.liga(run, m.frame, m.solo);

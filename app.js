@@ -435,6 +435,7 @@ function showStatus(st) {
   if (Play.run && Play.run.cabo) { CaboLog.anota(st, Play.run); if (Play.run.auto && st.cabo && st.cabo.ligados) t += CaboLog.curto(Play.run); }
   if (Play.run && Play.run.cabo && Play.run.auto) CaboLog.estado(AutoCoop.texto(st.coop), st.coop);
   if (Play.run && Play.run.cabo) t += Play.run.auto ? " · " + AutoCoop.texto(st.coop) : " · 🔗 cabo: " + (Play.run.names || []).map((n, i) => n != null ? `P${i + 1} ${n}` : null).filter(Boolean).join(", ");
+  if (Play.run && Play.run.solokc && Play.run.auto) { KcLog.solo(st, Play.run); t += " · " + AutoCoop.texto(st.coop); }   // Kirby: jogo solo junto
   // rollback: quantas vezes no último segundo o jogo voltou para corrigir botões que chegaram atrasados
   if (st.rb && st.rb.count) t += ` · ↺ ${st.rb.count}`;
   if (st.kc && Play.run) { KcLog.anota(st, Play.run); t += KcLog.curto(st); }   // Kirby: mundos separados
