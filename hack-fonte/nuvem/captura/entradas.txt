@@ -1,0 +1,1 @@
+    [0x886AC, "8268117a7f200840", "0049084781e6fe09"],   // Poké Ball pega qualquer um no vermelho: desvio no handleballthrow; fonte hack-fonte/nuvem/captura/captura.py
