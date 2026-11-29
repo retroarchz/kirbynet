@@ -38,6 +38,24 @@
     for (const lista of [P.patches, P.entra.patches, G.patches]) for (const [off, bytes] of lista) s.romWrite(off, new Uint8Array(bytes));
   }
 
+  // O painel da fase foi montado quando o "jogador local" era o 0: uma seta por Kirby (aponta onde ele está), menos a do
+  // próprio jogador, que é uma entrada sem figura. Trocando de jogador sem refazer, a seta do Kirby do host saía com lixo
+  // e o ícone das vidas ficava com a cor dele. Refaz as duas entradas como sub_080338B4 faz e recarrega o ícone
+  // (sub_08035FDC). Só no aparelho do convidado: é desenho, não muda o jogo
+  const PAINEL = 0x03000010, ICONE_VIDAS = 0x08035FDC;
+  function arrumaPainel(m, eu) {
+    const t = m.r32(PAINEL), fl = m.r16(t + 0x12), off = m.r16(t + 6), base = (fl & 0x10 ? 0x02000000 + off * 4 : 0x03000000 + off) + 0x20;
+    for (const i of [0, eu]) {
+      const s = base + 0x28 * i, k = KIRBYS + i * KSZ, meu = i === eu;
+      w32(m, s, meu ? 0 : m.r32(k + 0x10)); w32(m, s + 8, meu ? 0x40000 : 0x42000);
+      m.w16(s + 0x0C, meu ? 0x2DB : 0); m.w16(s + 0x10, meu ? 8 : 0); m.w16(s + 0x12, meu ? 0xF : 0);
+      m.w16(s + 0x14, 0x80); m.w16(s + 0x16, 0); m.w8(s + 0x1A, meu ? 1 : 0); m.w8(s + 0x1B, 0xFF); m.w8(s + 0x1C, 0x10);
+      m.w8(s + 0x1F, meu ? 0 : m.r8(k + 0x2F));
+    }
+    const C = KC.patches.chamadas, n = m.r8(C);
+    if (n < KC.patches.maxch) { w32(m, C + 4 + 8 * n, ICONE_VIDAS | 1); w32(m, C + 8 + 8 * n, 0); m.w8(C, n + 1); }
+  }
+
   // o = { motor: meu motor, novo: async (save) => outro motor igual ao do host, saveInicial, me, send(bytes, confiavel),
   //       prio: () => lista de prioridades por vaga (menor = host), aviso(texto) }
   function create(o) {
@@ -171,6 +189,7 @@
       // a tela (fundo e câmera) segue o jogador guardado na tarefa de fundo (gUnk_02023354)
       const tar = m.r32(TELA), fl = m.r16(tar + 0x12), off = m.r16(tar + 6);
       m.w8(fl & 0x10 ? 0x02000000 + off * 4 : 0x03000000 + off, kirby);
+      arrumaPainel(m, kirby);
       const era = modo;
       modo = "convidado"; mundo = s; dono = de; kirbyMeu = kirby; chegada = agora(); teclasMandadas = -1;
       for (const [chave, l] of linhas) if (l.ep !== ep || l.n <= n) linhas.delete(chave);
