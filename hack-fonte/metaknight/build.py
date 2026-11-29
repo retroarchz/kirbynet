@@ -453,10 +453,21 @@ def hook():
     a.label('swstep')
     a.movh('r8', 'r3')
     a.movh('r0', 'r3'); a.ldr_lit('r3', ANIM_STEP | 1); a.bl('callr3')
-    a.movh('r0', 'r8'); a.ldr_lit('r3', DISPLAY | 1); a.bl('callr3')         # espada na frente
+    a.movh('r0', 'r8'); a.bl('mostra')                                          # espada na frente
     a.label('disp')
-    a.movh('r0', 'r6'); a.ldr_lit('r3', DISPLAY | 1); a.bl('callr3')
+    a.movh('r0', 'r6'); a.bl('mostra')
     a.b('out')
+    a.pool()
+    # mostra(r0 = sprite): só na sala do jogador deste aparelho. O jogo posiciona todo Kirby pela câmera daqui e esconde
+    # o que está em outra sala; sem esta conferência o Meta Knight do outro aparecia como fantasma. r4 = kirby
+    a.label('mostra')
+    a.push([], lr=True)
+    a.ldr_lit('r1', LOCAL); a.ldrb_i('r1', 'r1', 0); a.mov('r2', 0xD4); a.lsl('r2', 'r2', 1); a.alu('mul', 'r1', 'r2')
+    a.ldr_lit('r2', KIRBYS + 0x60); a.add_r('r1', 'r1', 'r2'); a.ldrh_i('r1', 'r1', 0)
+    a.mov('r2', 0x60); a.ldrh_r('r2', 'r4', 'r2'); a.alu('cmp', 'r1', 'r2'); a.bc('ne', 'naosala')
+    a.ldr_lit('r3', DISPLAY | 1); a.bl('callr3')
+    a.label('naosala')
+    a.pop(['r3']); a.bx('r3')
     a.pool()
     # --- Kirby normal ---
     a.label('notmk')

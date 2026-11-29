@@ -26,7 +26,7 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
   for (let i = 0; i < 2; i++) {
     const sv = save(nomes[i]), W = comMK(await abre(1, [sv])), s = W.s;
     const a = { W, s, sv, avisos: [] };
-    for (const [e, k] of [[400, 'START'], [200, 'A'], [200, 'A'], [200, 'A'], [200, 'A'], [300, 'A'], [300, 'A']]) { for (let j = 0; j < e + 6; j++) { const m = W.ram(0); if (m && process.env.MK) { m.w8(0x0203F9F0, 4); if (i === 0) m.w16(0x0203ADE0, 7); } W.step([j < e ? '' : k]); } }
+    for (const [e, k] of [[400, 'START'], [200, 'A'], [200, 'A'], [200, 'A'], [200, 'A'], [300, 'A'], [300, 'A']]) { for (let j = 0; j < e + 6; j++) { const m = W.ram(0); if (m && process.env.MK) { m.w8(0x0203F9F0, 4); if (i === 0 || process.env.MK === '2') m.w16(0x0203ADE0, 7); } W.step([j < e ? '' : k]); } }
     W.play([[600 + i * 77, '']]);
     a.km = KM.create({ motor: s, me: i, saveInicial: sv, prio: () => [1, 8], novo: async (s0) => { const w = comMK(await abre(1, [s0])); a.mundo = w; return w.s; },
       send: (b) => fila.push({ em: tick + ATRASO, para: 1 - i, b: b.slice() }), aviso: (t) => { a.avisos.push(t); console.log('tick', tick, 'aparelho', 'AB'[i], ':', t); } });
@@ -105,6 +105,11 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
   console.log('modos no fim:', ap.map(a => a.km.modo()), '| salas host', [...salas[0]].join(','), '| salas convidado', [...salas[1]].join(','), '| ticks em salas diferentes', separados);
   console.log('quadros do jogo comparados', comuns, 'diferentes', dif, '| pedidos de nova cópia', desencontros, '| cópias', copias, '| esperas do convidado', esperas);
   console.log('atraso do convidado no fim (quadros do jogo):', ap[0].s.ram(0).r32(0x0203F9E0) - motorB().ram(0).r32(0x0203F9E0));
+  if (process.env.FANTASMA) {   // o Kirby do B (outra sala) na mesma posição do meu: ele não pode aparecer na minha tela
+    const W = ap[0].W, m = W.ram(0);
+    for (let t = 0; t < 4; t++) { for (const [o, d] of [[0x40, -50 * 256], [0x44, -30 * 256]]) { const v = (s32(m, K0 + o) + d) >>> 0; m.w16(K0 + KSZ + o, v & 0xFFFF); m.w16(K0 + KSZ + o + 2, v >>> 16); } W.s.runFrame([0]); }
+    console.log('salas no A:', m.r16(K0 + 0x60), m.r16(K0 + KSZ + 0x60)); W.shot('fant.png'); process.exit(0);
+  }
   // sai o convidado
   ap[0].km.saiu(1); ap[1].km.saiu(0);
   for (let t = 0; t < 120; t++) { while (fila.length) fila.shift(); for (const a of ap) if (a.km.quadro(0) === false) a.s.runFrame([0]); tick++; }

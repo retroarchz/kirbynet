@@ -349,3 +349,5 @@ botão "📋 Log do coop", Pokémon do meio alinhado, 3 contra 1 sem reiniciar. 
   VRAM 0x06017800 (emprestar o de outro Kirby estragava o ícone dele). Aberto: usuário viu os Kirbys do computador
   "virem junto" quando o Luan entrou; não reproduzido (a rotina leva só um).
 - Canto de baixo do convidado ficava com resto de barra de inimigo ("Waddle Dee"): chama sub_08034FA8(0) ao entrar.
+- Meta Knight de outra sala aparecia como fantasma: o hack (metaknight/build.py "mostra") agora só desenha na sala do
+  jogador local. build.py precisa de AM=<rom original>; a saída bate com AM_METAKNIGHT do game.js. Teste: MK=2 FANTASMA=1.

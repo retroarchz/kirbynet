@@ -52,6 +52,9 @@
       m.w16(s + 0x14, 0x80); m.w16(s + 0x16, 0); m.w8(s + 0x1A, meu ? 1 : 0); m.w8(s + 0x1B, 0xFF); m.w8(s + 0x1C, 0x10);
       m.w8(s + 0x1F, meu ? 0 : m.r8(k + 0x2F));
     }
+    // a barra do inimigo que o HOST estava acertando não é minha: sem alvo, sem vida, sem contagem para sumir
+    const st = base - 0x20;
+    w32(m, st + 0x1C, 0); m.w8(st + 9, 0); m.w8(st + 10, 0); m.w8(st + 15, 0);
     chama(m, G.redesenha, eu);   // o cenário da minha sala (posso estar longe do host)
   }
   // A seta que aponta um Kirby fora da vista (e a carinha dele no topo) é desenhada no bloco do próprio Kirby, que fica
