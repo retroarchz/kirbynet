@@ -55,7 +55,8 @@ pal_at = struct.unpack_from('<I', rom, PAL_PTR)[0] - 0x08000000
 pal_orig_lz = rom[pal_at:pal_at + 40]
 assert pal_orig_lz[:4] == bytes([0x10, 32, 0, 0]) and all(pal_orig_lz[4 + 9 * k] == 0 for k in range(4)), 'paleta não é LZ só de literais'
 pal = list(struct.unpack('<16H', smol_pal := bytes(b for k in range(4) for b in pal_orig_lz[5 + 9 * k:13 + 9 * k])))
-LUTA = {6: (32, 30, 40), 10: (46, 44, 56), 11: (62, 60, 74), 7: (112, 112, 120), 12: (84, 84, 92), 15: (112, 120, 128)}
+LUTA = {6: (32, 30, 40), 10: (46, 44, 56), 11: (62, 60, 74), 7: (112, 112, 120), 12: (84, 84, 92),
+        8: (184, 164, 208), 9: (128, 108, 160), 15: (80, 66, 108)}   # cera lilás: clara em cima (luz da chama), escura embaixo
 for k, v in LUTA.items(): pal[k] = c555(*v)
 dados = struct.pack('<16H', *pal)
 pal_lz = bytes([0x10, 32, 0, 0]) + b''.join(b'\0' + dados[k:k + 8] for k in range(0, 32, 8))
@@ -114,7 +115,7 @@ for i, o in enumerate(offs):
 ent.append((FFP, rom[FFP:FFP + tot], bytes(pac), 'seguidor no mapa (quadros)'))
 SEG_PAL = FFP + tot
 seg = list(struct.unpack_from('<16H', rom, SEG_PAL))
-SEG = {10: (62, 60, 74), 9: (46, 44, 56), 8: (32, 30, 40), 15: (26, 24, 34), 12: (112, 112, 120), 14: (84, 84, 92),
+SEG = {6: (184, 164, 208), 7: (128, 108, 160), 10: (62, 60, 74), 9: (46, 44, 56), 8: (32, 30, 40), 15: (26, 24, 34), 12: (112, 112, 120), 14: (84, 84, 92),
        11: (30, 28, 38), 13: (18, 16, 24)}
 for k, v in SEG.items(): seg[k] = c555(*v)
 ent.append((SEG_PAL, rom[SEG_PAL:SEG_PAL + 32], struct.pack('<16H', *seg), 'seguidor no mapa (paleta)'))
@@ -126,7 +127,8 @@ ico_orig = rom[ICO:ICO + 0x400]
 ico_idx = para_idx(ico_orig, 32, 64)
 ICO_COR = {5: 14, 4: 15, 14: 15, 3: 1, 2: 1}   # azul (corpo) -> cinza bem escuro/quase preto; brancos de baixo -> cinza
 vi = [area_vela(ico_idx[:1024], 32, 32, chama=(8, 9, 11, 12)), area_vela(ico_idx[1024:], 32, 32, chama=(8, 9, 11, 12))]
-ico_novo_idx = [ICO_COR.get(v, v) if not vi[i // 1024](i % 32, (i // 32) % 32) else v for i, v in enumerate(ico_idx)]
+ICO_CERA = {3: 12, 1: 11, 5: 11}   # cera lilás (paleta 2 tem os roxos da chama)
+ico_novo_idx = [ICO_COR.get(v, v) if not vi[i // 1024](i % 32, (i // 32) % 32) else ICO_CERA.get(v, v) for i, v in enumerate(ico_idx)]
 ent.append((ICO, ico_orig, para_raw(ico_novo_idx, 32, 64), 'ícone do time'))
 
 with open(os.path.join(AQUI, 'entradas.txt'), 'w', encoding='utf-8') as f:
