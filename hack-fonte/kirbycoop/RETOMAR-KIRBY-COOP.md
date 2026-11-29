@@ -304,3 +304,11 @@ botão "📋 Log do coop", Pokémon do meio alinhado, 3 contra 1 sem reiniciar. 
   Testar sempre o que o AMIGO vê (teste/solomk.js).
 - O hack do MK conta jogadores em gNumHumanPlayers: em partida conectada os 10 literais dele passam a ler
   0x0203F9F0 (4 na fase). Quem é MK = gUnk_0203AD1C[jogador] == 7: vai no retrato.
+
+## Inimigos num mundo só (29/11)
+
+- Quem está há mais tempo na sala manda nos inimigos comuns também (antes só chefes): retrato a cada 2 quadros, até 12.
+- Morte de um inimigo que o outro ainda não tinha (o jogo só cria perto da câmera): `mortos` guarda o molde e apaga
+  quando nascer, enquanto quem matou continuar na sala. Teste: teste/inimsolo.js (QUEM=0/1).
+- Ainda de cada um: comida/itens só somem por aviso se já existem; blocos quebráveis, portas e botões não sincronizam;
+  tiros dos inimigos nascem em cada aparelho.

@@ -407,6 +407,14 @@
     const peers = new Map();   // vaga na conexão -> { slot (meu Kirby), fila, soube, mudo, espera }
     const ant = new Map(), porAviso = new Set(), eventos = [], vistos = new Set(), estApagadas = new Set();
     let estAnt = new Map();
+    // mortos pelo amigo que ainda não tinham nascido aqui (o jogo só cria o inimigo perto da câmera): molde -> quem e onde.
+    // Quando nascer, some. Vale enquanto ele continuar naquela sala (voltando, os inimigos renascem para os dois)
+    const mortos = new Map();
+    function enterra() {
+      for (const [tpl, x] of mortos) { const p = peers.get(x.id); if (!p || !p.soube || p.soube.sala !== x.sala) mortos.delete(tpl); }
+      if (!mortos.size) return;
+      for (const [s, ob] of objs(m)) if (mortos.has(ob.tpl) && ob.hp > 0 && !(ob.fl & 0x1000)) { porAviso.add(s); w32(m, s + 8, ob.fl | 0x1000); }
+    }
     const chefes = new Map();   // vaga -> último pacote de chefes dele
     const est = { mandados: 0, recebidos: 0, avisosM: 0, avisosR: 0, levas: 0, chefes: 0 };
     const remoto = (slot, v) => w32(m, E.remoto + 4 * slot, v >>> 0);
@@ -436,7 +444,7 @@
       }
       peers.delete(id); chefes.delete(id);
     }
-    function solta() { for (const id of [...peers.keys()]) saiu(id); eventos.length = 0; puxa = []; ant.clear(); porAviso.clear(); estAnt = new Map(); }
+    function solta() { for (const id of [...peers.keys()]) saiu(id); eventos.length = 0; mortos.clear(); puxa = []; ant.clear(); porAviso.clear(); estAnt = new Map(); }
     function recv(bytes) {
       const d = decodeSolo(bytes);
       if (!d || d.from === me || !ativo) return;
@@ -493,7 +501,8 @@
         }
         let ob = null, s = 0;
         for (const [ss, x] of agora) if (x.tpl === ev.tpl) { ob = x; s = ss; break; }
-        if (!ob || ob.hp <= 0) continue;
+        if (!ob) { if (ev.hp <= 0 && p.soube) mortos.set(ev.tpl, { id: ev.from, sala: p.soube.sala }); continue; }
+        if (ob.hp <= 0) continue;
         const nv = ev.dano != null && ev.hp > 0 ? ob.hp - ev.dano : ev.hp;
         if (!(nv < ob.hp)) continue;
         est.avisosR++;
@@ -552,14 +561,20 @@
         leva(p.slot, d.sala, dv.getInt32(0x40, true), dv.getInt32(0x44, true)); p.espera = ESPERA_LEVA;
       }
     }
-    // chefes: na mesma sala, manda quem chegou primeiro (empate: vaga menor); quem chega pega a vida que já resta
+    // quem manda nos inimigos de uma sala é quem está nela há mais tempo (empate: vaga menor). O retrato chega com alguns
+    // quadros de atraso: diferença pequena de idade conta como "juntos" (senão nenhum mandava)
+    const manda = (id, dele) => dele > idade + 30 || (Math.abs(dele - idade) <= 30 && id < me);
+    // inimigo ou chefe vivo (não comida, porta, botão...)
+    const bicho = (ob) => ob.tipo <= 0x52 && ob.hp > 0 && !(ob.fl & 0x1000);
+    // o mesmo inimigo tem de estar no mesmo lugar nas duas telas: copia o de quem manda; quem chega pega a vida que resta
     function chefesDele() {
       for (const [id, d] of chefes) {
-        // o retrato chega com alguns quadros de atraso: diferença pequena de idade conta como "juntos" (senão nenhum mandava)
-        if (d.sala !== sala || !(d.idade > idade + 30 || (Math.abs(d.idade - idade) <= 30 && id < me))) continue;
+        for (const c of d.lista) { const x = mortos.get(c.tpl); if (x && x.id === id) mortos.delete(c.tpl); }   // renasceu para ele
+        if (d.sala !== sala || !manda(id, d.idade)) continue;
         const aqui = objs(m), agarra = m.r32(KIRBYS + 0x78) === AGARRADO ? m.r32(KIRBYS + 0x6C) : 0;
-        for (const c of d.lista) for (const [s, ob] of aqui) if (ob.tpl === c.tpl && eChefe(ob.tipo) && !(ob.fl & 0x1000)) {
-          if (s !== agarra) { copiaChefe(m, s, c.ob); est.chefes++; }
+        for (const c of d.lista) for (const [s, ob] of aqui) if (ob.tpl === c.tpl && bicho(ob)) {
+          // o que o MEU Kirby está sugando (0x40000) ou o chefe que me agarrou segue o jogo daqui até terminar
+          if (s !== agarra && !(ob.fl & 0x40000) && !porAviso.has(s)) { copiaChefe(m, s, c.ob); est.chefes++; }
           if (idade < NOVATO && c.hp > 0 && c.hp < ob.hp) { m.w16(s + 0x80, c.hp); ant.delete(s); }
           break;
         }
@@ -574,7 +589,7 @@
       if (!ativo) { for (let i = 0; i < 4; i++) remoto(i, 0); m.w8(P.caixa, 0); m.w8(P.chamadas, 0); ativo = true; sala = 0; }
       const s = m.r16(KIRBYS + 0x60);
       if (s !== sala) { sala = s; idade = 0; puxa = []; ant.clear(); porAviso.clear(); estAnt = new Map(); } else idade++;
-      avisos(); puxados(); amigos(); chefesDele();
+      avisos(); enterra(); puxados(); amigos(); chefesDele();
       return true;
     }
     // depois de cada quadro, com os botões que o meu jogo acabou de usar
@@ -584,13 +599,16 @@
       est.mandados++;
       const agora = objs(m);
       if (peers.size) {
-        const lista = [...agora].filter(([, ob]) => eChefe(ob.tipo) && !(ob.fl & 0x1000)).slice(0, 6);
-        if (lista.length) send(encSoloChefes(me, q, sala, idade, lista, m), false);
+        // só se algum amigo na minha sala segue os meus; inimigos comuns a cada 2 quadros, chefe em todos
+        if ([...peers].some(([id, p]) => p.soube && p.soube.sala === sala && !manda(id, p.soube.idade))) {
+          const lista = [...agora].filter(([, ob]) => bicho(ob)).sort((a, b) => eChefe(b[1].tipo) - eChefe(a[1].tipo)).slice(0, 12);
+          if (lista.length && (q % 2 === 0 || eChefe(lista[0][1].tipo))) send(encSoloChefes(me, q, sala, idade, lista, m), false);
+        }
         for (const [s, ob] of agora) {
           const a0 = ant.get(s);
           if (!a0 || a0.tpl !== ob.tpl || !(ob.hp < a0.hp) || a0.hp <= 0 || porAviso.has(s)) continue;
           const h = m.r32(s + 0x6C);
-          if (h > KIRBYS && h < KIRBYS + 4 * KSZ) continue;   // dano de Kirby do computador: fica no meu mundo
+          if (h >= KIRBYS && h < KIRBYS + 4 * KSZ && daqui((h - KIRBYS) / KSZ | 0) >= 0) continue;   // Kirby emprestado a um amigo: quem avisa é ele
           send(encEv(me, ++evId, { tpl: ob.tpl, hp: ob.hp, dano: a0.hp - ob.hp, atk: 0, eng: ob.hp <= 0 && !!(ob.fl & 0x40000) && !(ob.fl & 0x01000000) }), true);
           est.avisosM++;
         }
