@@ -3,6 +3,9 @@
 #    n/16 crescente no grave). Mostra só "O veneno restaurou um pouco dos PS de Greavard!" (script da Poison Heal sem a
 #    plaquinha com o nome da habilidade: é oculta). Com a vida cheia não aparece nada.
 #  - Quando a batalha acaba o veneno some (senão ficaria apelão).
+#  - Golpe com chance de envenenar (Poison Sting, Sludge Bomb, Poison Fang...) envenena o Greavard SEMPRE (pedido 29/11).
+#    Desvio em seteffectwithchance (comando 0x15, 0x08071710) logo depois do cálculo da chance (r3): se o efeito
+#    (gBattleScripting+0x2E, sem os bits 0x8000/0x4000) for veneno (2) ou veneno grave (6) e o alvo for Greavard, r3 = 100.
 # Onde:
 #  - Fim do turno (DoBattlerEndTurnEffects): veneno 0x0804EE3C e grave 0x0804EF0E carregam o script do dano do veneno
 #    0x084B1289 (constantes em 0x0804EE48 e 0x0804EF18). As constantes passam a apontar para um script novo que só tem
@@ -25,6 +28,53 @@ LIT_PARTY = 0x08047F70                 # constante com gPlayerParty na mesma fun
 GETMON, SETMON = 0x0809EAC5, 0x0809F255
 DANO = 0x020231E8                      # gBattleMoveDamage
 # script da Poison Heal (0x084B12AB) sem "copybyte gBattlerAbility" e sem "call BattleScript_AbilityPopUp"
+ONDE2 = (0x09FFFB00, 0x09FFFB90)       # FF nas duas ROMs
+G_CHANCE = (0x71734, '1048018829200840')   # ldr r0,[pc,#0x40]; ldrh r1,[r0]; movs r0,#0x29; ands r0,r1
+LIT_HIT, LIT_SCRIPTING = 0x08071778, 0x0807177C   # constantes da função (gHitMarker, gBattleScripting)
+ASM_CHANCE = f'''
+chance:
+cmp r3, #0
+beq c_fim
+ldr r0, ={LIT_SCRIPTING}
+ldr r0, [r0]
+ldrh r0, [r0, #0x2e]
+lsrs r1, r0, #15
+bne c_ok
+lsrs r1, r0, #14
+bne c_fim
+c_ok:
+lsls r0, r0, #18
+lsrs r0, r0, #18
+cmp r0, #2
+beq c_alvo
+cmp r0, #6
+bne c_fim
+c_alvo:
+ldr r0, ={P.TGT}
+ldrb r0, [r0]
+movs r1, #0x60
+muls r0, r1
+ldr r1, ={P.L['MONS']}
+ldr r1, [r1]
+adds r0, r0, r1
+ldrh r0, [r0]
+ldr r1, =1300
+cmp r0, r1
+beq c_sim
+adds r1, #1
+cmp r0, r1
+bne c_fim
+c_sim:
+movs r3, #100
+c_fim:
+ldr r0, ={LIT_HIT}
+ldr r0, [r0]
+ldrh r1, [r0]
+movs r0, #0x29
+ands r0, r1
+ldr r2, ={0x0807173C | 1}
+bx r2
+'''
 CURA = bytes.fromhex('10c5011240006401357432020200011000' '0b010c013e')
 
 ASM = f'''
@@ -143,6 +193,9 @@ if __name__ == '__main__':
     blob, e, script_at = gera()
     fix = [(a, struct.pack('<I', SCRIPT_DANO), struct.pack('<I', script_at), 'fim do turno envenenado: script novo')
            for a in LIT_DANO]
+    b2, e2 = P.monta(ASM_CHANCE, ONDE2[0], ONDE2[1])
+    fix.append((G_CHANCE[0], bytes.fromhex(G_CHANCE[1]), bytes.fromhex('004a1047') + struct.pack('<I', e2['chance'] | 1),
+                'chance de envenenar o Greavard = 100%'))
     fix.append((G_FIM[0], bytes.fromhex(G_FIM[1]), bytes.fromhex('004b1847') + struct.pack('<I', e['fim'] | 1),
                 'fim da batalha: tira o veneno'))
     for caminho in sys.argv[1:]:
@@ -159,4 +212,5 @@ if __name__ == '__main__':
             f.write(f'    [0x{at:X}, "{o.hex()}", "{n.hex()}"],   // Greavard adora veneno: {c}; fonte hack-fonte/nuvem/greavard/veneno.py' + chr(10))
     with open(os.path.join(AQUI, 'veneno_novo.txt'), 'w', encoding='utf-8') as f:
         f.write(f'    [0x{ONDE[0] - 0x08000000:X}, "{blob.hex()}"],   // Greavard adora veneno: código + script' + chr(10))
+        f.write(f'    [0x{ONDE2[0] - 0x08000000:X}, "{b2.hex()}"],   // Greavard adora veneno: chance de envenenar = 100%' + chr(10))
     print(len(blob), 'bytes; script', hex(script_at), 'cn', hex(e['cn']), 'fim', hex(e['fim']))
