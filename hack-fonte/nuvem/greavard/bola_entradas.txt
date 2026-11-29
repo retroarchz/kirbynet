@@ -1,0 +1,3 @@
+    [0x5C6168, "1464a809", "4476a809"],   // bola do Greavard: Dusk Ball usa o desenho da Beast Ball; fonte hack-fonte/nuvem/greavard/bola_beast.py
+    [0x1A86414, "108001002800006001bb00024400b000626600b02232004b022262006b2296801c00404400044634", "1020000000ff7fdf7fc728b67500f05c976a7d7f5f1700ce3d4a2d00005252088518000010010000"],   // bola do Greavard: paleta com as cores do Greavard (no lugar da imagem antiga da Dusk); fonte hack-fonte/nuvem/greavard/bola_beast.py
+    [0x5C6240, "1865a809", "1464a809"],   // bola do Greavard: Dusk Ball usa essa paleta; fonte hack-fonte/nuvem/greavard/bola_beast.py
