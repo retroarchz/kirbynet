@@ -1,0 +1,3 @@
+    [0x4EE48, "89124b08", "f6faff09"],   // Greavard adora veneno: fim do turno envenenado: script novo; fonte hack-fonte/nuvem/greavard/veneno.py
+    [0x4EF18, "89124b08", "f6faff09"],   // Greavard adora veneno: fim do turno envenenado: script novo; fonte hack-fonte/nuvem/greavard/veneno.py
+    [0x47EE8, "f0b5474680b41c48", "004b184743faff09"],   // Greavard adora veneno: fim da batalha: tira o veneno; fonte hack-fonte/nuvem/greavard/veneno.py
