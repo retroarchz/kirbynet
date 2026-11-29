@@ -4,9 +4,11 @@
 #  Turno 2: o menu LUTAR mostra os golpes do inimigo. Depois que todos escolhem (desvio no começo de
 #    SetActionsAndBattlersTurnOrder 0x080469FC):
 #      golpe de cura do inimigo  -> o Greavard usa e cura ELE (o PP sai do golpe dele naquela posição); inimigo não age
-#      golpe de status no próprio usuário (Swords Dance...) -> o inimigo usa nele mesmo; Greavard não age
-#      ataque, Fugir, qualquer outra coisa -> os dois não fazem nada
+#      outro golpe de status (Swords Dance, Growl, Sand Attack...) -> o inimigo usa de verdade (obedece); Greavard não age
+#        (Growl no Greavard vira aumento pelo poder secreto)
+#      ataque, Fugir, qualquer outra coisa -> os dois não fazem nada (o usuário foge nesses casos)
 #  chosenMovePositions = gBattleStruct + 0x61 (Alpha 9) ou - 0x5C (Coop 3): posbase lê a instrução do jogo em 0x0804A2C4.
+#  Pergunta "O que X vai fazer?" (desvio em 0x08091782): possuindo, X = o inimigo (apelido dele, sem "selvagem").
 #  Fim do turno (desvio em BattleTurnPassed 0x08044608): devolve os golpes/PP do Greavard (caso da cura).
 # Estado na EWRAM limpa a cada batalha pelo Protetor (0x0203FF60..FF): FF74 estado (bits0-1: 1 escolhendo, 2 curando;
 # bits2-4 Greavard, bits5-7 inimigo), FF75 posição da cura, FF76.. 4 golpes guardados, FFE9.. 4 PP, FFED espécie do inimigo.
@@ -33,6 +35,8 @@ R3 = (0x09FFF860, 0x09FFF900)    # desvio do fim do turno + descrição curta (F
 R4 = (0x09FFC988, 0x09FFCA00)    # descrição longa (FF)
 R5 = (0x09A8643C, 0x09A8653C)    # aplicação + tabela + script: lugar da imagem/paleta antigas da Dusk Ball (sem uso
                                  # desde bola_beast.py; não é FF, vai como troca com os bytes originais)
+R6 = (0x09FFF910, 0x09FFF9A0)    # nome na pergunta "O que ... vai fazer?" (FF)
+G_NOME = (0x91782, '0f49fd2008700720')   # dentro do pedido de ação do jogador (0x08091748): monta gBattleTextBuff1
 G_SET = (0x469FC, 'f0b557464e464546')  # push {r4-r7,lr}; mov r7,sl; mov r6,sb; mov r5,r8
 G_FIM = (0x44608, 'f0b54f464646c0b4')  # push {r4-r7,lr}; mov r7,sb; mov r6,r8; push {r6,r7}
 CURAS = [105, 135, 208, 303, 456, 355, 234, 235, 236, 659, 156, 256, 668, 791]   # golpes que curam quem usa
@@ -355,9 +359,6 @@ adds r0, r0, r1
 ldrb r1, [r0, #11]
 cmp r1, #2
 bne s_nada2
-ldrb r1, [r0, #8]
-cmp r1, #0x10
-bne s_nada2
 movs r3, #0
 s_busca:
 lsls r0, r3, #1
@@ -457,6 +458,46 @@ bx r3
 '''
 
 
+NOME_ASM = f'''
+nome:
+adds r2, r5, #0
+ldr r0, ={EST}
+ldrb r0, [r0]
+movs r3, #3
+ands r3, r0
+cmp r3, #1
+bne n_ok
+lsrs r3, r0, #2
+movs r4, #7
+ands r3, r4
+cmp r3, r5
+bne n_ok
+lsrs r2, r0, #5
+n_ok:
+ldr r1, =0x02022F14
+movs r0, #0xfd
+strb r0, [r1]
+movs r0, #7
+strb r0, [r1, #1]
+strb r2, [r1, #2]
+ldr r3, =0x080917C4
+ldr r3, [r3]
+lsls r0, r2, #1
+adds r0, r0, r3
+ldrh r0, [r0]
+strb r0, [r1, #3]
+movs r0, #0xff
+strb r0, [r1, #4]
+ldr r0, =0x09254E14
+ldr r3, =0x081D5C05
+bl n_chama
+ldr r0, =0x080917A3
+bx r0
+n_chama:
+bx r3
+'''
+
+
 DEVOLVE = f'''
 devolve:
 ldr r2, ={SMOV}
@@ -510,7 +551,9 @@ def gera(rom):
     assert R3[0] + len(b3) <= R3[1], hex(len(b3))
     b4 = longa
     assert R4[0] + len(b4) <= R4[1], hex(len(b4))
-    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4)]
+    b6, e6 = monta(NOME_ASM, R6[0], R6[1])
+    assert R6[0] + len(b6) <= R6[1], hex(len(b6))
+    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6)]
     return blocos, (R5, b5), script_at, e2, e3, curta_at
 
 
@@ -528,6 +571,7 @@ if __name__ == '__main__':
         (DESC_CURTA + 4 * MV, None, struct.pack('<I', curta_at), 'descrição curta'),
         (DESC_LONGA + 4 * MV, None, struct.pack('<I', R4[0]), 'descrição longa'),
         (G_SET[0], bytes.fromhex(G_SET[1]), bytes.fromhex('004b1847') + struct.pack('<I', e2['set'] | 1), 'desvio: escolhas do turno 2'),
+        (G_NOME[0], bytes.fromhex(G_NOME[1]) + rom0[G_NOME[0] + 8:G_NOME[0] + 10], bytes.fromhex('01490847c046') + struct.pack('<I', R6[0] | 1), 'desvio: nome do inimigo em "O que ... vai fazer?"'),
         (G_FIM[0], bytes.fromhex(G_FIM[1]), bytes.fromhex('004b1847') + struct.pack('<I', e3['fim'] | 1), 'desvio: fim do turno'),
         (r5[0] - 0x08000000, None, b5, 'aplicação + tabela de curas + script (lugar da Dusk Ball antiga)'),
     ]
