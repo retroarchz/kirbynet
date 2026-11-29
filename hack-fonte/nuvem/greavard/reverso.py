@@ -1,449 +1,239 @@
 # Poder secreto do Greavard do usuário (sem nome, sem faixa de habilidade; no resumo continua a habilidade normal).
-
 # Vale para Greavard (1300) e Houndstone (1301) do LADO DO JOGADOR (os selvagens/adversários continuam normais).
-
 #  1) Quando OUTRO Pokémon baixaria um status dele, o status SOBE (como Contrary, só para quedas causadas por outros):
-
 #     ChangeStatBuffs 0x0808175C (desvio A em 0x08081800, junto do teste da Contrary) e a animação
-
 #     playstatchangeanimation 0x08073814 (desvio B em 0x08073848) vira a seta para cima.
-
 #  2) Quando um ADVERSÁRIO sobe os próprios status, ele ganha o mesmo aumento (Opportunist, habilidade 290, sem a faixa):
-
 #     marcação em ChangeStatBuffs (desvio D 0x08081DD8), despacho 0x08057AB4 (E1 0x08057AD0; E2 0x08057B18 usa o script
-
 #     0x084B2C74 + 11, que pula a faixa e a mensagem da Opportunist) e trava 0x08059D54 (F).
-
-#  3) Toda animação de status nele usa a cor da PRECISÃO (roxo): desvio C 0x080739DC troca o número da animação
-
+#  3) Quando o status dele VIROU aumento (alguém tentou baixar), a animação usa a cor da PRECISÃO (roxo). Aviso em
+#     0x0203FF33 (RAM livre): A/B ligam ao virar; C/G usam e apagam. Desvios: desvio C 0x080739DC troca o número da animação
 #     (base + status; precisão = 6) antes de mandar tocar.
-
 # Endereços de tabelas são lidos das constantes do próprio jogo (a Coop 3 tem gBattleMons e posições em outro lugar).
-
 # Uso: python reverso.py ROM [ROM2...] -> confere e grava reverso_entradas.txt (QZ_NUVEM.fix) e reverso_novo.txt (novo)
-
 import os, re, struct, sys
-
 from keystone import Ks, KS_ARCH_ARM, KS_MODE_THUMB
 
-
-
 AQUI = os.path.dirname(os.path.abspath(__file__))
-
 ONDE = 0x09FFC700            # livre nas duas ROMs (depois do código da Ordem 0x09FFC400..C6D0, antes de 0x09FFCA00)
-
 FIM = 0x09FFCA00
-
 GBA = lambda x: x | 0x08000000
 
-
-
 GANCHOS = {   # nome: (endereço, bytes originais, registrador do pulo)
-
     'A': (0x81800, '3bd17e2d2ad14846', 1),
-
     'B': (0x73848, '002815d17e2c09d1', 3),
-
     'C': (0x739DC, '434643430e481b18', 3),
-
     'D': (0x81DD8, '201cd6f71bfd9121', 1),
-
     'E1': (0x57AD0, '91214900884225d1', 1),
-
     'E2': (0x57B18, '5a710c4801f0f2f8', 0),
-
     'F': (0x59D54, 'fef75efd91214900', 1),
     'G': (0x737F8, '917e072008401818', 1),
-
 }
-
 L_MONS, L_POS, L_ATK, L_SCR, L_73A1C, L_SCRIPT_OPP = 0x08088790, 0x0808529C, 0x08081798, 0x08081858, 0x08073A1C, 0x08057B4C
-
 HAB = 0x08058815             # GetBattlerAbility
-
 SCRIPT_OCULTO = 0x084B2C74 + 11
 
-
-
 ASM = f'''
-
 A:
-
 cmp r0, #0
-
 beq a1
-
 ldr r1, ={GBA(0x808187A) | 1}
-
 bx r1
-
 a1:
-
 cmp r5, #0x7e
-
 bne a2
-
 mov r0, sb
-
 ldr r1, ={GBA(0x8081808) | 1}
-
 bx r1
-
 a2:
-
 mov r0, sb
-
 lsls r0, r0, #24
-
 bpl a_sai
-
 ldr r0, ={L_ATK}
-
 ldr r0, [r0]
-
 ldrb r0, [r0]
-
 cmp r0, r6
-
 beq a_sai
-
 adds r0, r6, #0
-
 bl eh
-
 cmp r0, #0
-
 beq a_sai
-
 mov r0, sb
-
 movs r1, #0x80
-
 eors r0, r1
-
 mov sb, r0
-
 ldr r4, ={L_SCR}
-
 ldr r4, [r4]
-
 ldrb r0, [r4, #0x1a]
-
 movs r1, #0x80
-
 eors r0, r1
-
 strb r0, [r4, #0x1a]
-
+ldr r0, =0x0203FF33
+movs r1, #1
+strb r1, [r0]
 ldr r1, ={GBA(0x8081826) | 1}
-
 bx r1
-
 a_sai:
-
 ldr r1, ={GBA(0x808185C) | 1}
-
 bx r1
-
-
 
 B:
-
 cmp r0, #0
-
 beq b1
-
 ldr r2, [sp, #8]
-
 ldr r3, ={GBA(0x8073878) | 1}
-
 bx r3
-
 b1:
-
 cmp r4, #0x7e
-
 bne b2
-
 ldr r2, [sp, #8]
-
 ldr r3, ={GBA(0x8073850) | 1}
-
 bx r3
-
 b2:
-
 movs r0, #1
-
 tst r7, r0
-
 beq b_sai
-
 ldr r0, ={L_ATK}
-
 ldr r0, [r0]
-
 ldrb r0, [r0]
-
 cmp r0, r8
-
 beq b_sai
-
 mov r0, r8
-
 bl eh
-
 cmp r0, #0
-
 beq b_sai
-
 movs r0, #1
-
 eors r7, r0
-
+ldr r0, =0x0203FF33
+movs r1, #1
+strb r1, [r0]
 ldr r2, [sp, #8]
-
 ldr r3, ={GBA(0x8073878) | 1}
-
 bx r3
-
 b_sai:
-
 ldr r2, [sp, #8]
-
 ldr r3, ={GBA(0x8073864) | 1}
-
 bx r3
-
-
 
 C:
-
 mov r3, r8
-
 muls r3, r0, r3
-
 ldr r0, ={L_73A1C}
-
 ldr r0, [r0]
-
 adds r3, r3, r0
-
 push {{r3}}
-
-mov r0, r8
-
-bl eh
-
-cmp r0, #0
-
+ldr r0, =0x0203FF33
+ldrb r1, [r0]
+cmp r1, #0
 beq c_sai
-
+movs r1, #0
+strb r1, [r0]
+mov r0, r8
+bl eh
+cmp r0, #0
+beq c_sai
 mov r0, sl
-
 cmp r0, #0x0f
-
 blo c_sai
-
 cmp r0, #0x15
-
 bhi c2
-
 movs r0, #0x14
-
 b c_poe
-
 c2:
-
 cmp r0, #0x1c
-
 bhi c3
-
 movs r0, #0x1b
-
 b c_poe
-
 c3:
-
 cmp r0, #0x27
-
 blo c_sai
-
 cmp r0, #0x2d
-
 bhi c4
-
 movs r0, #0x2c
-
 b c_poe
-
 c4:
-
 cmp r0, #0x34
-
 bhi c_sai
-
 movs r0, #0x33
-
 c_poe:
-
 mov sl, r0
-
 c_sai:
-
 pop {{r3}}
-
 ldr r0, ={GBA(0x80739E4) | 1}
-
 bx r0
 
-
-
 D:
-
 adds r0, r4, #0
-
 ldr r1, ={HAB}
-
 bl chama_r1
-
 ldr r1, =290
-
 cmp r0, r1
-
 beq d_sim
-
 adds r0, r4, #0
-
 bl eh
-
 cmp r0, #0
-
 beq d_nao
-
 d_sim:
-
 ldr r1, ={GBA(0x8081DE6) | 1}
-
 bx r1
-
 d_nao:
-
 ldr r1, ={GBA(0x8081E90) | 1}
-
 bx r1
-
-
 
 E1:
-
 ldr r1, =290
-
 cmp r0, r1
-
 beq e1_sim
-
 mov r0, sl
-
 bl eh
-
 cmp r0, #0
-
 beq e1_nao
-
 e1_sim:
-
 ldr r1, ={GBA(0x8057AD8) | 1}
-
 bx r1
-
 e1_nao:
-
 ldr r1, ={GBA(0x8057B24) | 1}
-
 bx r1
-
-
 
 E2:
-
 strb r2, [r3, #5]
-
 mov r0, sl
-
 ldr r1, ={HAB}
-
 bl chama_r1
-
 ldr r1, =290
-
 cmp r0, r1
-
 beq e2_normal
-
 mov r0, sl
-
 bl eh
-
 cmp r0, #0
-
 beq e2_normal
-
 ldr r0, ={SCRIPT_OCULTO}
-
 b e2_chama
-
 e2_normal:
-
 ldr r0, ={L_SCRIPT_OPP}
-
 ldr r0, [r0]
-
 e2_chama:
-
 ldr r1, ={GBA(0x8057B20) | 1}
-
 mov lr, r1
-
 ldr r1, ={GBA(0x8058D04) | 1}
-
 bx r1
-
-
 
 F:
-
 ldr r1, ={HAB}
-
 bl chama_r1
-
 ldr r1, =290
-
 cmp r0, r1
-
 beq f_sim
-
 adds r0, r4, #0
-
 bl eh
-
 cmp r0, #0
-
 beq f_nao
-
 f_sim:
-
 ldr r1, ={GBA(0x8059D60) | 1}
-
 bx r1
-
 f_nao:
-
 ldr r1, ={GBA(0x8059D6E) | 1}
-
 bx r1
-
-
 
 G:
 ldrb r1, [r2, #0x1a]
@@ -451,10 +241,11 @@ movs r0, #7
 ands r0, r1
 adds r0, r3, r0
 push {{r0, r2, r3}}
-ldr r0, =0x02023207
-ldrb r0, [r0]
-bl eh
-cmp r0, #0
+ldr r0, =0x0203FF33
+ldrb r1, [r0]
+movs r2, #0
+strb r2, [r0]
+cmp r1, #0
 pop {{r0, r2, r3}}
 beq g_sai
 cmp r3, #0x0f
@@ -478,67 +269,36 @@ movs r0, #0x34
 g_sai:
 ldr r1, ={GBA(0x8073800) | 1}
 bx r1
-
 chama_r1:
-
 bx r1
 
-
-
 eh:
-
 ldr r1, ={L_MONS}
-
 ldr r1, [r1]
-
 movs r2, #0x60
-
 muls r2, r0, r2
-
 adds r1, r1, r2
-
 ldrh r1, [r1]
-
 ldr r2, =1300
-
 cmp r1, r2
-
 beq eh_lado
-
 adds r2, #1
-
 cmp r1, r2
-
 bne eh_nao
-
 eh_lado:
-
 ldr r1, ={L_POS}
-
 ldr r1, [r1]
-
 ldrb r1, [r1, r0]
-
 movs r2, #1
-
 tst r1, r2
-
 bne eh_nao
-
 movs r0, #1
-
 bx lr
-
 eh_nao:
-
 movs r0, #0
-
 bx lr
-
 '''
-
 NOMES = list(GANCHOS)
-
 
 def monta():
     ks = Ks(KS_ARCH_ARM, KS_MODE_THUMB)
@@ -576,7 +336,6 @@ def monta():
     for nome, a in entradas.items():
         assert ONDE <= a < ONDE + n and a % 2 == 0, (nome, hex(a))
     return blob, entradas
-
 
 if __name__ == '__main__':
     blob, ent = monta()
