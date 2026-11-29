@@ -282,3 +282,17 @@ botão "📋 Log do coop", Pokémon do meio alinhado, 3 contra 1 sem reiniciar. 
   (2) modo solo no kirbycoop.js (o Kirby 0 do outro = meu Kirby j), avisos de inimigo, chefes com autoridade por sala
   (hoje só o P1 manda: se o P1 está fora da arena o chefe dá salto quando ele chega) e progresso (estilhaços, baús);
   (3) site: descoberta automática como o AutoCoop do Quetzal e sumir com "Criar sala" nos Kirbys; (4) Nightmare.
+
+## 29/11 (mais tarde): SEM SALA NO SITE (publicado, 71df2da) - substitui o "FALTA" da seção acima
+
+- "Jogar sozinho" no Amazing Mirror usa o AutoCoop (sitenet.js, `KIRBY_AM`, `run.solokc`) e `KirbyCoop.createSolo`.
+  "Criar sala" some para ele. O coop em sala antigo ficou no código, sem caminho pelo site.
+- Outra sala: o Kirby emprestado é levado por sub_0805BDF4 (entra.py `leva`). Armadilhas: o jogo NÃO processa Kirby do
+  computador em sala vazia sem a marca 0x2000 em base.flags (sub_0803EE18); o emprestado não pode receber botões de quem
+  está atravessando porta. Gancho por quadro no solo: GetInput 0x08152694 (MultiSioMain só roda no multiplayer).
+- Chefes: manda quem está há mais tempo na sala (folga de 30 quadros pelo atraso). Inimigos: só o dano do Kirby humano.
+- Testes: teste/solomod.js (rede, sumir), solosala.js (SAVES=sandro,sandro; ir e voltar de sala), solochefe.js
+  (CHEGA=900). Navegador: 2 Chromes em https://kn.localhost (localhost vira página de host), netPrefix falso.
+- NÃO conferido: aparelhos reais/Firefox, 3-4 jogadores, dano em chefe no solo, chefes de área de verdade, telefone
+  (chamar os Kirbys) com um emprestado, progresso (estilhaços/baús) quando separados: cada um mantém o seu save.
+- Nightmare in Dream Land: não feito. Não tem Kirbys do computador no solo nem decompilação; continua com sala.
