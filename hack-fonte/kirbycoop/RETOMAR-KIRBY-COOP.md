@@ -268,3 +268,17 @@ botão "📋 Log do coop", Pokémon do meio alinhado, 3 contra 1 sem reiniciar. 
   de 398 px, provavelmente teletransporte dele); barra de vida igual; 0 travamentos. Gravação em
   Downloads/gravacao-dark-meta-knight (dmk_luta.png = resumo).
 - Não chegou a matar (Kirbys de teste perdem vidas). Falta: ver a morte dele nas duas telas e o pico de 398 px.
+
+## 29/11: SEM SALA (pedido do usuário: "Jogar sozinho" e conecta depois, nos dois Kirbys)
+
+- Pedido: tirar a sala de espera, igual ao Pokémon; conexão por Wi-Fi não pode cair; boa experiência em mapas/chefes
+  diferentes. Começar pelo Amazing Mirror, depois o mesmo no Nightmare in Dream Land (código diferente, sem estudo).
+- FEITO no site (65562be): em sala, conexão caiu não encerra; reconecta sozinho (guest.js kcReconecta, SiteRoom.volta).
+- FEITO só no simulador: jogo SOLO já tem 4 Kirbys; o amigo assume um do computador. `entra.py` desvia a leitura de
+  botões (0x0803F3A0, ramo solo): REMOTO 0x0203F900 + id*4, bit 31 = usar os 16 bits de baixo. fantasma.py também
+  trata REMOTO como fantasma. Espelho igual ao da sala, MENOS o id (+0x56). `teste/junta.js`: dois solos
+  independentes, mesma sala, 2,3 px de mediana (atraso 3).
+- FALTA, nesta ordem: (1) amigo em OUTRA sala (sem copiar; trazer o Kirby quando chegar: ver sub_0805BDF4) e portas;
+  (2) modo solo no kirbycoop.js (o Kirby 0 do outro = meu Kirby j), avisos de inimigo, chefes com autoridade por sala
+  (hoje só o P1 manda: se o P1 está fora da arena o chefe dá salto quando ele chega) e progresso (estilhaços, baús);
+  (3) site: descoberta automática como o AutoCoop do Quetzal e sumir com "Criar sala" nos Kirbys; (4) Nightmare.

@@ -14,6 +14,7 @@ ROM = Path(__file__).resolve().parents[2] / 'roms' / 'Kirby & The Amazing Mirror
 d = ROM.read_bytes()
 B = 0x08000000
 LOCAL, HUMANOS = 0x0203AD3C, 0x0203AD30
+REMOTO = 0x0203F900   # 4 x u32 (entra.py): bit 31 = esse Kirby é de um amigo
 BASE = 0x08F80000
 assert all(x == 0xFF for x in d[BASE - B:BASE - B + 0x400]), 'área não está livre'
 HANDLERS = [0x080364E4, 0x080365C8, 0x0803699C]
@@ -39,6 +40,8 @@ a.ldrb_i('r1', 'r0', 0); a.cmpi('r1', 0); a.bc('eq', 'kirby')
 a.subi('r2', 1); a.bc('ne', 'sobe'); a.b('nao')
 a.label('kirby')
 a.mov('r1', 0x56); a.ldrb_r('r1', 'r0', 'r1')                          # id do jogador dele
+a.lsl('r2', 'r1', 2); a.ldr_lit('r3', REMOTO); a.add_r('r2', 'r2', 'r3'); a.ldr_i('r2', 'r2', 0)
+a.cmpi('r2', 0); a.bc('lt', 'sim')                                     # assumido por um amigo (jogo solo, entra.py)
 a.ldr_lit('r2', LOCAL); a.ldrb_i('r2', 'r2', 0)
 a.alu('cmp', 'r1', 'r2'); a.bc('eq', 'nao')                            # é o meu Kirby
 a.cmpi('r2', 0); a.bc('ne', 'sim')                                     # não sou o P1: todo Kirby alheio é fantasma
