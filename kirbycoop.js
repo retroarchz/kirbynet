@@ -421,7 +421,7 @@
       if (p) return p;
       const usados = new Set([...peers.values()].map(x => x.slot)), slot = [1, 2, 3].find(s => !usados.has(s));
       if (!slot) return null;
-      p = { slot, fila: [], soube: null, ultimo: -1, mudo: 0, espera: 0, chegou: 0, cor: m.r8(kirby(slot) + 0xDF), tinta: m.r8(TINTA + slot) };
+      p = { slot, fila: [], soube: null, ultimo: -1, mudo: 0, espera: 0, chegou: 0, cor: m.r8(kirby(slot) + 0xDF), tinta: m.r8(TINTA + slot), vista: 0xFF };
       peers.set(id, p);
       return p;
     }
@@ -539,6 +539,11 @@
         if (!outra) {
           espelhoSolo(m, kb, b);
           if (d.mk && d.mk.length === MK_ESTADO.length) MK_ESTADO.forEach((a, j) => m.w8(a + p.slot, d.mk[j]));
+          // cor: a tinta que ele escolheu aparece aqui também (o jogo só repinta quando mandam). Sem tinta, fica a cor do
+          // Kirby emprestado: copiar o rosa dele deixaria os dois iguais na minha tela
+          const tinta = m.r8(TINTA + p.slot);
+          if (tinta === 0xFF) m.w8(kb + 0xDF, p.cor);
+          if (tinta !== p.vista && chama(PALETA_KIRBY, p.slot)) p.vista = tinta;
           continue;
         }
         // ele está em outra sala: o Kirby dele vai para lá
