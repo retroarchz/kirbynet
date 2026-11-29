@@ -62,11 +62,18 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
   console.log('modos:', ap.map(a => a.km.modo()));
   if (process.env.LONGE) {
     for (let t = 0; t < 900 && ap[1].km.modo() !== 'convidado'; t++) await roda(['', '']);
-    for (let t = 0; t < +(process.env.DEPOIS || 120); t++) await roda(['', '']);
+    for (let t = 0; t < +(process.env.DEPOIS || (process.env.BARRA ? 1 : 120)); t++) await roda(['', '']);
     { const g = motorB().ram(0); console.log('LOCAL', g.r8(0x0203AD3C), 'tela', g.r8(0x0203AD3C), 'cor dos kirbys', [0, 1].map(i => g.r8(K0 + i * KSZ + 0xDF)), 'fila de chamadas', g.r8(require('../../../kirbycoop.js').patches.chamadas), 'humanos', g.r8(0x0203AD30)); }
     console.log('depois de entrar, salas dos 4 Kirbys:', [0, 1, 2, 3].map(i => motorB().ram(0).r16(K0 + i * KSZ + 0x60)).join(' '));
-    { const pos = () => [2, 3].map(i => { const g = motorB().ram(0), k = K0 + i * KSZ; return g.r16(k + 0x60) + ':' + (s32(g, k + 0x40) >> 8) + ',' + (s32(g, k + 0x44) >> 8); }).join('  '); const a = pos(); for (let t = 0; t < 900; t++) await roda(['', '']); console.log('Kirbys do computador:', a, ' 15 s depois:', pos(), '| botoes forcados neles:', [2, 3].map(i => motorB().ram(0).r32(0x0203F900 + 4 * i))); }
     const m = motorB().ram(0);
+    if (process.env.BARRA) {   // canto de baixo: nome da rota ou barra do inimigo, nos dois aparelhos
+      const le = (g) => { const t = g.r32(0x03000010), fl = g.r16(t + 0x12), off = g.r16(t + 6), st = fl & 0x10 ? 0x02000000 + off * 4 : 0x03000000 + off;
+        return 'alvo ' + g.r32(st + 0x1C).toString(16) + ' vida ' + g.r8(st + 9) + '/' + g.r8(st + 10) + ' some ' + g.r8(st + 15) + ' c=' + g.r8(st + 12) + ' grupo ' + g.r8(0x03000514).toString(2); };
+      let antes = '';
+      for (let t = 0; t < 900; t++) { await roda(['', '']); const v = 'host [' + le(ap[0].s.ram(0)) + ']  convidado [' + le(motorB().ram(0)) + ']';
+        if (v !== antes) { console.log(t, v); antes = v; } }
+      ap[0].W.shot('msA.png'); ap[1].mundo.shot('msB.png'); process.exit(0);
+    }
     if (process.env.SETA) {   // mesma sala, o B se afasta: a seta na borda aponta para o host
       for (let t = 0, n = 0; t < 700; t++) {
         await roda(['', t % 40 < 10 ? 'R|A' : 'R']);

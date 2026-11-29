@@ -348,3 +348,4 @@ botão "📋 Log do coop", Pokémon do meio alinhado, 3 contra 1 sem reiniciar. 
 - O gancho só dá botões aos humanos (antes congelava os Kirbys do computador). Seta do Knight: bloco próprio em OBJ
   VRAM 0x06017800 (emprestar o de outro Kirby estragava o ícone dele). Aberto: usuário viu os Kirbys do computador
   "virem junto" quando o Luan entrou; não reproduzido (a rotina leva só um).
+- Canto de baixo do convidado ficava com resto de barra de inimigo ("Waddle Dee"): chama sub_08034FA8(0) ao entrar.

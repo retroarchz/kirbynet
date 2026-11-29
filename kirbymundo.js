@@ -42,7 +42,7 @@
   // próprio jogador, que é uma entrada sem figura. Trocando de jogador sem refazer, a seta do Kirby do host saía com lixo
   // e o ícone das vidas ficava com a cor dele. Refaz as duas entradas como sub_080338B4 faz e recarrega o ícone
   // (sub_08035FDC). Só no aparelho do convidado: é desenho, não muda o jogo
-  const PAINEL = 0x03000010, ICONE_VIDAS = 0x08035FDC;
+  const PAINEL = 0x03000010, ICONE_VIDAS = 0x08035FDC, NOME_ROTA = 0x08034FA8;
   function arrumaPainel(m, eu) {
     const t = m.r32(PAINEL), fl = m.r16(t + 0x12), off = m.r16(t + 6), base = (fl & 0x10 ? 0x02000000 + off * 4 : 0x03000000 + off) + 0x20;
     for (const i of [0, eu]) {
@@ -263,7 +263,8 @@
         if (m.r32(G.sorteio) !== l.sorteio && agora() - pediuEm > 3000) { pediuEm = agora(); est.desencontros++; manda(Uint8Array.of(PEDIR, me), true); }
         escreveFila(m, l.n, l.k);
       }
-      if (cores && !--cores) chama(m, ICONE_VIDAS, 0);
+      // o canto de baixo vinha com o resto de uma barra de inimigo ("Waddle Dee" do nada): escreve o nome da minha rota
+      if (cores && !--cores) { chama(m, ICONE_VIDAS, 0); chama(m, NOME_ROTA, 0); }
       // e manda o jogo levar as cores para a tela (MAIN_FLAG_BG_PALETTE_SYNC_ENABLE), logo depois da chamada acima
       if (q % 8 === 0) setaDoKnight(m);
       if (sobe && !--sobe) w32(m, MAIN_FLAGS, (m.r32(MAIN_FLAGS) | 1) >>> 0);
