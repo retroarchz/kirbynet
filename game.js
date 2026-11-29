@@ -1244,9 +1244,9 @@ const QZ_NUVEM = {
     [0x26B830, "c4b82608", "20e6fe09"],   // seguidor na moto: passo 0x30 da Mach no máximo: seguidor anda junto, rápido
     // Poké Ball comum pega qualquer Pokémon (lendário ou não) com a vida no vermelho; fonte: hack-fonte/nuvem/captura/captura.py
     [0x886AC, "8268117a7f200840", "0049084781e6fe09"],   // Poké Ball pega qualquer um no vermelho: desvio no handleballthrow; fonte hack-fonte/nuvem/captura/captura.py
-    // Bola do Greavard: a Dusk Ball (saída roxa) com o desenho da Beast Ball nas cores do Greavard; fonte hack-fonte/nuvem/greavard/bola_beast.py
+    // Bola do Greavard: a Dusk Ball (saída roxa) com o desenho da Beast Ball, preta com roxo neon; fonte hack-fonte/nuvem/greavard/bola_beast.py
     [0x5C6168, "1464a809", "4476a809"],   // bola do Greavard: Dusk Ball usa o desenho da Beast Ball; fonte hack-fonte/nuvem/greavard/bola_beast.py
-    [0x1A86414, "108001002800006001bb00024400b000626600b02232004b022262006b2296801c00404400044634", "1020000000ff7fdf7fc728b67500f05c976a7d7f5f1700ce3d4a2d00005252088518000010010000"],   // bola do Greavard: paleta com as cores do Greavard (no lugar da imagem antiga da Dusk); fonte hack-fonte/nuvem/greavard/bola_beast.py
+    [0x1A86414, "108001002800006001bb00024400b000626600b02232004b022262006b2296801c00404400044634", "1020000000ff7f5f7f6310c620008518082d6c39fe7d00387d905c00004a31082208000010010000"],   // bola do Greavard: paleta com as cores do Greavard (no lugar da imagem antiga da Dusk); fonte hack-fonte/nuvem/greavard/bola_beast.py
     [0x5C6240, "1865a809", "1464a809"],   // bola do Greavard: Dusk Ball usa essa paleta; fonte hack-fonte/nuvem/greavard/bola_beast.py
     // Caçador (habilidade 321, Sirfetch'd): floresta com bases de musgo enquanto ele estiver em campo e adversários
     // presos (não trocam nem fogem); fonte: hack-fonte/nuvem/cacador/cacador.py

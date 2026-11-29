@@ -1,13 +1,14 @@
 # Bola do Greavard: a Dusk Ball (saída roxa) passa a usar o DESENHO da Beast Ball com as cores do Greavard
-# (preto, cinzas de baixo, lilás da cera, roxos e amarelo da chama). A folha da Dusk aponta para a imagem da Beast
+# (bola preta com detalhes em roxo neon). A folha da Dusk aponta para a imagem da Beast
 # (mesma imagem, nada copiado) e a paleta nova fica onde era a imagem antiga da Dusk. A Beast Ball continua igual.
 # Uso: python bola_beast.py ROM [ROM_SAIDA] -> imprime as entradas do QZ_NUVEM.fix e grava prévia/ROM de teste
 import sys, os, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bolas_sprite import le, imagem, c555, lz77_comp, lz77_dec, FOLHAS, PALETAS
 DUSK, BEAST = 9, 25
-CORES = {1: (248, 240, 255), 2: (60, 50, 84), 3: (176, 104, 232), 4: (128, 56, 184), 5: (184, 164, 208),
-         6: (236, 220, 252), 7: (248, 208, 40), 8: (112, 112, 120), 9: (84, 84, 92), 11: (150, 146, 164), 12: (40, 38, 50)}
+# bola preta (o azul da Beast vira tons de preto) e o que era dourado/amarelo vira roxo neon, contrastando
+CORES = {1: (255, 210, 255), 2: (28, 24, 36), 3: (54, 48, 68), 4: (40, 36, 52), 5: (70, 64, 88), 6: (98, 92, 118),
+         7: (240, 120, 255), 8: (192, 72, 248), 9: (128, 32, 184), 11: (84, 80, 100), 12: (16, 14, 22)}
 def entradas(rom):
     pd, qd, _, _ = le(rom, DUSK)
     pb, qb, idx, pal = le(rom, BEAST)
