@@ -37,7 +37,8 @@ def area_vela(idx, w, h, chama=(1, 2, 3, 4), abaixo=3, lado=2):
 
 # ---------------- luta: frente e costas (paleta 16 cores compartilhada) ----------------
 # cores: 1-4 chama, 5 contorno, 13/14 boca; 8/9 = branco/cinza claro da cera (e das pernas, que viram corpo);
-# corpo 6,7,10,11,12 vira preto; 15 (sem uso) = sombra da cera, que antes usava as cores do corpo.
+# corpo de cima 6,10,11 vira preto (7, a sombra mais escura, vira o contorno 5); a parte de baixo, que era branca
+# (8 e 9 fora da vela, mais o 12), vira cinza escuro em 2 tons: 7 (claro) e 12 (escuro); 15 = sombra da cera.
 def pinta_luta(idx, vela):
     o = idx[:]
     for i, v in enumerate(idx):
@@ -45,15 +46,16 @@ def pinta_luta(idx, vela):
         if vela(x, y):
             if v in (6, 7, 10, 12): o[i] = 15
         else:
-            if v == 8: o[i] = 11
-            elif v == 9: o[i] = 10
+            if v == 8: o[i] = 7
+            elif v == 9: o[i] = 12
+            elif v == 7: o[i] = 5
     return o
 PAL_PTR = 0x4E35D4 + 8 * ESP
 pal_at = struct.unpack_from('<I', rom, PAL_PTR)[0] - 0x08000000
 pal_orig_lz = rom[pal_at:pal_at + 40]
 assert pal_orig_lz[:4] == bytes([0x10, 32, 0, 0]) and all(pal_orig_lz[4 + 9 * k] == 0 for k in range(4)), 'paleta não é LZ só de literais'
 pal = list(struct.unpack('<16H', smol_pal := bytes(b for k in range(4) for b in pal_orig_lz[5 + 9 * k:13 + 9 * k])))
-LUTA = {6: (44, 42, 54), 7: (22, 20, 28), 10: (58, 56, 70), 11: (78, 76, 92), 12: (34, 32, 42), 15: (112, 120, 128)}
+LUTA = {6: (32, 30, 40), 10: (46, 44, 56), 11: (62, 60, 74), 7: (112, 112, 120), 12: (84, 84, 92), 15: (112, 120, 128)}
 for k, v in LUTA.items(): pal[k] = c555(*v)
 dados = struct.pack('<16H', *pal)
 pal_lz = bytes([0x10, 32, 0, 0]) + b''.join(b'\0' + dados[k:k + 8] for k in range(0, 32, 8))
@@ -80,9 +82,14 @@ tot = struct.unpack_from('<I', rom, FFP + 8)[0]
 n = rom[FFP + 15]
 offs = [struct.unpack_from('<I', rom, FFP + 16 + 4 * i)[0] for i in range(n)]
 pac = bytearray(rom[FFP:FFP + tot])
-SEG_COR = {6: 10, 7: 9}   # branco das patas/pelos -> corpo
+# branco da parte de baixo (6, 7 fora da vela) -> cinza escuro em 2 tons nas vagas 12 e 14, que tinham a mesma cor da 15
 def pinta_seg(idx, vela):
-    return [SEG_COR.get(v, v) if v in SEG_COR and not vela(i % 32, i // 32) else v for i, v in enumerate(idx)]
+    o = []
+    for i, v in enumerate(idx):
+        if v in (12, 14): v = 15
+        elif v in (6, 7) and not vela(i % 32, i // 32): v = {6: 12, 7: 14}[v]
+        o.append(v)
+    return o
 base = None
 seg_prev = []
 for i, o in enumerate(offs):
@@ -107,7 +114,7 @@ for i, o in enumerate(offs):
 ent.append((FFP, rom[FFP:FFP + tot], bytes(pac), 'seguidor no mapa (quadros)'))
 SEG_PAL = FFP + tot
 seg = list(struct.unpack_from('<16H', rom, SEG_PAL))
-SEG = {10: (74, 72, 88), 9: (54, 52, 66), 8: (36, 34, 46), 15: (26, 24, 34), 14: (26, 24, 34), 12: (26, 24, 34),
+SEG = {10: (62, 60, 74), 9: (46, 44, 56), 8: (32, 30, 40), 15: (26, 24, 34), 12: (112, 112, 120), 14: (84, 84, 92),
        11: (30, 28, 38), 13: (18, 16, 24)}
 for k, v in SEG.items(): seg[k] = c555(*v)
 ent.append((SEG_PAL, rom[SEG_PAL:SEG_PAL + 32], struct.pack('<16H', *seg), 'seguidor no mapa (paleta)'))
@@ -117,7 +124,7 @@ ICO = struct.unpack_from('<I', rom, 0x11CA724 + 4 * ESP)[0] - 0x08000000
 assert rom[0x11CC980 + ESP] == 2
 ico_orig = rom[ICO:ICO + 0x400]
 ico_idx = para_idx(ico_orig, 32, 64)
-ICO_COR = {5: 14, 4: 15, 14: 15, 3: 1, 2: 1, 1: 14}   # azul -> cinza escuro/quase preto; brancos do corpo -> cinza
+ICO_COR = {5: 14, 4: 15, 14: 15, 3: 1, 2: 1}   # azul (corpo) -> cinza bem escuro/quase preto; brancos de baixo -> cinza
 vi = [area_vela(ico_idx[:1024], 32, 32, chama=(8, 9, 11, 12)), area_vela(ico_idx[1024:], 32, 32, chama=(8, 9, 11, 12))]
 ico_novo_idx = [ICO_COR.get(v, v) if not vi[i // 1024](i % 32, (i // 32) % 32) else v for i, v in enumerate(ico_idx)]
 ent.append((ICO, ico_orig, para_raw(ico_novo_idx, 32, 64), 'ícone do time'))
