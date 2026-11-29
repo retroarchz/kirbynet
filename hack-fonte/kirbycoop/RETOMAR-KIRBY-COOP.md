@@ -320,3 +320,15 @@ botão "📋 Log do coop", Pokémon do meio alinhado, 3 contra 1 sem reiniciar. 
   fim e travaria). Marcas de sub_08001678 (0x02023358 por mapa, 0x02023368, 0x02028BF0): só bits que ligam juntos (msg 8).
 - Testado (teste/blocos.js) só com a troca da sala 801 e um bit escrito à mão. FALTA ver na prática: pedra/bloco
   quebrado pelo Kirby e botão grande apertado de verdade.
+
+## UM MUNDO SÓ (do host) - aprovado para testar em 29/11; NADA no site ainda
+
+- Usuário: blocos não funcionaram nos mundos separados; quer o mundo do host (Sandro) e o amigo "no embalo". O amigo
+  não precisa levar o progresso, mas seria bom (etapa 2: aplicar no save dele as marcas/portas ligadas juntos).
+- Feito no simulador (teste/mundo1.js, mundo2.js, mundo3.js): foto do motor 2,9 MB (0,11 MB comprimida), restaurada em
+  motor novo com o MESMO save = idêntica e continua idêntica. Convidado no Kirby 1 (entra.py REMOTO) com câmera própria
+  (gLocalPlayerId=1, gNumHumanPlayers=2, e o byte 0 da tarefa gUnk_02023354): mesma sala = idêntico 3600 quadros.
+- FALHA: em salas diferentes diverge (Kirby do computador no quadro da porta, depois RNG e todos). D10|=2 não resolve.
+- No multiplayer ORIGINAL (cabo) os dois consoles ficam idênticos em salas diferentes (mundo3.js).
+- PRÓXIMO: em vez de converter a fase solo em andamento, iniciar um multiplayer de verdade com a rotina do jogo
+  sub_080332BC(humanos=2, local, salas[], posições[], flags[]) nos dois (volta ao centro, mesmo save do host).
