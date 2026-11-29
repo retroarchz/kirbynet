@@ -342,3 +342,5 @@ botão "📋 Log do coop", Pokémon do meio alinhado, 3 contra 1 sem reiniciar. 
 - Testes: teste/mundosite.js (módulo) e teste/worker2.js (engine-worker.js do site, 2 instâncias). Só simulador.
 - Falta: teste real nos aparelhos; etapa 2 (levar portas/itens para o save do convidado); 3 jogadores não testado.
 - O createSolo do kirbycoop.js ficou no arquivo, sem uso.
+- Quem entra é TRAZIDO até o host antes da cópia (o computador ficava em salas antigas) e redesenha a própria sala
+  (mundo.py redesenha + cores; gMainFlags certo = 0x03002440, 0x03003670 é só cópia). Teste: LONGE=60 node mundosite.js

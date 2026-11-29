@@ -37,8 +37,29 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
     await new Promise((ok) => setImmediate(ok));
   }
   const motorB = () => ap[1].km.motor();
-  for (let t = 0; t < 900 && ap[1].km.modo() !== 'convidado'; t++) { await roda(['', '']); await new Promise((ok) => setTimeout(ok, 2)); }
+  if (process.env.LONGE) {   // o A vai sozinho para outra área (espelho da sala 801) ANTES do B entrar
+    const m = ap[0].s.ram(0);
+    for (let t = 0; t < 2400 && !(m.r16(K0 + 0x60) !== 801 && t > 60); t++) {
+      const x = s32(m, K0 + 0x40) >> 8, an = m.r16(K0 + 0xD4), ph = t % 90;
+      const k = x < 288 ? 'R' : x > 330 ? 'L' : ph < 3 ? 'R' : ph >= 20 && ph < 22 ? 'U' : (ph >= 45 && ph < 47 && an === 33 ? 'B' : '');
+      ap[0].s.runFrame([bits(k)]);
+    }
+    for (let t = 0; t < 400; t++) ap[0].s.runFrame([t < +process.env.LONGE ? bits('R') : 0]);
+    console.log('antes de entrar, salas dos 4 Kirbys no A:', [0, 1, 2, 3].map(i => m.r16(K0 + i * KSZ + 0x60) + ' (' + (s32(m, K0 + i * KSZ + 0x40) >> 8) + ',' + (s32(m, K0 + i * KSZ + 0x44) >> 8) + ')').join('  '));
+  }
+  for (let t = 0; t < 2000 && ap[1].km.modo() !== 'convidado'; t++) { await roda(['', '']); await new Promise((ok) => setTimeout(ok, 2)); }
   console.log('modos:', ap.map(a => a.km.modo()));
+  if (process.env.LONGE) {
+    for (let t = 0; t < 900 && ap[1].km.modo() !== 'convidado'; t++) await roda(['', '']);
+    for (let t = 0; t < +(process.env.DEPOIS || 120); t++) await roda(['', '']);
+    { const g = motorB().ram(0); console.log('LOCAL', g.r8(0x0203AD3C), 'tela', g.r8(0x0203AD3C), 'cor dos kirbys', [0, 1].map(i => g.r8(K0 + i * KSZ + 0xDF)), 'fila de chamadas', g.r8(require('../../../kirbycoop.js').patches.chamadas), 'humanos', g.r8(0x0203AD30)); }
+    const m = motorB().ram(0);
+    console.log('logo depois de entrar:', [0, 1].map(i => m.r16(K0 + i * KSZ + 0x60) + ' (' + (s32(m, K0 + i * KSZ + 0x40) >> 8) + ',' + (s32(m, K0 + i * KSZ + 0x44) >> 8) + ')').join('  convidado '));
+    ap[0].W.shot('msA.png'); ap[1].mundo.shot('msB.png');
+    for (let t = 0; t < 200; t++) await roda(['', t < 100 ? 'R' : '']);
+    console.log('depois de andar:', [0, 1].map(i => s32(motorB().ram(0), K0 + i * KSZ + 0x40) >> 8));
+    process.exit(0);
+  }
   if (ap[1].km.modo() !== 'convidado') throw new Error('não entrou');
   const SEQ = ['R', 'R', 'B', 'L', 'A', 'R', 'B', 'L', 'U', '', 'D', 'A'];
   const Q = +(process.env.Q || 3600);

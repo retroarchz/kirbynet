@@ -38,9 +38,22 @@ a.label('fim')
 a.pop(['r0', 'r1', 'r2', 'r4', 'r5', 'r6'])
 a.ldr_lit('r3', ANTES); a.bx('r3')
 a.pool()
+# redesenha(r0 = jogador): cenário e cores da sala em que ELE está, como a troca de sala do jogo faz (kirby.c). Quem
+# recebe a cópia do mundo tem na tela o cenário da sala do host; estando em outra sala, ficava tudo embaralhado
+a.label('redesenha')
+a.push(['r4'], lr=True); a.h(0xB082)                                   # sub sp, #8 (os 2 ponteiros das cores)
+a.movh('r4', 'r0'); a.h(0xA900); a.h(0xAA01)                           # r1 = sp, r2 = sp + 4
+a.ldr_lit('r3', 0x080008AC | 1); a.bl('via')                           # LoadLevelGfx
+a.h(0xA800); a.h(0xA901); a.ldr_lit('r3', 0x0803D250 | 1); a.bl('via')   # cores
+a.ldr_lit('r3', 0x08003438 | 1); a.bl('via')
+a.ldr_lit('r0', 0x668); a.alu('mul', 'r0', 'r4'); a.ldr_lit('r1', 0x02023530); a.add_r('r0', 'r0', 'r1')
+a.ldr_lit('r3', 0x080019F8 | 1); a.bl('via')                           # refaz o desenho
+a.h(0xB002); a.pop(['r4']); a.pop(['r0']); a.bx('r0')
+a.label('via'); a.bx('r3')
+a.pool()
 codigo = a.build()
 salto = struct.pack('<HHI', 0x4B00, 0x4718, BASE | 1)
-saida = {'fila': FILA, 'conta': CONTA, 'ligada': LIGADA, 'sorteio': SORTEIO,
+saida = {'redesenha': a.labels['redesenha'] | 1, 'fila': FILA, 'conta': CONTA, 'ligada': LIGADA, 'sorteio': SORTEIO,
          'patches': [[BASE - B, list(codigo)], [ENTRADA - B, list(salto)]]}
 (AQUI / 'mundo.json').write_text(json.dumps(saida, separators=(',', ':')))
 print(len(codigo), 'bytes em', hex(BASE))

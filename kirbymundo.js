@@ -12,10 +12,10 @@
   "use strict";
   const KC = typeof require !== "undefined" ? require("./kirbycoop.js") : root.KirbyCoop;
   // gerado por hack-fonte/kirbycoop/embute.py a partir de mundo.json (não editar à mão)
-  const G = /*MUNDO*/{"fila":33811968,"conta":33815008,"ligada":33815012,"sorteio":33815016,"patches":[[16254720,[119,180,24,76,37,104,1,53,37,96,23,72,0,104,23,73,8,96,23,72,0,104,0,40,32,208,63,32,40,64,0,1,20,73,68,24,32,104,168,66,24,209,0,38,112,0,4,48,0,25,2,136,144,5,128,13,1,33,201,7,8,67,177,0,13,77,73,25,8,96,80,5,192,15,12,73,136,85,16,5,192,15,11,73,136,85,1,54,4,46,231,219,119,188,9,75,24,71,192,70,224,249,3,2,216,104,0,3,232,249,3,2,228,249,3,2,0,238,3,2,0,249,3,2,184,255,3,2,208,255,3,2,69,4,248,8]],[1386132,[0,75,24,71,1,7,248,8]]]}/*FIM*/;
+  const G = /*MUNDO*/{"redesenha":150472585,"fila":33811968,"conta":33815008,"ligada":33815012,"sorteio":33815016,"patches":[[16254720,[119,180,24,76,37,104,1,53,37,96,23,72,0,104,23,73,8,96,23,72,0,104,0,40,32,208,63,32,40,64,0,1,20,73,68,24,32,104,168,66,24,209,0,38,112,0,4,48,0,25,2,136,144,5,128,13,1,33,201,7,8,67,177,0,13,77,73,25,8,96,80,5,192,15,12,73,136,85,16,5,192,15,11,73,136,85,1,54,4,46,231,219,119,188,9,75,24,71,192,70,224,249,3,2,216,104,0,3,232,249,3,2,228,249,3,2,0,238,3,2,0,249,3,2,184,255,3,2,208,255,3,2,69,4,248,8,16,181,130,176,4,28,0,169,1,170,11,75,0,240,19,248,0,168,1,169,9,75,0,240,14,248,9,75,0,240,11,248,8,72,96,67,8,73,64,24,8,75,0,240,4,248,2,176,16,188,1,188,0,71,24,71,173,8,0,8,81,210,3,8,57,52,0,8,104,6,0,0,48,53,2,2,249,25,0,8]],[1386132,[0,75,24,71,1,7,248,8]]]}/*FIM*/;
 
   const KIRBYS = 0x02020EE0, KSZ = 0x1A8, MULTI = 0x03002558, NKIRBYS = 0x0203AD44, NHUM = 0x0203AD30, LOCAL = 0x0203AD3C;
-  const MAIN_FLAGS = 0x03003670, D10 = 0x0203AD10, TELA = 0x02023354, TINTA = 0x0203AD1C, PALETA_KIRBY = 0x0803E558;
+  const MAIN_FLAGS = 0x03002440, D10 = 0x0203AD10, TELA = 0x02023354, TINTA = 0x0203AD1C, PALETA_KIRBY = 0x0803E558;
   const MK_JOGADORES = 0x0203F9F0, MK_ESPECIAL = 0x0203FFB8, MK_CUTTER = 0x0203FFD0;
   const AVISO = 20, MUNDO = 22, LINHA = 23, TECLAS = 24, PEDIR = 25, FIM = 26;
   const NINGUEM = 255;
@@ -52,9 +52,25 @@
       m.w16(s + 0x14, 0x80); m.w16(s + 0x16, 0); m.w8(s + 0x1A, meu ? 1 : 0); m.w8(s + 0x1B, 0xFF); m.w8(s + 0x1C, 0x10);
       m.w8(s + 0x1F, meu ? 0 : m.r8(k + 0x2F));
     }
-    const C = KC.patches.chamadas, n = m.r8(C);
-    if (n < KC.patches.maxch) { w32(m, C + 4 + 8 * n, ICONE_VIDAS | 1); w32(m, C + 8 + 8 * n, 0); m.w8(C, n + 1); }
+    chama(m, G.redesenha, eu);   // o cenário da minha sala (posso estar longe do host)
   }
+  // pede para o jogo chamar uma função dele no próximo quadro (caixa de chamadas do cabo.py)
+  function chama(m, fn, r0) {
+    const C = KC.patches.chamadas, n = m.r8(C);
+    if (n >= KC.patches.maxch) return false;
+    w32(m, C + 4 + 8 * n, fn | 1); w32(m, C + 8 + 8 * n, r0); m.w8(C, n + 1);
+    return true;
+  }
+  // traz o Kirby i até o host: o computador deixa os dele em salas antigas, e quem entrava assumia o Kirby lá
+  // (preso, com o mapa errado). sub_0805BDF4 (entra.py "leva") é a rotina do jogo que leva um Kirby para outra sala
+  function traz(m, i) {
+    const E = KC.patches.entra, B = E.bloco + 16 * i, k = KIRBYS + i * KSZ;
+    w32(m, B, k); w32(m, B + 4, m.r16(KIRBYS + 0x60));
+    w32(m, B + 8, (m.r32(KIRBYS + 0x40) >>> 12) & 0xFF); w32(m, B + 12, (m.r32(KIRBYS + 0x44) >>> 12) & 0xFF);
+    w32(m, k + 8, (m.r32(k + 8) | 0x2000) >>> 0);   // processar mesmo numa sala sem ninguém
+    chama(m, E.leva, B);
+  }
+  const PORTA = new Set([0x08055C15, 0x08055D9D]);   // Kirby entrando numa porta
 
   // o = { motor: meu motor, novo: async (save) => outro motor igual ao do host, saveInicial, me, send(bytes, confiavel),
   //       prio: () => lista de prioridades por vaga (menor = host), aviso(texto) }
@@ -67,10 +83,10 @@
     let modo = "solo";            // "solo" | "host" | "convidado"
     let epoca = (Math.random() * 60000) | 0;
     // host
-    let linhaFeita = -1, ultima = null, mudou = false, mandando = false, fora = 0;
+    let linhaFeita = -1, ultima = null, mudou = false, mandando = false, fora = 0, salaMinha = 0, parado = 0;
     // convidado
     let mundo = null, dono = NINGUEM, kirbyMeu = 0, linhas = new Map(), maior = 0, chegada = 0, pediuEm = 0, carregando = 0, cinza = 0;
-    let saiuEm = -1e9, teclasMandadas = -1, aplicadas = 0, repetidas = 0;
+    let saiuEm = -1e9, teclasMandadas = -1, aplicadas = 0, cores = 0, sobe = 0;
     const est = { mandados: 0, recebidos: 0, copias: 0, desencontros: 0 };
 
     const minhaTinta = () => { const m = meu.ram(0); return m ? m.r8(TINTA) : 0xFF; };
@@ -97,8 +113,7 @@
         a.kirby = i++;
         if (a.tinta !== 0xFF) {   // a tinta dele (Sapphire = Meta Knight) vale no mundo
           m.w8(TINTA + a.kirby, a.tinta);
-          const n = m.r8(KC.patches.chamadas);
-          if (n < KC.patches.maxch) { w32(m, KC.patches.chamadas + 4 + 8 * n, PALETA_KIRBY | 1); w32(m, KC.patches.chamadas + 8 + 8 * n, a.kirby); m.w8(KC.patches.chamadas, n + 1); }
+          chama(m, PALETA_KIRBY, a.kirby);
         }
       }
       m.w8(NHUM, i);
@@ -116,13 +131,29 @@
     function entra(vaga, a) {
       const m = meu.ram(0);
       if (modo === "solo") { modo = "host"; linhaFeita = -1; ultima = null; w32(m, G.ligada, 1); }
-      amigos.set(vaga, { kirby: 0, teclas: 0, ouvi: agora(), pronto: false, tinta: a.tinta });
+      amigos.set(vaga, { kirby: 0, teclas: 0, ouvi: agora(), pronto: false, tinta: a.tinta, chegando: 1 });
       arruma(m);
     }
     function tira(vaga) {
       if (!amigos.delete(vaga)) return;
       const m = meu.ram(0);
       if (!amigos.size) acaba(m); else arruma(m);
+    }
+    // quem está entrando é trazido para junto de mim ANTES da cópia. true = todos chegaram (ou desisti de esperar)
+    function chegaram(m) {
+      const sala = m.r16(KIRBYS + 0x60);
+      if (sala !== salaMinha || PORTA.has(m.r32(KIRBYS + 0x78))) { salaMinha = sala; parado = 0; } else parado++;
+      let todos = true;
+      for (const a of amigos.values()) {
+        if (!a.chegando) continue;
+        const t = a.chegando++;
+        if (t > 600) { a.chegando = 0; continue; }
+        todos = false;
+        if (parado < 20) continue;   // estou atravessando uma porta: espero assentar
+        if (!a.levado || (t - a.levado > 90 && m.r16(KIRBYS + a.kirby * KSZ + 0x60) !== sala)) { traz(m, a.kirby); a.levado = t; }
+        else if (t - a.levado > 30 && m.r16(KIRBYS + a.kirby * KSZ + 0x60) === sala) a.chegando = 0;
+      }
+      return todos;
     }
     async function copia() {
       mandando = true; mudou = false;
@@ -151,7 +182,7 @@
       else if (++fora > 240) {   // fui para o título/menu: o mundo acabou
         manda(Uint8Array.of(FIM, me), true); acaba(m); return false;
       }
-      if (mudou && !mandando) copia();
+      if (mudou && !mandando && chegaram(m)) copia();
       const c = m.r32(G.conta);
       if (c !== linhaFeita) {
         linhaFeita = c;
@@ -190,6 +221,7 @@
       const tar = m.r32(TELA), fl = m.r16(tar + 0x12), off = m.r16(tar + 6);
       m.w8(fl & 0x10 ? 0x02000000 + off * 4 : 0x03000000 + off, kirby);
       arrumaPainel(m, kirby);
+      sobe = 23; cores = 20;   // as cores do painel, depois que o cenário novo assentou (senão ele passa por cima delas)
       const era = modo;
       modo = "convidado"; mundo = s; dono = de; kirbyMeu = kirby; chegada = agora(); teclasMandadas = -1;
       for (const [chave, l] of linhas) if (l.ep !== ep || l.n <= n) linhas.delete(chave);
@@ -212,6 +244,9 @@
         if (m.r32(G.sorteio) !== l.sorteio && agora() - pediuEm > 3000) { pediuEm = agora(); est.desencontros++; manda(Uint8Array.of(PEDIR, me), true); }
         escreveFila(m, l.n, l.k);
       }
+      if (cores && !--cores) chama(m, ICONE_VIDAS, 0);
+      // e manda o jogo levar as cores para a tela (MAIN_FLAG_BG_PALETTE_SYNC_ENABLE), logo depois da chamada acima
+      if (sobe && !--sobe) w32(m, MAIN_FLAGS, (m.r32(MAIN_FLAGS) | 1) >>> 0);
       mundo.runFrame([l.k[0] & 0x3FF]);
       if (m.r32(G.conta) !== c) linhas.delete(chave);
       return true;
