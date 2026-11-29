@@ -29,6 +29,8 @@ INSTR, ATK, TGT = 0x0202320C, 0x02023204, 0x02023205
 L = dict(MONS=0x08088790, ACT=0x08046A4C, ORD=0x08046A48, BYT=0x08046A50, CNT=0x08046A44, CMV=0x08044518,
          BS=0x08046B88, CUR=0x08047398, SIDE=0x0808529C)   # BS: ponteiro de gBattleStruct (+0x61 = chosenMovePositions)
 EST, SLOTK, SMOV, SPP, SESP = 0x0203FF74, 0x0203FF75, 0x0203FF76, 0x0203FFE9, 0x0203FFED
+CD, CD_PP = 0x0203FF7E, 0x0203FF7F   # descanso: bits0-3 contador (2 -> 1 -> 0), bits4-6 batalhador; PP guardado
+R7 = (0x09FFFC00, 0x09FFFD00)        # descanso (FF)
 R1 = (0x09FE8B00, 0x09FE8C00)    # verificação, curas, devolve (FF nas duas ROMs)
 R2 = (0x09FFADB0, 0x09FFAF00)    # desvio das escolhas do turno 2 (FF)
 R3 = (0x09FFF860, 0x09FFF900)    # desvio do fim do turno + descrição curta (FF)
@@ -287,6 +289,10 @@ lsrs r6, r4, #2
 movs r0, #7
 ands r6, r0
 lsrs r7, r4, #5
+lsls r0, r6, #4
+adds r0, #2
+ldr r1, ={CD}
+strb r0, [r1]
 adds r0, r6, #0
 bl {mon_end}
 adds r4, r0, #0
@@ -411,7 +417,7 @@ bx r3
 '''
 
 
-def r3_asm(mon_end, dev_end):
+def r3_asm(mon_end, dev_end, esfria):
     return f'''fim:
 push {{r4, lr}}
 ldr r0, ={EST}
@@ -453,7 +459,7 @@ push {{r4, r5, r6, r7, lr}}
 mov r7, sb
 mov r6, r8
 push {{r6, r7}}
-ldr r3, ={0x08044610 | 1}
+ldr r3, ={esfria | 1}
 bx r3
 '''
 
@@ -494,6 +500,67 @@ bl n_chama
 ldr r0, =0x080917A3
 bx r0
 n_chama:
+bx r3
+'''
+
+
+# Descanso (pedido 29/11: "usei um turno, não posso usar de novo"): no turno 2 o desvio das escolhas marca CD = 2.
+# No fim de cada turno (depois do fim da Possessao, antes de seguir BattleTurnPassed em 0x08044610):
+#   CD 2 -> guarda o PP da Possessao do Greavard e põe 0 (o menu recusa: "não há PP"), CD = 1
+#   CD 1 -> devolve o PP guardado, CD = 0. Só mexe em gBattleMons (o time não muda: o PP só vai para o time no ppreduce).
+ESFRIA = f'''
+esfria:
+push {{r4, r5}}
+ldr r2, ={CD}
+ldrb r0, [r2]
+movs r1, #0x0f
+ands r1, r0
+beq e_fim
+lsrs r0, r0, #4
+movs r3, #0x60
+muls r0, r3
+ldr r3, ={L['MONS']}
+ldr r3, [r3]
+adds r4, r0, r3
+movs r3, #0
+e_busca:
+lsls r0, r3, #1
+adds r0, r0, r4
+ldrh r0, [r0, #0x0c]
+ldr r5, ={MV}
+cmp r0, r5
+beq e_achou
+adds r3, #1
+cmp r3, #4
+bne e_busca
+movs r0, #0
+strb r0, [r2]
+b e_fim
+e_achou:
+adds r4, #0x25
+ldr r5, ={CD_PP}
+cmp r1, #2
+bne e_volta
+ldrb r0, [r4, r3]
+strb r0, [r5]
+movs r0, #0
+strb r0, [r4, r3]
+ldrb r0, [r2]
+subs r0, #1
+strb r0, [r2]
+b e_fim
+e_volta:
+ldrb r0, [r4, r3]
+cmp r0, #0
+bne e_zera
+ldrb r0, [r5]
+strb r0, [r4, r3]
+e_zera:
+movs r0, #0
+strb r0, [r2]
+e_fim:
+pop {{r4, r5}}
+ldr r3, ={0x08044610 | 1}
 bx r3
 '''
 
@@ -545,7 +612,8 @@ def gera(rom):
     assert R5[0] + len(b5) <= R5[1], hex(len(b5))
     b2, e2 = monta(r2_asm(e1['ecura'], e1['mon'], e1['devolve'], e1['posbase']), R2[0], R2[1])
     curta, longa = textos()
-    b3, e3 = monta(r3_asm(e1['mon'], e1['devolve']), R3[0], R3[1])
+    b7, e7 = monta(ESFRIA, R7[0], R7[1])
+    b3, e3 = monta(r3_asm(e1['mon'], e1['devolve'], e7['esfria']), R3[0], R3[1])
     curta_at = R3[0] + len(b3)
     b3 = b3 + curta
     assert R3[0] + len(b3) <= R3[1], hex(len(b3))
@@ -553,7 +621,7 @@ def gera(rom):
     assert R4[0] + len(b4) <= R4[1], hex(len(b4))
     b6, e6 = monta(NOME_ASM, R6[0], R6[1])
     assert R6[0] + len(b6) <= R6[1], hex(len(b6))
-    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6)]
+    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7)]
     return blocos, (R5, b5), script_at, e2, e3, curta_at
 
 
