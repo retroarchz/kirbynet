@@ -6,6 +6,8 @@ import sys, os, struct
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import smol
+from boca import boca
+BOCA = os.environ.get('BOCA', 'roxa')   # aberta, roxa, rosnando, sorriso
 rom = open(sys.argv[1], 'rb').read()
 ESP = 1300
 def c555(r, g, b): return (r >> 3) | (g >> 3) << 5 | (b >> 3) << 10
@@ -57,6 +59,10 @@ assert pal_orig_lz[:4] == bytes([0x10, 32, 0, 0]) and all(pal_orig_lz[4 + 9 * k]
 pal = list(struct.unpack('<16H', smol_pal := bytes(b for k in range(4) for b in pal_orig_lz[5 + 9 * k:13 + 9 * k])))
 LUTA = {6: (32, 30, 40), 10: (46, 44, 56), 11: (62, 60, 74), 7: (112, 112, 120), 12: (84, 84, 92),
         8: (184, 164, 208), 9: (128, 108, 160), 15: (80, 66, 108)}   # cera lilás: clara em cima (luz da chama), escura embaixo
+if BOCA == 'roxa':   # boca por dentro roxa, como a chama; vagas 15/7/6 = fumaça (fumaca.py gira essas cores na tela)
+    import fumaca
+    LUTA.update({13: (64, 24, 96), 14: fumaca.BOCA[0]})
+    for j, k in enumerate(fumaca.VAGAS): LUTA[k] = fumaca.cor_vaga(j, 0)
 for k, v in LUTA.items(): pal[k] = c555(*v)
 dados = struct.pack('<16H', *pal)
 pal_lz = bytes([0x10, 32, 0, 0]) + b''.join(b'\0' + dados[k:k + 8] for k in range(0, 32, 8))
@@ -68,6 +74,7 @@ for nome, tabela, vaga in (('frente', 0x4F7FC8, 660), ('costas', 0x4DF11C, 668))
     raw, h = smol.decodifica(rom[at:at + vaga])
     idx = para_idx(raw, 64, 64)
     novo_idx = pinta_luta(idx, area_vela(idx, 64, 64, abaixo=(8 if nome == 'frente' else 9), lado=(2 if nome == 'frente' else 6)))
+    novo_idx = boca(novo_idx, BOCA, nome)   # cara de cão perverso (boca.py)
     blob = smol.codifica(para_raw(novo_idx, 64, 64), h['modo'])
     assert len(blob) <= vaga, (nome, len(blob), vaga)
     orig = rom[at:at + vaga]
@@ -131,6 +138,14 @@ ICO_CERA = {3: 12, 1: 11, 5: 11}   # cera lilás (paleta 2 tem os roxos da chama
 ico_novo_idx = [ICO_COR.get(v, v) if not vi[i // 1024](i % 32, (i // 32) % 32) else ICO_CERA.get(v, v) for i, v in enumerate(ico_idx)]
 ent.append((ICO, ico_orig, para_raw(ico_novo_idx, 32, 64), 'ícone do time'))
 
+novos = []
+if BOCA == 'roxa':
+    assert pal[1:5] == [fumaca.c555(*c) for c in fumaca.CHAMA[0]], 'a chama da tabela tem de começar igual à da paleta'
+    fx, novos = fumaca.entradas(rom, pal[8], pal[9], pal[13])
+    ent += fx
+with open(os.path.join(AQUI, 'entradas_novo.txt'), 'w', encoding='utf-8') as f:
+    for at, data, c in novos:
+        f.write(f'    [0x{at:X}, "{data.hex()}"],   // Greavard: {c}' + chr(10))
 with open(os.path.join(AQUI, 'entradas.txt'), 'w', encoding='utf-8') as f:
     for at, o, nv, c in ent:
         assert len(o) == len(nv)
