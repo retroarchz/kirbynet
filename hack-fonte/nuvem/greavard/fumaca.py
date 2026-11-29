@@ -1,6 +1,6 @@
 # Fumaça roxa do Greavard se mexendo: a cada quadro, depois que o jogo manda as cores para a tela (TransferPlttBuffer,
 # 0x080F19F4), procura nas 16 paletas de sprites (0x05000200) a paleta da luta do Greavard (cores da cera 8/9 e da boca 13)
-# e a cada 16 quadros gira as 3 cores da fumaça (vagas 15, 7, 6: o brilho sobe pelos fiapos), pulsa o roxo da boca (vaga 14) e a chama
+# e a cada 24 quadros gira as 3 cores da fumaça (vagas 15, 7, 6: o brilho sobe pelos fiapos), pulsa o roxo da boca (vaga 14) e a chama
 # da vela clareia e volta (vagas 1-4).
 # Só a tela (PRAM) muda, nunca a memória do jogo: igual sozinho e no multiplayer. Parado durante fade de tela.
 # Uso: importado por greavard.py (entradas()); "python fumaca.py" mostra o código desmontado.
@@ -46,9 +46,18 @@ lsrs r1, r1, #7
 bne fim
 ldr r2, L_cont
 ldr r2, [r2]
-lsrs r2, r2, #4
+lsrs r2, r2, #3
 movs r3, #0xFF
 ands r2, r3
+movs r6, #0
+div3:
+cmp r2, #3
+bcc div3ok
+subs r2, #3
+adds r6, #1
+b div3
+div3ok:
+movs r2, r6
 mod:
 cmp r2, #3
 bcc modok
