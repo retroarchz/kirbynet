@@ -1,7 +1,7 @@
     [0x53EDB4, "770001000014000000000000000000010000008000000000", "8d010007000a000000000502000000000000000000000000"],   // Possessao: dados do golpe 688 -> Possessao (Fantasma, status, PP 10, prioridade +5); fonte hack-fonte/nuvem/greavard/possessao.py
     [0x51B68A, "d0d9d9ead9d900d0e3e0e0d9edff000000", "cae3e7e7d9e7e7d5e3ffffffffffffffff"],   // Possessao: nome; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x46B5DC, "111f4808", "da394908"],   // Possessao: animação = a do Memento; fonte hack-fonte/nuvem/greavard/possessao.py
-    [0x4A9FC8, "fed24a08", "2465a809"],   // Possessao: efeito 0x18D -> script da Possessao; fonte hack-fonte/nuvem/greavard/possessao.py
+    [0x4A9FC8, "fed24a08", "6bfdff09"],   // Possessao: efeito 0x18D -> script da Possessao; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x12DBB64, "a2722c09", "c4f8ff09"],   // Possessao: descrição curta; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x12DC8A4, "a67b2d09", "88c9ff09"],   // Possessao: descrição longa; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x469FC, "f0b557464e464546", "004b1847b1adff09"],   // Possessao: desvio: escolhas do turno 2; fonte hack-fonte/nuvem/greavard/possessao.py

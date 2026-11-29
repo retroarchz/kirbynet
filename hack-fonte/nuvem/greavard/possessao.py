@@ -30,7 +30,7 @@ L = dict(MONS=0x08088790, ACT=0x08046A4C, ORD=0x08046A48, BYT=0x08046A50, CNT=0x
          BS=0x08046B88, CUR=0x08047398, SIDE=0x0808529C)   # BS: ponteiro de gBattleStruct (+0x61 = chosenMovePositions)
 EST, SLOTK, SMOV, SPP, SESP = 0x0203FF74, 0x0203FF75, 0x0203FF76, 0x0203FFE9, 0x0203FFED
 CD, CD_PP = 0x0203FF7E, 0x0203FF7F   # descanso: bits0-3 contador (2 -> 1 -> 0), bits4-6 batalhador; PP guardado
-R7 = (0x09FFFC00, 0x09FFFD00)        # descanso (FF)
+R7 = (0x09FFFC00, 0x09FFFE00)        # descanso (FF)
 R1 = (0x09FE8B00, 0x09FE8C00)    # verificação, curas, devolve (FF nas duas ROMs)
 R2 = (0x09FFADB0, 0x09FFAF00)    # desvio das escolhas do turno 2 (FF)
 R3 = (0x09FFF860, 0x09FFF900)    # desvio do fim do turno + descrição curta (FF)
@@ -45,7 +45,7 @@ CURAS = [105, 135, 208, 303, 456, 355, 234, 235, 236, 659, 156, 256, 668, 791]  
 
 
 def ascii_pt(s):
-    t = {' ': 0, 'é': 0x1B, 'ê': 0x1C, 'á': 0x16, 'ã': 0x1A, 'ç': 0x15, 'ó': 0x26, 'í': 0x22, '.': 0xAD, ',': 0xB8, '!': 0xAB, '\n': 0xFE}
+    t = {' ': 0, 'é': 0x1B, 'ê': 0x1C, 'á': 0x17, 'ã': 0x32, 'ç': 0x19, 'ó': 0x23, 'í': 0x6F, '.': 0xAD, ',': 0xB8, '!': 0xAB, '\n': 0xFE}   # conferidos no texto da ROM
     out = bytearray()
     for ch in s:
         if 'A' <= ch <= 'Z': out.append(0xBB + ord(ch) - 65)
@@ -275,7 +275,7 @@ bx lr
 '''
 
 
-def r2_asm(ecura, mon_end, dev_end, pos_end):
+def r2_asm(ecura, mon_end, dev_end, pos_end, pula):
     return f'''
 set:
 push {{r4, r5, r6, r7, lr}}
@@ -393,6 +393,9 @@ b s_zera
 s_nada:
 bl {dev_end}
 s_nada2:
+bl {pula}
+cmp r0, #0
+bne s_orig
 ldr r0, =L['ACT']
 ldr r0, [r0]
 movs r1, #0x0d
@@ -511,6 +514,15 @@ bx r3
 ESFRIA = f'''
 esfria:
 push {{r4, r5}}
+ldr r0, ={EST}
+ldrb r1, [r0]
+movs r2, #3
+ands r2, r1
+cmp r2, #3
+bne e_cd
+movs r1, #0
+strb r1, [r0]
+e_cd:
 ldr r2, ={CD}
 ldrb r0, [r2]
 movs r1, #0x0f
@@ -565,6 +577,93 @@ bx r3
 '''
 
 
+# Pulo da vez durante a possessão (ataque/Fugir/Bolsa/Pokémon no turno 2): antes os dois só perdiam a vez (0xD) sem
+# nada na tela e parecia que o turno não tinha passado. Agora o Greavard "usa" a Possessao em modo pulo (estado 3):
+# o script novo começa com "pre", que nesse modo só escreve "<inimigo> / ficou parado, possuído!" e termina o golpe
+# (sem "usou", sem PP). Fora desse modo segue o script antigo. A mensagem é escrita direto na janela (expande +
+# BattlePutTextOnWindow; gBattle_BG0_X/Y 0x02022D6C/6E = 0 para a janela aparecer no lugar do menu) e liga gBattleCommunication[7] (constante 0x0806F2E8) para o waitmessage esperar.
+def r7_extra(posbase, texto_at, pulo_at, script_velho):
+    return f'''
+pula:
+push {{lr}}
+movs r3, #0
+p_busca:
+lsls r0, r3, #1
+adds r0, r0, r4
+ldrh r0, [r0, #0x0c]
+ldr r1, ={MV}
+cmp r0, r1
+beq p_achou
+adds r3, #1
+cmp r3, #4
+bne p_busca
+movs r0, #0
+pop {{r1}}
+bx r1
+p_achou:
+ldr r0, ={L['ACT']}
+ldr r0, [r0]
+movs r1, #0
+strb r1, [r0, r6]
+movs r1, #0x0d
+strb r1, [r0, r7]
+ldr r0, ={L['CMV']}
+ldr r0, [r0]
+lsls r1, r6, #1
+ldr r2, ={MV}
+strh r2, [r0, r1]
+push {{r3}}
+bl {posbase}
+pop {{r3}}
+strb r3, [r0, r6]
+ldr r0, ={EST}
+ldrb r1, [r0]
+movs r2, #3
+orrs r1, r2
+strb r1, [r0]
+movs r0, #1
+pop {{r1}}
+bx r1
+pre:
+ldr r0, ={EST}
+ldrb r1, [r0]
+movs r2, #3
+ands r2, r1
+cmp r2, #3
+bne pr_normal
+movs r1, #0
+strb r1, [r0]
+push {{lr}}
+ldr r0, =0x0806F2E8
+ldr r0, [r0]
+movs r1, #1
+strb r1, [r0, #7]
+ldr r0, =0x02022D6C
+movs r1, #0
+strh r1, [r0]
+strh r1, [r0, #2]
+ldr r0, ={texto_at}
+ldr r3, =0x081D5C05
+bl pr_chama
+ldr r0, =0x02022D84
+movs r1, #0
+ldr r3, =0x081D7021
+bl pr_chama
+ldr r1, ={INSTR}
+ldr r0, ={pulo_at}
+str r0, [r1]
+pop {{r0}}
+bx r0
+pr_normal:
+ldr r1, ={INSTR}
+ldr r0, ={script_velho}
+str r0, [r1]
+bx lr
+pr_chama:
+bx r3
+'''
+
+
 DEVOLVE = f'''
 devolve:
 ldr r2, ={SMOV}
@@ -610,9 +709,23 @@ def gera(rom):
               + struct.pack('<I', e5['aplica'] | 1) + bytes([0x28]) + struct.pack('<I', FIM_GOLPE))
     b5 = b5 + bytes(tab_at - R5[0] - len(b5)) + tab + script
     assert R5[0] + len(b5) <= R5[1], hex(len(b5))
-    b2, e2 = monta(r2_asm(e1['ecura'], e1['mon'], e1['devolve'], e1['posbase']), R2[0], R2[1])
+    texto = bytes([0xFD, 0x10, 0xFE]) + ascii_pt('ficou parado, possuído!')
+    asm7 = lambda t, p: ESFRIA + r7_extra(e1['posbase'], t, p, script_at + 1)
+    t_at = p_at = 0
+    for _ in range(4):
+        b7, e7 = monta(asm7(t_at, p_at), R7[0], R7[1])
+        t2 = (R7[0] + len(b7) + 3) & ~3
+        p2 = t2 + len(texto)
+        if (t2, p2) == (t_at, p_at): break
+        t_at, p_at = t2, p2
+    pulo = bytes([0x12, 0x90, 0x00, 0x28]) + struct.pack('<I', FIM_GOLPE)          # waitmessage; goto fim do golpe
+    novo_script = p_at + len(pulo)
+    novo = bytes([0x00, 0xFF]) + struct.pack('<I', e7['pre'] | 1)                     # attackcanceler; callnative pre
+    b7 = b7 + bytes(t_at - R7[0] - len(b7)) + texto + pulo + novo
+    assert R7[0] + len(b7) <= R7[1], hex(len(b7))
+    script_at = novo_script
+    b2, e2 = monta(r2_asm(e1['ecura'], e1['mon'], e1['devolve'], e1['posbase'], e7['pula']), R2[0], R2[1])
     curta, longa = textos()
-    b7, e7 = monta(ESFRIA, R7[0], R7[1])
     b3, e3 = monta(r3_asm(e1['mon'], e1['devolve'], e7['esfria']), R3[0], R3[1])
     curta_at = R3[0] + len(b3)
     b3 = b3 + curta
