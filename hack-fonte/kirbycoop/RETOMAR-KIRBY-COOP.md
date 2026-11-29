@@ -312,3 +312,11 @@ botão "📋 Log do coop", Pokémon do meio alinhado, 3 contra 1 sem reiniciar. 
   quando nascer, enquanto quem matou continuar na sala. Teste: teste/inimsolo.js (QUEM=0/1).
 - Ainda de cada um: comida/itens só somem por aviso se já existem; blocos quebráveis, portas e botões não sincronizam;
   tiros dos inimigos nascem em cada aparelho.
+
+## Blocos e botões para os dois (29/11)
+
+- Mapa: diff da colisão da sala (gUnk_02024ED0 + mapa*0x820) depois de 45 quadros; manda posições (msg 7, lista da visita);
+  quem recebe chama entra.py `quebra` (busca com FIM na lista gCurLevelInfo[0].unk1E0; o sub_080025AC do jogo não tem
+  fim e travaria). Marcas de sub_08001678 (0x02023358 por mapa, 0x02023368, 0x02028BF0): só bits que ligam juntos (msg 8).
+- Testado (teste/blocos.js) só com a troca da sala 801 e um bit escrito à mão. FALTA ver na prática: pedra/bloco
+  quebrado pelo Kirby e botão grande apertado de verdade.

@@ -323,7 +323,7 @@ const KcLog = {
     if (!k || !k.ativo) return;
     const partes = Object.entries(k.peers).map(([s, p]) => `${CaboLog.nome(run, s)}: ${p.chegou} retratos/s` + (p.chegou < 50 ? " ⚠️" : "") + `, sala ${p.sala}`);
     this.linhas.push(`${CaboLog.hora()} ${st.fps.toFixed(1)} fps · minha sala ${k.sala}` + (k.levas ? ` · ${k.levas} troca(s) de sala` : "") +
-                     (k.avisosM || k.avisosR ? ` · inimigos: mandei ${k.avisosM}, recebi ${k.avisosR}` : "") + (k.chefes ? ` · chefe copiado ${k.chefes}` : "") +
+                     (k.avisosM || k.avisosR ? ` · inimigos: mandei ${k.avisosM}, recebi ${k.avisosR}` : "") + (k.chefes ? ` · chefe copiado ${k.chefes}` : "") + (k.blocos || k.marcas ? ` · blocos do amigo ${k.blocos}, botões ${k.marcas}` : "") +
                      (partes.length ? " | " + partes.join(" | ") : " | sozinho"));
     if (this.linhas.length > 3600) this.linhas.splice(0, this.linhas.length - 3600);
   },

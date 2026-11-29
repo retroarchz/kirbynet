@@ -23,7 +23,7 @@
   const OSZ = 0xB4, eChefe = (tipo) => tipo >= 0x38 && tipo <= 0x52;
   const PORTA = new Set([0x08055C15, 0x08055D9D]);   // estados do Kirby entrando numa porta (sub_08055C14, sub_08055D9C)
   // gerado por hack-fonte/kirbycoop/embute.py a partir de cabo.json e fantasma.json (não editar à mão)
-  const P = /*PATCHES*/{"golpes":33813504,"caixa":33814656,"bandeiras":33814720,"max":8,"chamadas":33814736,"maxch":4,"patches":[[16253440,[240,181,30,72,30,73,1,128,30,76,37,120,8,45,0,217,8,37,0,32,32,112,0,38,174,66,20,210,176,0,0,25,71,104,0,47,13,208,56,120,1,40,10,209,0,32,128,33,120,82,240,1,20,73,64,24,248,102,56,28,19,75,0,240,27,248,1,54,232,231,18,76,37,120,4,45,0,217,4,37,0,32,32,112,0,38,174,66,9,210,240,0,0,25,67,104,128,104,0,43,1,208,0,240,7,248,1,54,243,231,9,72,0,104,240,188,2,188,8,71,24,71,192,70,52,1,0,4,0,128,0,0,128,248,3,2,0,244,3,2,229,177,9,8,208,248,3,2,192,248,3,2]],[1405704,[0,75,24,71,1,2,248,8]]],"fantasma":[[16252928,[0,40,43,208,1,120,0,41,20,208,130,33,65,92,163,41,36,208,164,41,34,208,3,34,0,111,0,40,30,208,1,14,2,41,27,211,3,41,25,216,1,120,0,41,2,208,1,58,242,209,19,224,86,33,65,92,138,0,9,75,210,24,18,104,0,42,9,219,7,74,18,120,145,66,7,208,0,42,3,209,5,74,18,120,145,66,1,210,1,32,112,71,0,32,112,71,0,249,3,2,60,173,3,2,48,173,3,2,30,181,12,28,255,247,198,255,0,40,2,209,32,28,255,247,193,255,30,188,8,188,24,71,8,188,7,181,255,247,240,255,0,40,7,188,156,70,8,188,158,70,99,70,1,208,0,32,112,71,240,181,7,28,13,28,174,104,128,33,137,0,1,180,1,72,132,70,1,188,96,71,241,100,3,8,8,188,7,181,255,247,214,255,0,40,7,188,156,70,8,188,158,70,99,70,1,208,0,32,112,71,240,181,79,70,70,70,192,180,7,28,13,28,1,180,1,72,132,70,1,188,96,71,213,101,3,8,8,188,7,181,255,247,188,255,0,40,7,188,156,70,8,188,158,70,99,70,1,208,0,32,112,71,240,181,71,70,128,180,4,28,15,28,32,120,1,180,1,72,132,70,1,188,96,71,169,105,3,8]],[222436,[8,180,1,75,24,71,192,70,133,0,248,8]],[222664,[8,180,1,75,24,71,192,70,185,0,248,8]],[223644,[8,180,1,75,24,71,192,70,237,0,248,8]]],"entra":{"remoto":33814784,"leva":150471785,"bloco":33814816,"patches":[[16253952,[1,37,33,28,86,49,9,120,136,0,10,74,128,24,3,104,0,43,11,219,0,41,2,209,7,72,3,136,8,224,244,32,72,67,6,74,128,24,158,48,3,136,1,224,27,4,27,12,3,72,0,71,0,249,3,2,144,46,0,3,144,133,3,2,195,243,3,8,7,181,6,75,0,240,9,248,7,188,8,188,158,70,240,181,79,70,70,70,192,180,2,75,24,71,24,71,1,2,248,8,157,38,21,8,16,181,195,104,130,104,65,104,0,104,3,76,0,240,3,248,16,188,1,188,0,71,32,71,245,189,5,8]],[258976,[0,72,0,71,1,4,248,8]],[1386132,[0,75,24,71,69,4,248,8]]]}}/*FIM*/;
+  const P = /*PATCHES*/{"golpes":33813504,"caixa":33814656,"bandeiras":33814720,"max":8,"chamadas":33814736,"maxch":4,"patches":[[16253440,[240,181,30,72,30,73,1,128,30,76,37,120,8,45,0,217,8,37,0,32,32,112,0,38,174,66,20,210,176,0,0,25,71,104,0,47,13,208,56,120,1,40,10,209,0,32,128,33,120,82,240,1,20,73,64,24,248,102,56,28,19,75,0,240,27,248,1,54,232,231,18,76,37,120,4,45,0,217,4,37,0,32,32,112,0,38,174,66,9,210,240,0,0,25,67,104,128,104,0,43,1,208,0,240,7,248,1,54,243,231,9,72,0,104,240,188,2,188,8,71,24,71,192,70,52,1,0,4,0,128,0,0,128,248,3,2,0,244,3,2,229,177,9,8,208,248,3,2,192,248,3,2]],[1405704,[0,75,24,71,1,2,248,8]]],"fantasma":[[16252928,[0,40,43,208,1,120,0,41,20,208,130,33,65,92,163,41,36,208,164,41,34,208,3,34,0,111,0,40,30,208,1,14,2,41,27,211,3,41,25,216,1,120,0,41,2,208,1,58,242,209,19,224,86,33,65,92,138,0,9,75,210,24,18,104,0,42,9,219,7,74,18,120,145,66,7,208,0,42,3,209,5,74,18,120,145,66,1,210,1,32,112,71,0,32,112,71,0,249,3,2,60,173,3,2,48,173,3,2,30,181,12,28,255,247,198,255,0,40,2,209,32,28,255,247,193,255,30,188,8,188,24,71,8,188,7,181,255,247,240,255,0,40,7,188,156,70,8,188,158,70,99,70,1,208,0,32,112,71,240,181,7,28,13,28,174,104,128,33,137,0,1,180,1,72,132,70,1,188,96,71,241,100,3,8,8,188,7,181,255,247,214,255,0,40,7,188,156,70,8,188,158,70,99,70,1,208,0,32,112,71,240,181,79,70,70,70,192,180,7,28,13,28,1,180,1,72,132,70,1,188,96,71,213,101,3,8,8,188,7,181,255,247,188,255,0,40,7,188,156,70,8,188,158,70,99,70,1,208,0,32,112,71,240,181,71,70,128,180,4,28,15,28,32,120,1,180,1,72,132,70,1,188,96,71,169,105,3,8]],[222436,[8,180,1,75,24,71,192,70,133,0,248,8]],[222664,[8,180,1,75,24,71,192,70,185,0,248,8]],[223644,[8,180,1,75,24,71,192,70,237,0,248,8]]],"entra":{"remoto":33814784,"leva":150471785,"bloco":33814816,"quebra":150471813,"blocoq":33814880,"patches":[[16253952,[1,37,33,28,86,49,9,120,136,0,10,74,128,24,3,104,0,43,11,219,0,41,2,209,7,72,3,136,8,224,244,32,72,67,6,74,128,24,158,48,3,136,1,224,27,4,27,12,3,72,0,71,0,249,3,2,144,46,0,3,144,133,3,2,195,243,3,8,7,181,6,75,0,240,9,248,7,188,8,188,158,70,240,181,79,70,70,70,192,180,2,75,24,71,24,71,1,2,248,8,157,38,21,8,16,181,195,104,130,104,65,104,0,104,3,76,0,240,3,248,16,188,1,188,0,71,32,71,245,189,5,8,240,181,4,104,69,104,24,78,24,72,1,136,9,9,105,67,9,25,23,72,2,120,23,72,66,67,23,72,18,24,87,92,22,72,1,104,22,75,8,14,8,40,26,209,8,120,1,40,23,211,2,40,21,216,72,120,184,66,12,209,136,120,160,66,9,209,200,120,168,66,6,209,0,32,0,34,0,35,13,76,255,247,211,255,5,224,136,136,0,40,2,208,9,24,1,59,225,209,240,188,1,188,0,71,48,53,2,2,236,53,2,2,142,59,2,2,32,8,0,0,208,78,2,2,16,55,2,2,88,2,0,0,9,20,0,8]],[258976,[0,72,0,71,1,4,248,8]],[1386132,[0,75,24,71,69,4,248,8]]]}}/*FIM*/;
 
   const w32 = (m, a, v) => { m.w16(a, v & 0xFFFF); m.w16(a + 2, (v >>> 16) & 0xFFFF); };
   const s32 = (m, a) => m.r32(a) | 0;
@@ -363,6 +363,24 @@
   const MK_JOGADORES = 0x0203F9F0, MK_ESPECIAL = 0x0203FFB8, MK_CUTTER = 0x0203FFD0, PALETA_KIRBY = 0x0803E558;
   const TINTA = 0x0203AD1C;   // gUnk_0203AD1C[jogador]: é por ela que o hack sabe quem é o Meta Knight (7 = Sapphire)
   const MK_ESTADO = [TINTA, 0x0203FFA4, 0x0203FFA8, 0x0203FFAC, 0x0203FFBC, 0x0203FFC0, 0x0203FFD8, 0x0203FFDC];
+  // blocos e botões valem para os dois. Mapa: colisão da sala em gUnk_02024ED0[mapa] (gCurLevelInfo[0] diz qual); quebrou
+  // ou abriu = mudou um byte ali: aviso a posição e o outro aplica a troca da própria sala (entra.py quebra). Marcas de
+  // "já quebrado/apertado" (sub_08001678): por sala, do jogo todo e permanentes (botões grandes); só os bits que LIGAM
+  // enquanto se joga junto viajam (nunca o progresso antigo de um save para o outro)
+  const NIVEL = 0x02023530, COLISAO = 0x02024ED0, MAPA = 0x820, ASSENTA = 45;
+  const MARCAS = [[0x02023358, 4], [0x02023368, 0x20], [0x02028BF0, 0x20]];
+  function mapa(m) {
+    const slot = m.r8(NIVEL + 0x65E), larg = m.r16(NIVEL + 0xBC) >> 4, alt = m.r16(NIVEL + 0xBE) >> 4;
+    return { slot, larg, base: COLISAO + slot * MAPA, n: Math.min(MAPA, larg * alt) };
+  }
+  const marca = (cat, slot, i) => MARCAS[cat][0] + (cat === 0 ? 4 * slot : 0) + i;
+  function encBlocos(me, sala, lista) {
+    const b = new Uint8Array(6 + 3 * lista.length), dv = new DataView(b.buffer);
+    b[0] = 7; b[1] = me; dv.setUint16(2, sala, true); dv.setUint16(4, lista.length, true);
+    lista.forEach((v, i) => b.set(v, 6 + 3 * i));
+    return b;
+  }
+  function encMarca(me, sala, cat, i, bits) { const b = new Uint8Array(7); b[0] = 8; b[1] = me; new DataView(b.buffer).setUint16(2, sala, true); b[4] = cat; b[5] = i; b[6] = bits; return b; }
   // jogando uma fase no solo (não no título, menus, demonstração nem multiplayer)
   function naFaseSolo(m) {
     return !!m && m.r8(MULTI) === 0 && m.r8(NKIRBYS) === 4 && m.r8(0x0203AD30) === 1 && (m.r32(MAIN_FLAGS) & 0x10) !== 0 &&
@@ -390,6 +408,12 @@
       for (let i = 0; i < b[12] && 14 + (i + 1) * (6 + OSZ) <= b.length; i++) { const o = 14 + i * (6 + OSZ); lista.push({ tpl: dv.getUint32(o, true), hp: dv.getInt16(o + 4, true), ob: b.slice(o + 6, o + 6 + OSZ) }); }
       return { t: 6, from: b[1], seq: dv.getUint32(2, true), sala: dv.getUint16(6, true), idade: dv.getUint32(8, true), lista };
     }
+    if (b[0] === 7 && b.length >= 6) {
+      const dv7 = new DataView(b.buffer, b.byteOffset, b.byteLength), lista = [];
+      for (let i = 0; i < dv7.getUint16(4, true) && 6 + 3 * (i + 1) <= b.length; i++) lista.push([b[6 + 3 * i], b[7 + 3 * i], b[8 + 3 * i]]);
+      return { t: 7, from: b[1], sala: dv7.getUint16(2, true), lista };
+    }
+    if (b[0] === 8 && b.length >= 7 && b[4] < 3 && b[5] < MARCAS[b[4]][1]) return { t: 8, from: b[1], sala: b[2] | b[3] << 8, cat: b[4], i: b[5], bits: b[6] };
     if (b[0] === 1 || b[0] === 2) return decode(b);
     return null;
   }
@@ -407,6 +431,58 @@
     const peers = new Map();   // vaga na conexão -> { slot (meu Kirby), fila, soube, mudo, espera }
     const ant = new Map(), porAviso = new Set(), eventos = [], vistos = new Set(), estApagadas = new Set();
     let estAnt = new Map();
+    // blocos e marcas: foto da sala para ver o que mudou, o que eu quebrei nesta visita, o que os amigos quebraram
+    let colAnt = null, marcasAnt = null, mudouBloco = false;
+    const quebrados = new Map(), blocosDeles = new Map(), tentados = new Set(), marcasNovas = [];
+    function esquece() { colAnt = null; marcasAnt = null; quebrados.clear(); tentados.clear(); }
+    // antes do quadro: aplica o que os amigos quebraram e apertaram
+    function aplicaBlocos() {
+      for (const d of marcasNovas.splice(0)) {
+        if (d.cat === 0 && d.sala !== sala) continue;
+        const p = mapa(m), a = marca(d.cat, p.slot, d.i);
+        m.w8(a, m.r8(a) | d.bits);
+        if (marcasAnt) marcasAnt[d.cat][d.i] |= d.bits;   // não é meu: não devolvo
+        est.marcas++;
+      }
+      if (idade < ASSENTA) return;
+      const p = mapa(m);
+      let n = 0;
+      for (const d of blocosDeles.values()) {
+        if (d.sala !== sala) continue;
+        for (const [x, y, col] of d.lista) {
+          const i = y * p.larg + x;
+          if (x >= p.larg || i >= p.n) continue;
+          const aqui = m.r8(p.base + i), chave = i + ":" + aqui + ":" + col;
+          if (aqui === col || tentados.has(chave) || n >= 2) continue;
+          const B = E.blocoq + 8 * n;
+          w32(m, B, x); w32(m, B + 4, y);
+          if (chama(E.quebra, B)) { tentados.add(chave); n++; est.blocos++; }
+        }
+      }
+    }
+    // depois do quadro: o que mudou no meu mapa e nas minhas marcas
+    function vigiaBlocos() {
+      const p = mapa(m), assentado = idade >= ASSENTA;
+      if (!assentado || !colAnt || colAnt.length !== p.n) {   // sala carregando: é a foto de partida
+        colAnt = new Uint8Array(p.n);
+        for (let i = 0; i < p.n; i++) colAnt[i] = m.r8(p.base + i);
+        marcasAnt = MARCAS.map(([, n], cat) => Uint8Array.from({ length: n }, (_, i) => m.r8(marca(cat, p.slot, i))));
+        return;
+      }
+      const mud = [];
+      for (let i = 0; i < p.n; i++) { const v = m.r8(p.base + i); if (v !== colAnt[i]) { colAnt[i] = v; mud.push([i, v]); } }
+      if (mud.length <= 24) for (const [i, v] of mud) { quebrados.set(i, [i % p.larg, i / p.larg | 0, v]); mudouBloco = true; }   // muitos de uma vez = mapa recarregado
+      for (let cat = 0; cat < 3; cat++) for (let i = 0; i < MARCAS[cat][1]; i++) {
+        const v = m.r8(marca(cat, p.slot, i)), ligou = v & ~marcasAnt[cat][i];
+        marcasAnt[cat][i] = v;
+        if (ligou && peers.size) send(encMarca(me, sala, cat, i, ligou), true);
+      }
+      // a lista desta visita: na hora que muda e de tempos em tempos (para quem chega depois)
+      if (quebrados.size && (mudouBloco || q % 30 === 0) && [...peers.values()].some(x => x.soube && x.soube.sala === sala)) {
+        mudouBloco = false;
+        send(encBlocos(me, sala, [...quebrados.values()].slice(-200)), true);
+      }
+    }
     // mortos pelo amigo que ainda não tinham nascido aqui (o jogo só cria o inimigo perto da câmera): molde -> quem e onde.
     // Quando nascer, some. Vale enquanto ele continuar naquela sala (voltando, os inimigos renascem para os dois)
     const mortos = new Map();
@@ -416,7 +492,7 @@
       for (const [s, ob] of objs(m)) if (mortos.has(ob.tpl) && ob.hp > 0 && !(ob.fl & 0x1000)) { porAviso.add(s); w32(m, s + 8, ob.fl | 0x1000); }
     }
     const chefes = new Map();   // vaga -> último pacote de chefes dele
-    const est = { mandados: 0, recebidos: 0, avisosM: 0, avisosR: 0, levas: 0, chefes: 0 };
+    const est = { mandados: 0, recebidos: 0, avisosM: 0, avisosR: 0, levas: 0, chefes: 0, blocos: 0, marcas: 0 };
     const remoto = (slot, v) => w32(m, E.remoto + 4 * slot, v >>> 0);
     function liga() {
       for (const lista of [P.patches, P.fantasma, E.patches]) for (const [off, bytes] of lista) romWrite(off, new Uint8Array(bytes));
@@ -442,9 +518,9 @@
         remoto(p.slot, 0); m.w8(MK_ESPECIAL + p.slot, 0); m.w8(MK_CUTTER + p.slot, 0);
         m.w8(kirby(p.slot) + 0xDF, p.cor); m.w8(TINTA + p.slot, p.tinta); chama(PALETA_KIRBY, p.slot);
       }
-      peers.delete(id); chefes.delete(id);
+      peers.delete(id); chefes.delete(id); blocosDeles.delete(id);
     }
-    function solta() { for (const id of [...peers.keys()]) saiu(id); eventos.length = 0; mortos.clear(); puxa = []; ant.clear(); porAviso.clear(); estAnt = new Map(); }
+    function solta() { for (const id of [...peers.keys()]) saiu(id); eventos.length = 0; mortos.clear(); esquece(); marcasNovas.length = 0; puxa = []; ant.clear(); porAviso.clear(); estAnt = new Map(); }
     function recv(bytes) {
       const d = decodeSolo(bytes);
       if (!d || d.from === me || !ativo) return;
@@ -458,6 +534,8 @@
         if (p.fila.length > 60) p.fila.splice(0, p.fila.length - 60);
         p.chegou++; est.recebidos++;
       } else if (d.t === 6) chefes.set(d.from, d);
+      else if (d.t === 7) blocosDeles.set(d.from, d);
+      else if (d.t === 8) marcasNovas.push(d);
       else {
         const key = d.from + ":" + d.t + ":" + d.id;
         if (vistos.has(key)) return;
@@ -588,8 +666,8 @@
       if (!ligado) liga();
       if (!ativo) { for (let i = 0; i < 4; i++) remoto(i, 0); m.w8(P.caixa, 0); m.w8(P.chamadas, 0); ativo = true; sala = 0; }
       const s = m.r16(KIRBYS + 0x60);
-      if (s !== sala) { sala = s; idade = 0; puxa = []; ant.clear(); porAviso.clear(); estAnt = new Map(); } else idade++;
-      avisos(); enterra(); puxados(); amigos(); chefesDele();
+      if (s !== sala) { sala = s; idade = 0; esquece(); puxa = []; ant.clear(); porAviso.clear(); estAnt = new Map(); } else idade++;
+      avisos(); enterra(); puxados(); amigos(); chefesDele(); aplicaBlocos();
       return true;
     }
     // depois de cada quadro, com os botões que o meu jogo acabou de usar
@@ -621,6 +699,7 @@
         if (dono >= 0) send(encHab(me, ++evId, dono), true);
       }
       estApagadas.clear(); estAnt = estAgora;
+      vigiaBlocos();
       q++;
     }
     function medidas() {
