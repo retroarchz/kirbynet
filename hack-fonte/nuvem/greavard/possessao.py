@@ -1,0 +1,548 @@
+# Golpe "Possessao" do Greavard (no lugar do golpe Z 857, que não existe no Quetzal). Pedido do usuário (29/11/2026).
+#  Turno 1 (prioridade +5): Greavard entra no corpo do alvo (animação do Memento). Falha em Psíquico ou se já está possuindo.
+#    Guarda golpes/PP do Greavard e copia os do inimigo para ele; o inimigo perde a ação deste turno em silêncio (0xD).
+#  Turno 2: o menu LUTAR mostra os golpes do inimigo. Depois que todos escolhem (desvio no começo de
+#    SetActionsAndBattlersTurnOrder 0x080469FC):
+#      golpe de cura do inimigo  -> o Greavard usa e cura ELE (o PP sai do golpe dele naquela posição); inimigo não age
+#      golpe de status no próprio usuário (Swords Dance...) -> o inimigo usa nele mesmo; Greavard não age
+#      ataque, Fugir, qualquer outra coisa -> os dois não fazem nada
+#  chosenMovePositions = gBattleStruct + 0x61 (Alpha 9) ou - 0x5C (Coop 3): posbase lê a instrução do jogo em 0x0804A2C4.
+#  Fim do turno (desvio em BattleTurnPassed 0x08044608): devolve os golpes/PP do Greavard (caso da cura).
+# Estado na EWRAM limpa a cada batalha pelo Protetor (0x0203FF60..FF): FF74 estado (bits0-1: 1 escolhendo, 2 curando;
+# bits2-4 Greavard, bits5-7 inimigo), FF75 posição da cura, FF76.. 4 golpes guardados, FFE9.. 4 PP, FFED espécie do inimigo.
+# Endereços de variáveis lidos das constantes do jogo (a Coop 3 move as tabelas da batalha).
+# Uso: python possessao.py ROM [ROM2...] -> confere e grava possessao_entradas.txt e possessao_novo.txt
+import os, re, struct, sys
+from keystone import Ks, KS_ARCH_ARM, KS_MODE_THUMB
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+MV = 688                      # Veevee Volley (golpe de parceiro do Let's Go): ninguém aprende no Quetzal. O 857 (golpe Z)
+                              # aparecia na luta como "um mov. FANTASMA"
+EF = 0x18D                    # efeito sem nenhum golpe
+ANIM_MEMENTO = 0x084939DA
+MOVES, NOMES, ANIMS, EFEITOS = 0x53AD34, 0x5188DA, 0x46AB1C, 0x4A9994
+DESC_CURTA, DESC_LONGA = 0x12DB0A4, 0x12DBDE4
+FALHOU, FIM_GOLPE = 0x084AEE8C, 0x084ACFBC
+INSTR, ATK, TGT = 0x0202320C, 0x02023204, 0x02023205
+L = dict(MONS=0x08088790, ACT=0x08046A4C, ORD=0x08046A48, BYT=0x08046A50, CNT=0x08046A44, CMV=0x08044518,
+         BS=0x08046B88, CUR=0x08047398, SIDE=0x0808529C)   # BS: ponteiro de gBattleStruct (+0x61 = chosenMovePositions)
+EST, SLOTK, SMOV, SPP, SESP = 0x0203FF74, 0x0203FF75, 0x0203FF76, 0x0203FFE9, 0x0203FFED
+R1 = (0x09FE8B00, 0x09FE8C00)    # verificação, curas, devolve (FF nas duas ROMs)
+R2 = (0x09FFADB0, 0x09FFAF00)    # desvio das escolhas do turno 2 (FF)
+R3 = (0x09FFF860, 0x09FFF900)    # desvio do fim do turno + descrição curta (FF)
+R4 = (0x09FFC988, 0x09FFCA00)    # descrição longa (FF)
+R5 = (0x09A8643C, 0x09A8653C)    # aplicação + tabela + script: lugar da imagem/paleta antigas da Dusk Ball (sem uso
+                                 # desde bola_beast.py; não é FF, vai como troca com os bytes originais)
+G_SET = (0x469FC, 'f0b557464e464546')  # push {r4-r7,lr}; mov r7,sl; mov r6,sb; mov r5,r8
+G_FIM = (0x44608, 'f0b54f464646c0b4')  # push {r4-r7,lr}; mov r7,sb; mov r6,r8; push {r6,r7}
+CURAS = [105, 135, 208, 303, 456, 355, 234, 235, 236, 659, 156, 256, 668, 791]   # golpes que curam quem usa
+
+
+def ascii_pt(s):
+    t = {' ': 0, 'é': 0x1B, 'ê': 0x1C, 'á': 0x16, 'ã': 0x1A, 'ç': 0x15, 'ó': 0x26, 'í': 0x22, '.': 0xAD, ',': 0xB8, '!': 0xAB, '\n': 0xFE}
+    out = bytearray()
+    for ch in s:
+        if 'A' <= ch <= 'Z': out.append(0xBB + ord(ch) - 65)
+        elif 'a' <= ch <= 'z': out.append(0xD5 + ord(ch) - 97)
+        else: out.append(t[ch])
+    return bytes(out) + b'\xff'
+
+
+def monta(asm, onde, fim, extra=b''):
+    ks = Ks(KS_ARCH_ARM, KS_MODE_THUMB)
+    linhas = [l.split('@')[0].strip() for l in asm.strip().splitlines()]
+    linhas = [l for l in linhas if l]
+    rotulos = [l[:-1] for l in linhas if l.endswith(':') and not l.startswith('_')]
+    linhas += ['.align 2'] + ['.word %s' % r for r in rotulos]
+    vals, marc = [], []
+    for i, l in enumerate(linhas):
+        m = re.match(r'ldr (r\d), =(.+)$', l)
+        if m:
+            v = int(eval(m.group(2), globals())) & 0xFFFFFFFF
+            if v not in vals: vals.append(v)
+            marc.append((i, int(m.group(1)[1:]), v))
+            linhas[i] = '.short %d' % (0xE800 + len(marc) - 1)
+    cod = bytearray(ks.asm(chr(10).join(linhas), onde)[0])
+    n = len(cod) - 4 * len(rotulos)
+    ender = dict(zip(rotulos, struct.unpack_from('<%dI' % len(rotulos), cod, n)))
+    cod = cod[:n]
+    base = (onde + len(cod) + 3) & ~3
+    for k, (i, rd, v) in enumerate(marc):
+        pos = [p for p in range(0, n, 2) if struct.unpack_from('<H', cod, p)[0] == 0xE800 + k]
+        assert len(pos) == 1, (k, pos)
+        off = base + 4 * vals.index(v) - ((onde + pos[0] + 4) & ~3)
+        assert 0 <= off < 1024 and off % 4 == 0, (hex(v), off)
+        struct.pack_into('<H', cod, pos[0], 0x4800 | rd << 8 | off // 4)
+    p = 0
+    while p < n:
+        w = struct.unpack_from('<H', cod, p)[0]
+        if (w >> 11) == 0x1E:
+            assert (struct.unpack_from('<H', cod, p + 2)[0] >> 11) == 0x1F, hex(p); p += 4; continue
+        assert (w >> 11) not in (0x1D, 0x1F), ('Thumb-2?', hex(onde + p), hex(w)); p += 2
+    blob = bytes(cod) + bytes(base - onde - len(cod)) + struct.pack('<%dI' % len(vals), *vals)
+    blob += extra
+    assert onde + len(blob) <= fim, (hex(onde), hex(len(blob)))
+    return blob, ender
+
+
+# ---------------- comum: r0 = batalhador -> r0 = endereço em gBattleMons ----------------
+MON = '''
+posbase:
+ldr r0, =L['BS']
+ldr r0, [r0]
+ldr r0, [r0]
+ldr r1, =0x0804A2C4
+ldrh r1, [r1]
+movs r2, #0xff
+ands r2, r1
+lsrs r1, r1, #8
+cmp r1, #0x30
+beq pb_soma
+subs r0, r0, r2
+bx lr
+pb_soma:
+adds r0, r0, r2
+bx lr
+mon:
+ldr r1, =L['MONS']
+ldr r1, [r1]
+movs r2, #0x60
+muls r0, r2, r0
+adds r0, r0, r1
+bx lr
+'''
+
+# ---------------- área 1: verificação e aplicação (chamadas pelo script, callnative = avança 5) ----------------
+def r1_asm(tab_at):
+    return MON + DEVOLVE + f'''
+checa:
+push {{r4, r5, lr}}
+ldr r0, ={EST}
+ldrb r0, [r0]
+movs r1, #3
+tst r0, r1
+bne ch_falha
+ldr r0, ={TGT}
+ldrb r4, [r0]
+ldr r0, ={ATK}
+ldrb r5, [r0]
+ldr r0, =L['SIDE']
+ldr r0, [r0]
+ldrb r1, [r0, r4]
+ldrb r2, [r0, r5]
+eors r1, r2
+movs r2, #1
+tst r1, r2
+beq ch_falha
+adds r0, r4, #0
+bl mon
+adds r0, #0x20
+ldrb r1, [r0, #2]
+cmp r1, #14
+beq ch_falha
+ldrb r1, [r0, #3]
+cmp r1, #14
+beq ch_falha
+ldrb r1, [r0, #4]
+cmp r1, #14
+beq ch_falha
+ldr r1, ={INSTR}
+ldr r0, [r1]
+adds r0, #5
+str r0, [r1]
+pop {{r4, r5}}
+pop {{r0}}
+bx r0
+ch_falha:
+ldr r1, ={INSTR}
+ldr r0, ={FALHOU}
+str r0, [r1]
+pop {{r4, r5}}
+pop {{r0}}
+bx r0
+
+ecura:
+ldr r1, ={tab_at}
+ec_l:
+ldrh r2, [r1]
+cmp r2, #0
+beq ec_nao
+cmp r2, r0
+beq ec_sim
+adds r1, #2
+b ec_l
+ec_sim:
+movs r0, #1
+bx lr
+ec_nao:
+movs r0, #0
+bx lr
+'''
+
+
+def r5_asm():
+    return f'''aplica:
+push {{r4, r5, r6, r7, lr}}
+ldr r0, ={ATK}
+ldrb r6, [r0]
+ldr r0, ={TGT}
+ldrb r7, [r0]
+adds r0, r6, #0
+bl mon5
+adds r4, r0, #0
+adds r0, r7, #0
+bl mon5
+adds r5, r0, #0
+ldr r2, ={SMOV}
+movs r3, #0
+ap_m:
+adds r1, r3, #0
+adds r1, #0x0c
+ldrb r0, [r4, r1]
+strb r0, [r2, r3]
+ldrb r0, [r5, r1]
+strb r0, [r4, r1]
+adds r3, #1
+cmp r3, #8
+bne ap_m
+ldr r2, ={SPP}
+movs r3, #0
+ap_p:
+adds r1, r3, #0
+adds r1, #0x25
+ldrb r0, [r4, r1]
+strb r0, [r2, r3]
+ldrb r0, [r5, r1]
+strb r0, [r4, r1]
+adds r3, #1
+cmp r3, #4
+bne ap_p
+ldrb r0, [r5, #0]
+ldr r2, ={SESP}
+strb r0, [r2, #0]
+ldrb r0, [r5, #1]
+strb r0, [r2, #1]
+lsls r0, r7, #5
+lsls r1, r6, #2
+orrs r0, r1
+movs r1, #1
+orrs r0, r1
+ldr r2, ={EST}
+strb r0, [r2]
+ldr r0, =L['CNT']
+ldr r0, [r0]
+ldrb r4, [r0]
+ldr r0, =L['CUR']
+ldr r0, [r0]
+ldrb r5, [r0]
+ldr r0, =L['BYT']
+ldr r2, [r0]
+ldr r0, =L['ORD']
+ldr r3, [r0]
+ap_o:
+adds r5, #1
+cmp r5, r4
+bge ap_fim
+ldrb r0, [r2, r5]
+cmp r0, r7
+bne ap_o
+movs r0, #0x0d
+strb r0, [r3, r5]
+b ap_o
+ap_fim:
+ldr r1, ={INSTR}
+ldr r0, [r1]
+adds r0, #5
+str r0, [r1]
+pop {{r4, r5, r6, r7}}
+pop {{r0}}
+bx r0
+
+
+mon5:
+ldr r1, =L['MONS']
+ldr r1, [r1]
+movs r2, #0x60
+muls r0, r2, r0
+adds r0, r0, r1
+bx lr
+'''
+
+
+def r2_asm(ecura, mon_end, dev_end, pos_end):
+    return f'''
+set:
+push {{r4, r5, r6, r7, lr}}
+ldr r0, ={EST}
+ldrb r4, [r0]
+movs r0, #3
+ands r0, r4
+cmp r0, #1
+bne s_orig
+lsrs r6, r4, #2
+movs r0, #7
+ands r6, r0
+lsrs r7, r4, #5
+adds r0, r6, #0
+bl {mon_end}
+adds r4, r0, #0
+ldrh r0, [r4]
+ldr r1, =1300
+cmp r0, r1
+beq s_g
+adds r1, #1
+cmp r0, r1
+bne s_zera
+s_g:
+adds r0, r7, #0
+bl {mon_end}
+adds r5, r0, #0
+ldr r2, ={SESP}
+ldrb r0, [r2]
+ldrb r1, [r2, #1]
+lsls r1, r1, #8
+orrs r0, r1
+ldrh r1, [r5]
+cmp r0, r1
+bne s_nada
+ldr r0, =L['ACT']
+ldr r0, [r0]
+ldrb r0, [r0, r6]
+cmp r0, #0
+bne s_nada
+bl {pos_end}
+ldrb r3, [r0, r6]
+lsls r0, r3, #1
+adds r0, r0, r4
+ldrh r2, [r0, #0x0c]
+push {{r2, r3}}
+ldr r0, =0x{(MOVES + 0x08000000):08X}
+movs r1, #24
+muls r1, r2, r1
+adds r0, r0, r1
+ldrh r0, [r0]
+bl {ecura}
+pop {{r2, r3}}
+cmp r0, #0
+beq s_naocura
+ldr r0, ={SPP}
+ldrb r0, [r0, r3]
+adds r1, r4, #0
+adds r1, #0x25
+strb r0, [r1, r3]
+ldr r0, ={SLOTK}
+strb r3, [r0]
+ldr r0, ={EST}
+ldrb r1, [r0]
+movs r2, #3
+bics r1, r2
+movs r2, #2
+orrs r1, r2
+strb r1, [r0]
+ldr r0, =L['ACT']
+ldr r0, [r0]
+movs r1, #0x0d
+strb r1, [r0, r7]
+b s_orig
+s_naocura:
+push {{r2}}
+bl {dev_end}
+pop {{r2}}
+ldr r0, =0x{(MOVES + 0x08000000):08X}
+movs r1, #24
+muls r1, r2, r1
+adds r0, r0, r1
+ldrb r1, [r0, #11]
+cmp r1, #2
+bne s_nada2
+ldrb r1, [r0, #8]
+cmp r1, #0x10
+bne s_nada2
+movs r3, #0
+s_busca:
+lsls r0, r3, #1
+adds r0, r0, r5
+ldrh r0, [r0, #0x0c]
+cmp r0, r2
+beq s_achou
+adds r3, #1
+cmp r3, #4
+bne s_busca
+b s_nada2
+s_achou:
+ldr r0, =L['ACT']
+ldr r0, [r0]
+movs r1, #0
+strb r1, [r0, r7]
+movs r1, #0x0d
+strb r1, [r0, r6]
+ldr r0, =L['CMV']
+ldr r0, [r0]
+lsls r1, r7, #1
+strh r2, [r0, r1]
+bl {pos_end}
+strb r3, [r0, r7]
+b s_zera
+s_nada:
+bl {dev_end}
+s_nada2:
+ldr r0, =L['ACT']
+ldr r0, [r0]
+movs r1, #0x0d
+strb r1, [r0, r6]
+strb r1, [r0, r7]
+s_zera:
+ldr r0, ={EST}
+movs r1, #0
+strb r1, [r0]
+s_orig:
+pop {{r4, r5, r6, r7}}
+pop {{r3}}
+mov lr, r3
+push {{r4, r5, r6, r7, lr}}
+mov r7, sl
+mov r6, sb
+mov r5, r8
+ldr r3, ={0x08046A04 | 1}
+bx r3
+
+
+'''
+
+
+def r3_asm(mon_end, dev_end):
+    return f'''fim:
+push {{r4, lr}}
+ldr r0, ={EST}
+ldrb r1, [r0]
+movs r2, #3
+ands r2, r1
+cmp r2, #2
+bne f_orig
+movs r2, #0
+strb r2, [r0]
+lsrs r0, r1, #2
+movs r1, #7
+ands r0, r1
+bl {mon_end}
+adds r4, r0, #0
+ldrh r0, [r4]
+ldr r1, =1300
+cmp r0, r1
+beq f_g
+adds r1, #1
+cmp r0, r1
+bne f_orig
+f_g:
+bl {dev_end}
+ldr r0, ={SLOTK}
+ldrb r3, [r0]
+adds r1, r4, #0
+adds r1, #0x25
+ldrb r0, [r1, r3]
+cmp r0, #0
+beq f_orig
+subs r0, #1
+strb r0, [r1, r3]
+f_orig:
+pop {{r4}}
+pop {{r3}}
+mov lr, r3
+push {{r4, r5, r6, r7, lr}}
+mov r7, sb
+mov r6, r8
+push {{r6, r7}}
+ldr r3, ={0x08044610 | 1}
+bx r3
+'''
+
+
+DEVOLVE = f'''
+devolve:
+ldr r2, ={SMOV}
+movs r3, #0
+dv_m:
+ldrb r0, [r2, r3]
+adds r1, r3, #0
+adds r1, #0x0c
+strb r0, [r4, r1]
+adds r3, #1
+cmp r3, #8
+bne dv_m
+ldr r2, ={SPP}
+movs r3, #0
+dv_p:
+ldrb r0, [r2, r3]
+adds r1, r3, #0
+adds r1, #0x25
+strb r0, [r4, r1]
+adds r3, #1
+cmp r3, #4
+bne dv_p
+bx lr
+
+
+'''
+
+
+def textos():
+    curta = ascii_pt('Possui o alvo. No turno\nseguinte você escolhe o golpe.')
+    longa = ascii_pt('O Greavard entra no corpo do alvo\ne ele perde a vez. No turno\nseguinte você escolhe o golpe dele.')
+    return curta, longa
+
+
+def gera(rom):
+    curas_ef = sorted({struct.unpack_from('<H', rom, MOVES + 24 * m)[0] for m in CURAS} - {0})   # 0 = fim da tabela
+    b5, e5 = monta(r5_asm(), R5[0], R5[1])
+    tab_at = (R5[0] + len(b5) + 1) & ~1
+    tab = struct.pack('<%dH' % (len(curas_ef) + 1), *curas_ef, 0)
+    b1, e1 = monta(r1_asm(tab_at), R1[0], R1[1])
+    script_at = tab_at + len(tab)
+    script = (bytes([0x00, 0x02, 0x03, 0xFF]) + struct.pack('<I', e1['checa'] | 1) + bytes([0x09, 0x0A, 0xFF])
+              + struct.pack('<I', e5['aplica'] | 1) + bytes([0x28]) + struct.pack('<I', FIM_GOLPE))
+    b5 = b5 + bytes(tab_at - R5[0] - len(b5)) + tab + script
+    assert R5[0] + len(b5) <= R5[1], hex(len(b5))
+    b2, e2 = monta(r2_asm(e1['ecura'], e1['mon'], e1['devolve'], e1['posbase']), R2[0], R2[1])
+    curta, longa = textos()
+    b3, e3 = monta(r3_asm(e1['mon'], e1['devolve']), R3[0], R3[1])
+    curta_at = R3[0] + len(b3)
+    b3 = b3 + curta
+    assert R3[0] + len(b3) <= R3[1], hex(len(b3))
+    b4 = longa
+    assert R4[0] + len(b4) <= R4[1], hex(len(b4))
+    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4)]
+    return blocos, (R5, b5), script_at, e2, e3, curta_at
+
+
+if __name__ == '__main__':
+    rom0 = open(sys.argv[1], 'rb').read()
+    blocos, (r5, b5), script_at, e2, e3, curta_at = gera(rom0)
+    dados = struct.pack('<H', EF) + bytes([0, 7, 0, 10, 0, 0, 0, 0, 5, 2]) + bytes(12)
+    nome = ascii_pt('Possessao')
+    nome = nome + bytes([0xFF]) * (17 - len(nome))
+    fix = [
+        (MOVES + 24 * MV, None, dados, 'dados do golpe 688 -> Possessao (Fantasma, status, PP 10, prioridade +5)'),
+        (NOMES + 17 * MV, None, nome, 'nome'),
+        (ANIMS + 4 * MV, None, struct.pack('<I', ANIM_MEMENTO), 'animação = a do Memento'),
+        (EFEITOS + 4 * EF, None, struct.pack('<I', script_at), 'efeito 0x18D -> script da Possessao'),
+        (DESC_CURTA + 4 * MV, None, struct.pack('<I', curta_at), 'descrição curta'),
+        (DESC_LONGA + 4 * MV, None, struct.pack('<I', R4[0]), 'descrição longa'),
+        (G_SET[0], bytes.fromhex(G_SET[1]), bytes.fromhex('004b1847') + struct.pack('<I', e2['set'] | 1), 'desvio: escolhas do turno 2'),
+        (G_FIM[0], bytes.fromhex(G_FIM[1]), bytes.fromhex('004b1847') + struct.pack('<I', e3['fim'] | 1), 'desvio: fim do turno'),
+        (r5[0] - 0x08000000, None, b5, 'aplicação + tabela de curas + script (lugar da Dusk Ball antiga)'),
+    ]
+    for caminho in sys.argv[1:]:
+        rom = open(caminho, 'rb').read()
+        for at, o, n, c in fix:
+            if o is not None: assert rom[at:at + len(o)] == o, (caminho, c)
+        assert rom[r5[0] - 0x08000000:r5[0] - 0x08000000 + len(b5)] == rom0[r5[0] - 0x08000000:r5[0] - 0x08000000 + len(b5)], caminho
+        for (a, f), b in blocos:
+            assert rom[a - 0x08000000:a - 0x08000000 + len(b)] == bytes([0xFF]) * len(b), (caminho, hex(a))
+    with open(os.path.join(AQUI, 'possessao_entradas.txt'), 'w', encoding='utf-8') as f:
+        for at, o, n, c in fix:
+            o = rom0[at:at + len(n)] if o is None else o
+            f.write(f'    [0x{at:X}, "{o.hex()}", "{n.hex()}"],   // Possessao: {c}; fonte hack-fonte/nuvem/greavard/possessao.py' + chr(10))
+    with open(os.path.join(AQUI, 'possessao_novo.txt'), 'w', encoding='utf-8') as f:
+        for (a, fm), b in blocos:
+            f.write(f'    [0x{a - 0x08000000:X}, "{b.hex()}"],   // Possessao: código/texto' + chr(10))
+    print('tamanhos', [len(b) for _, b in blocos], len(b5), 'script', hex(script_at), 'set', hex(e2['set']), 'fim', hex(e3['fim']))
