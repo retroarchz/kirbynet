@@ -1,6 +1,7 @@
 # Poder secreto do Greavard do usuário (sem nome, sem faixa de habilidade; no resumo continua a habilidade normal).
 # Vale para Greavard (1300) e Houndstone (1301) do LADO DO JOGADOR (os selvagens/adversários continuam normais).
-#  1) Quando OUTRO Pokémon baixaria um status dele, o status SOBE (como Contrary, só para quedas causadas por outros):
+#  1) Quando OUTRO Pokémon baixaria um status dele, o status SOBE (como Contrary, só para quedas causadas por outros) e
+#     quem atacou PERDE o mesmo tanto naquele status, em silêncio (sem animação nem texto; mínimo -6):
 #     ChangeStatBuffs 0x0808175C (desvio A em 0x08081800, junto do teste da Contrary) e a animação
 #     playstatchangeanimation 0x08073814 (desvio B em 0x08073848) vira a seta para cima.
 #  2) Quando um ADVERSÁRIO sobe os próprios status, ele ganha o mesmo aumento (Opportunist, habilidade 290, sem a faixa):
@@ -68,6 +69,28 @@ ldrb r0, [r4, #0x1a]
 movs r1, #0x80
 eors r0, r1
 strb r0, [r4, #0x1a]
+ldr r0, ={L_ATK}
+ldr r0, [r0]
+ldrb r0, [r0]
+movs r1, #0x60
+muls r0, r1, r0
+ldr r1, ={L_MONS}
+ldr r1, [r1]
+adds r0, r0, r1
+ldr r1, [sp, #0]
+lsls r1, r1, #24
+lsrs r1, r1, #24
+adds r0, r0, r1
+adds r0, #0x18
+ldrb r1, [r0]
+mov r2, sb
+lsls r2, r2, #25
+lsrs r2, r2, #28
+subs r1, r1, r2
+bpl a_dano
+movs r1, #0
+a_dano:
+strb r1, [r0]
 ldr r0, =0x0203FF33
 movs r1, #1
 strb r1, [r0]
