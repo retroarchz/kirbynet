@@ -296,3 +296,11 @@ botão "📋 Log do coop", Pokémon do meio alinhado, 3 contra 1 sem reiniciar. 
 - NÃO conferido: aparelhos reais/Firefox, 3-4 jogadores, dano em chefe no solo, chefes de área de verdade, telefone
   (chamar os Kirbys) com um emprestado, progresso (estilhaços/baús) quando separados: cada um mantém o seu save.
 - Nightmare in Dream Land: não feito. Não tem Kirbys do computador no solo nem decompilação; continua com sala.
+
+## Meta Knight no coop solo (29/11) e REGRA do usuário
+
+- **Toda alteração do usuário vale no jogo normal E no multiplayer.** No Amazing Mirror: entra em `amAlteracoes`
+  (game.js, roda em toda partida sem sala); o que for por jogador também viaja em `MK_ESTADO`/botões (kirbycoop.js).
+  Testar sempre o que o AMIGO vê (teste/solomk.js).
+- O hack do MK conta jogadores em gNumHumanPlayers: em partida conectada os 10 literais dele passam a ler
+  0x0203F9F0 (4 na fase). Quem é MK = gUnk_0203AD1C[jogador] == 7: vai no retrato.

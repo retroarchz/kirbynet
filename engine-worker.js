@@ -406,7 +406,7 @@ function tick() {
         run.s.runFrame(k);
         relogio();
         if (run.hle) run.hle.post();
-        if (run.ks) run.ks.post(k[0] & 0x3FF);
+        if (run.ks) run.ks.post(k[0] & 0xFFF);   // 0x400 Especial e 0x800 Cutter: o amigo precisa deles (Meta Knight)
       }
       // acelerando: só a imagem do último quadro da rodada vai para a tela; o som de todos entra no ffAudio
       if (speed > 1 && run.frames + 1 < due && ran + 1 < cap && performance.now() + (run.busyN ? run.busy / run.busyN : 4) < budget) {

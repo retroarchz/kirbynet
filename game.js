@@ -746,6 +746,8 @@ function startRun(opts) {
   // Sapphire o jogo é o mesmo do original). Quem escolher a Sapphire na Collection Room antes do multiplayer vira o MK.
   const mkSala = !!run.net && !run.free && SYS.id === "gba" && Cheats.game === "B8KE" && amMetaKnight(roms) === 1;
   run.mkSala = mkSala;
+  const amSolo = !run.net && SYS.id === "gba" && Cheats.game === "B8KE";
+  if (amSolo) amAlteracoes(roms, run.solokc);
   quetzalTipos(roms);   // ajustes fixos do Quetzal: valem sempre (também online, todos iguais)
   quetzalMato(roms);   // Cubchoo no mato da Rota 117 (antes de quetzalNuvem: vale mesmo se o hack não entrar)
   quetzalBarco(roms);   // barco da Rota 104 pergunta se quer manobrar
@@ -754,8 +756,8 @@ function startRun(opts) {
   run.moto = quetzalNuvem(roms);   // deu certo: a tecla 0 pode trocar o desenho da moto
   worker.postMessage({ t: "start", module: Play.mod, n: run.n, rom: roms, saves: opts.saves,
                        net: !!run.net && !run.free, free: !!run.free || (run.auto && !run.solokc), auto: run.auto, solokc: !!run.solokc, me: run.slot | 0, slot: run.free ? 0 : run.slot,
-                       cabo: run.cabo || null, especial: Cheats.usable(run) ? CheatPresets.especial() : mkSala ? AM_MK_ESPECIAL : 0,
-                       cutter: Cheats.usable(run) ? CheatPresets.cutter() : 0,
+                       cabo: run.cabo || null, especial: amSolo ? AM_MK_ESPECIAL : Cheats.usable(run) ? CheatPresets.especial() : mkSala ? AM_MK_ESPECIAL : 0,
+                       cutter: amSolo ? AM_MK_CUTTER : Cheats.usable(run) ? CheatPresets.cutter() : 0,
                        delay: run.delay || 0, cheats: cheats.length ? cheats : null }, [roms.buffer]);
   $("btn-cheats").classList.toggle("hidden", !Cheats.usable(run));
   // editor de eventos do Quetzal (editor.js): os eventos desta pessoa entram na ROM da partida; nunca na sala por rollback
@@ -1026,6 +1028,17 @@ const AM_METAKNIGHT = [
   [0xF4300C, null, "e07f0000397f317e007c04585c7bb872f5692d29397f317e8e6d0c59082cff7f933e0000bd7b186b7356ce41292d1614ff7f1f00a5181f7f5f765f69f768ff7f"],
   [0xF41C00, null, "30b5041c0d1c62688b2a0dd1eb7f043b032b27d8174a1278934223d2164ad25c072a1fd1154816e0154b9a421ad1154b2a1cd31aa02b15d20022282b02d3283b0132fae71048424310488018104bc35c122b07d10f48104a506020681060a0689060141c201c291c0c4a00f001f830bd1047c04630ad03021cad0302f9430500bb01000000fe0302a8010000e00e020203010000fa430500c4ff030201541508"],
 ];
+// Amazing Mirror: as alterações do usuário passam TODAS por aqui, sozinho ou junto. Alteração nova entra nesta função;
+// o que for por jogador (botão, estado na memória) também tem de viajar para o amigo (kirbycoop.js, MK_ESTADO).
+// junto: o amigo ocupa um Kirby "do computador"; o hack conta jogadores em gNumHumanPlayers (só os humanos viram
+// Meta Knight), então os literais dele passam a ler um byte nosso (o kirbycoop escreve 4 enquanto se joga a fase).
+const AM_JOGADORES = 0x0203F9F0;
+function amAlteracoes(rom, junto) {
+  amMetaKnight(rom);   // já aplicado antes (pronto do "?")? não muda nada
+  if (!junto) return;
+  const v = new DataView(rom.buffer, rom.byteOffset, rom.byteLength);
+  for (let at = 0xF40000; at + 4 <= Math.min(0xF44000, rom.length); at += 4) if (v.getUint32(at, true) === 0x0203AD30) v.setUint32(at, AM_JOGADORES, true);
+}
 function amMetaKnight(rom) {
   const hex = (h) => Uint8Array.from(h.match(/../g), (b) => parseInt(b, 16));
   // confere antes de mudar: os trechos originais nos lugares dos desvios/tabelas e espaço livre (0xFF) no código novo

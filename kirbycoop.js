@@ -358,15 +358,21 @@
   // o dano que eu dou é avisado. Chefes: manda quem está há mais tempo na sala. Amigo sumiu: o computador reassume.
   // Mensagens: 5 = retrato, 6 = chefes, 1 = dano em inimigo, 2 = estrela de habilidade que sumiu.
   const MAIN_FLAGS = 0x03002440, SOME = 120, ESPERA_LEVA = 60, NOVATO = 120;
+  // Meta Knight (game.js amAlteracoes): byte de quantos "jogadores" o hack enxerga; botões Especial/Cutter por jogador; e o
+  // estado que o hack guarda por jogador (espada guardada, habilidade anterior, defesa, giro, dança, Cutter, espada)
+  const MK_JOGADORES = 0x0203F9F0, MK_ESPECIAL = 0x0203FFB8, MK_CUTTER = 0x0203FFD0, PALETA_KIRBY = 0x0803E558;
+  const TINTA = 0x0203AD1C;   // gUnk_0203AD1C[jogador]: é por ela que o hack sabe quem é o Meta Knight (7 = Sapphire)
+  const MK_ESTADO = [TINTA, 0x0203FFA4, 0x0203FFA8, 0x0203FFAC, 0x0203FFBC, 0x0203FFC0, 0x0203FFD8, 0x0203FFDC];
   // jogando uma fase no solo (não no título, menus, demonstração nem multiplayer)
   function naFaseSolo(m) {
     return !!m && m.r8(MULTI) === 0 && m.r8(NKIRBYS) === 4 && m.r8(0x0203AD30) === 1 && (m.r32(MAIN_FLAGS) & 0x10) !== 0 &&
       (m.r32(0x0203AD10) & 0x12) === 0 && m.r16(KIRBYS + 0x60) !== 0;
   }
   function encSolo(me, seq, k, sala, idade, m) {
-    const b = new Uint8Array(16 + KSZ), dv = new DataView(b.buffer);
+    const b = new Uint8Array(16 + KSZ + MK_ESTADO.length), dv = new DataView(b.buffer);
     b[0] = 5; b[1] = me; dv.setUint32(2, seq, true); dv.setUint16(6, k, true); dv.setUint16(8, sala, true); dv.setUint32(10, idade, true);
     for (let j = 0; j < KSZ; j++) b[16 + j] = m.r8(KIRBYS + j);
+    MK_ESTADO.forEach((a, j) => { b[16 + KSZ + j] = m.r8(a); });
     return b;
   }
   function encSoloChefes(me, seq, sala, idade, lista, m) {
@@ -378,7 +384,7 @@
   function decodeSolo(b) {
     if (!b || b.length < 2) return null;
     const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-    if (b[0] === 5 && b.length >= 16 + KSZ) return { t: 5, from: b[1], seq: dv.getUint32(2, true), k: dv.getUint16(6, true), sala: dv.getUint16(8, true), idade: dv.getUint32(10, true), kb: b.slice(16, 16 + KSZ) };
+    if (b[0] === 5 && b.length >= 16 + KSZ) return { t: 5, from: b[1], seq: dv.getUint32(2, true), k: dv.getUint16(6, true), sala: dv.getUint16(8, true), idade: dv.getUint32(10, true), kb: b.slice(16, 16 + KSZ), mk: b.slice(16 + KSZ, 16 + KSZ + MK_ESTADO.length) };
     if (b[0] === 6 && b.length >= 14) {
       const lista = [];
       for (let i = 0; i < b[12] && 14 + (i + 1) * (6 + OSZ) <= b.length; i++) { const o = 14 + i * (6 + OSZ); lista.push({ tpl: dv.getUint32(o, true), hp: dv.getInt16(o + 4, true), ob: b.slice(o + 6, o + 6 + OSZ) }); }
@@ -415,13 +421,21 @@
       if (p) return p;
       const usados = new Set([...peers.values()].map(x => x.slot)), slot = [1, 2, 3].find(s => !usados.has(s));
       if (!slot) return null;
-      p = { slot, fila: [], soube: null, ultimo: -1, mudo: 0, espera: 0, chegou: 0 };
+      p = { slot, fila: [], soube: null, ultimo: -1, mudo: 0, espera: 0, chegou: 0, cor: m.r8(kirby(slot) + 0xDF), tinta: m.r8(TINTA + slot) };
       peers.set(id, p);
       return p;
     }
     const daqui = (slot) => { for (const [id, p] of peers) if (p.slot === slot) return id; return -1; };
     // o amigo saiu: o Kirby volta a ser do computador
-    function saiu(id) { const p = peers.get(id); if (p) { if (ativo) remoto(p.slot, 0); peers.delete(id); chefes.delete(id); } }
+    function saiu(id) {
+      const p = peers.get(id);
+      if (!p) return;
+      if (ativo) {   // o computador reassume, com a cor dele (sem isso ficava um Kirby azul ou um Meta Knight parado)
+        remoto(p.slot, 0); m.w8(MK_ESPECIAL + p.slot, 0); m.w8(MK_CUTTER + p.slot, 0);
+        m.w8(kirby(p.slot) + 0xDF, p.cor); m.w8(TINTA + p.slot, p.tinta); chama(PALETA_KIRBY, p.slot);
+      }
+      peers.delete(id); chefes.delete(id);
+    }
     function solta() { for (const id of [...peers.keys()]) saiu(id); eventos.length = 0; puxa = []; ant.clear(); porAviso.clear(); estAnt = new Map(); }
     function recv(bytes) {
       const d = decodeSolo(bytes);
@@ -518,9 +532,15 @@
         // atravessando uma porta ou em outra sala: sem botões aqui (o "cima" dele abriria a porta daqui também, e um Kirby
         // emprestado do computador não sabe terminar a passagem: ficava preso nela para sempre)
         remoto(p.slot, 0x80000000 | (p.mudo <= MUDO && !porta && !outra ? d.k & 0x3FF : 0));
+        m.w8(MK_ESPECIAL + p.slot, p.mudo <= MUDO && d.k & 0x400 ? 1 : 0);
+        m.w8(MK_CUTTER + p.slot, p.mudo <= MUDO && d.k & 0x800 ? 1 : 0);
         if (p.espera > 0) p.espera--;
         if (!novo || porta) continue;
-        if (!outra) { espelhoSolo(m, kb, b); continue; }
+        if (!outra) {
+          espelhoSolo(m, kb, b);
+          if (d.mk && d.mk.length === MK_ESTADO.length) MK_ESTADO.forEach((a, j) => m.w8(a + p.slot, d.mk[j]));
+          continue;
+        }
         // ele está em outra sala: o Kirby dele vai para lá
         if (p.espera > 0) continue;
         const dv = new DataView(b.buffer, b.byteOffset);
@@ -543,6 +563,7 @@
     }
     // antes de cada quadro. Devolve false quando não estou numa fase (nada é mexido)
     function pre() {
+      m.w8(MK_JOGADORES, naFaseSolo(m) ? 4 : m.r8(0x0203AD30));   // nunca 0 em jogo: o meu Meta Knight some
       if (!naFaseSolo(m)) { if (ativo) { solta(); ativo = false; } return false; }
       if (!ligado) liga();
       if (!ativo) { for (let i = 0; i < 4; i++) remoto(i, 0); m.w8(P.caixa, 0); m.w8(P.chamadas, 0); ativo = true; sala = 0; }
@@ -554,7 +575,7 @@
     // depois de cada quadro, com os botões que o meu jogo acabou de usar
     function post(minhas) {
       if (!ativo || !naFaseSolo(m)) return;
-      send(encSolo(me, q, minhas & 0x3FF, m.r16(KIRBYS + 0x60), idade, m), false);
+      send(encSolo(me, q, minhas & 0xFFF, m.r16(KIRBYS + 0x60), idade, m), false);
       est.mandados++;
       const agora = objs(m);
       if (peers.size) {
