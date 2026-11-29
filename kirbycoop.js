@@ -13,7 +13,7 @@
   "use strict";
   const D = 0x020382D0, RECV = 0x03002490, BLK = 0x14, SIOFLAGS = 0x03002554, MULTI = 0x03002558;
   const KIRBYS = 0x02020EE0, KSZ = 0x1A8, TASKS = 0x030019F0;
-  const LAG = 5, MAXFILA = 2, ESTRELA = 0x080725E0, ESTRELA_MAIN = 0x080728B1;
+  const MUDO = 30, LAG = 5, MAXFILA = 2, ESTRELA = 0x080725E0, ESTRELA_MAIN = 0x080728B1;
   // Kirbys do computador (ids gNumHumanPlayers..gNumKirbys-1) são do P1: o aparelho dele manda o Kirby e o "cérebro"
   // (gUnk_02038590[id], 0xF4 bytes: estado da IA que decide os botões dele); os outros copiam os dois
   const NKIRBYS = 0x0203AD44, IA = 0x02038590, IASZ = 0xF4;
@@ -167,7 +167,7 @@
   function create(o) {
     const { m, me, n, romWrite, send } = o, esp = o.especial | 0;   // esp: Meta Knight (byte da defesa por jogador)
     const peer = [];
-    for (let i = 0; i < n; i++) peer.push({ fila: [], soube: null, ultimo: -1, visto: null, vistoSeq: -9, chegou: 0, pulos: 0 });
+    for (let i = 0; i < n; i++) peer.push({ fila: [], soube: null, ultimo: -1, visto: null, vistoSeq: -9, chegou: 0, pulos: 0, mudo: 0 });
     const cpu = [0, 1, 2, 3].map(() => ({ fila: [], ultimo: -1 }));
     const chefes = { fila: [], ultimo: -1 };   // retratos dos chefes (só quem não é o P1)   // retratos dos Kirbys do computador (só quem não é o P1)
     const hist = [], ant = new Map(), porAviso = new Set(), eventos = [], vistos = new Set();
@@ -286,7 +286,9 @@
           }
           p.visto = b; p.vistoSeq = p.soube.seq;
         }
-        const k = p.soube ? p.soube.k : 0;
+        // sem notícia há meio segundo (caiu, aba no fundo): solta os botões dele, senão o Kirby seguia andando sozinho
+        p.mudo = p.fila.length || p.ultimo !== p.contou ? 0 : p.mudo + 1; p.contou = p.ultimo;
+        const k = p.soube && p.mudo <= MUDO ? p.soube.k : 0;
         if (esp) m.w8(esp + i, k & 0x400 ? 1 : 0);
         pacote(k, quadro, u6).forEach((x, j) => m.w16(RECV + i * BLK + 2 * j, x));
       }

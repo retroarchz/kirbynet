@@ -316,6 +316,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // Kirby na MINHA tela. Mesmo botão "📋 Log do coop". No console: KcLog.texto().
 const KcLog = {
   linhas: [],
+  evento(msg) { this.linhas.push(`${CaboLog.hora()} 📶 ${msg}`); },
   liga(run, frame, solo) { this.linhas.push(`${CaboLog.hora()} === mundos separados ligados no quadro ${frame} (eu sou P${(run.slot | 0) + 1})` + (solo ? " · motor só com o meu GBA" : "")); },
   anota(st, run) {
     const k = st.kc, net = run && run.net;
@@ -525,7 +526,7 @@ const SiteRoom = {
   // fixo: código do coop automático (sala sem tela, só para quem está no mesmo Wi-Fi)
   create(sha1, onState, rom, romName, fixo) {
     this.close();
-    Object.assign(this, { on: true, sha1, onState, rom, romName, players: [], running: false, hashes: new Map(), auto: !!fixo });
+    Object.assign(this, { on: true, sha1, onState, rom, romName, players: [], running: false, hashes: new Map(), auto: !!fixo, kc: false, free: false });
     if (typeof Peer === "undefined") return Promise.reject(new Error("Não consegui carregar a conexão."));
     const gen = this.gen;
     return roomListen((pc) => this.remote(pc), fixo).then(({ peer, code }) => {
@@ -574,6 +575,22 @@ const SiteRoom = {
   // Mundo livre: cada um no seu jogo (dá para entrar e sair com a partida rolando). SNES: sempre.
   // GBA: nos jogos com cabo link pela internet (linkhle.js, ex.: Pokémon Quetzal)
   isFree() { return !!SYS.freeRooms || (SYS.id === "gba" && typeof LinkHLE !== "undefined" && LinkHLE.supports(this.sha1)); },
+  // Kirby em mundos separados: daqui em diante quem cair não para a partida e volta para a vaga dele
+  mundos() { if (this.running) this.free = this.kc = true; },
+  // volta depois de cair: mesma vaga, achada pelo id (a conexão velha pode nem ter percebido que morreu)
+  volta(c, info) {
+    const slot = this.vagas.indexOf(info.id);
+    if (slot < 1) return c.send("E", enc(JSON.stringify({ msg: "A partida já começou." })));
+    const velho = this.players[slot];
+    if (velho && velho.c !== c) { velho.c.closed = false; velho.c.close(); velho.c.closed = true; }
+    this.players[slot] = { name: String(info.name || "?").slice(0, 16), c, save: "", id: info.id };
+    c.seen = performance.now();
+    c.send("W", enc(JSON.stringify({ slot })));
+    c.send("S", enc(JSON.stringify({ n: this.players.length, delay: this.delay, names: this.names(), rtc: this.rtc, free: true,
+                                     saves: this.players.map(() => ""), late: true })));
+    this.broadcast("J", enc(JSON.stringify({ names: this.names() })), c);
+    this.push();
+  },
   // vaga vazia (null) = alguém saiu no meio do Mundo livre e pode voltar para ela
   names() { return this.players.map(p => p ? p.name : null); },
   broadcast(kind, payload, skip) { for (const p of this.players) if (p && p.c !== skip) p.c.send(kind, payload); },
@@ -614,10 +631,13 @@ const SiteRoom = {
         if (info.site < ASSET_V) fail("🔄 Seu site está desatualizado: recarregue a página (puxe a tela para baixo ou Ctrl+F5) para jogar junto.");
         else { fail(`🔄 O site de ${host} está desatualizado: peça para recarregar a página.`); this.avisoVelho(eu); }
       }
+      else if (this.kc && slot < 0) this.volta(c, info);
+      // voltando para uma sala que não é a partida dele (o host recomeçou): não entra como jogador novo
+      else if (info.volta) fail("Essa partida acabou.");
       else if (this.players.filter(Boolean).length >= SYS.roomMax) fail(`A sala está cheia (${SYS.roomMax} jogadores).`);
       else if (slot < 0 && this.running) this.lateJoin(c, info);   // Mundo livre: entra com a partida rolando
       else if (slot < 0) {
-        const p = { name: String(info.name || "?").slice(0, 16), c, save: String(info.save || "") };
+        const p = { name: String(info.name || "?").slice(0, 16), c, save: String(info.save || ""), id: info.id };
         if (c.local) this.players.unshift(p); else this.players.push(p);   // o host é sempre o P1
         console.log(`${p.name} entrou na sala`);
         this.lobby();
@@ -675,6 +695,7 @@ const SiteRoom = {
   start(delay, rtc) {
     if (this.running || !this.players.length) return;
     this.running = true; this.hashes = new Map(); this.delay = delay; this.free = this.isFree(); this.rtc = rtc;
+    this.vagas = this.players.map(p => p.id);
     const info = { n: this.players.length, delay, names: this.names(), rtc, free: this.free, saves: this.players.map(p => p.save) };
     this.broadcast("S", enc(JSON.stringify(info)));
     this.push();

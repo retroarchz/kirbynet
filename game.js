@@ -650,11 +650,14 @@ function netJoin(url, hello, cb) {
       if (j.left != null) { dropPeer(j.left); delete seen[j.left]; }
       const run = Play.run;
       if (run) {
+        const quemSaiu = j.left != null && run.names && run.names[j.left];
         run.names = j.names; run.worldN = j.names.length;
         S.players = j.names; renderGame(S, false);
         run.worker.postMessage({ t: "resend" });   // manda de novo os desenhos do meu boneco para quem chegou
         if (run.cabo && j.left != null) run.worker.postMessage({ t: "caboLeft", from: j.left });   // o jogo sai do coop com ele
         if (run.auto) AutoCoop.mudou(j);
+        else if (run.kcOn) toast(j.left == null ? "📶 Reconectado: estão todos juntos de novo."
+          : `📶 ${quemSaiu || "P" + (j.left + 1)} perdeu a conexão. O jogo continua; volta sozinho.`);
         else if (j.left == null) toast("Alguém entrou na partida!");
         else toast(`P${j.left + 1} saiu. Pode entrar de novo pela sala que aparece no site.`);
       }
@@ -1759,6 +1762,7 @@ function onWorker(run, m) {
   else if (m.t === "kcConectou") { if (Play.run === run) toast("🌍 Conectados! Os mundos separados ligam sozinhos assim que a fase começar."); }
   else if (m.t === "kcOn") {
     run.kcOn = true; run.desync = null; S.desync = null; S.kc = true; KcLog.liga(run, m.frame, m.solo);
+    if (typeof SiteRoom !== "undefined" && SiteRoom.on && !SiteRoom.auto) SiteRoom.mundos();   // sou o dono da sala
     if (Play.run === run) { renderGame(S, false); toast("🌍 Mundos separados: cada um roda o próprio GBA, sem esperar ninguém."); }
   }
   else if (m.t === "cabo") { const n = run.net || run.link; if (n) n.send("C", new Uint8Array(m.bytes)); }   // cabo pela internet

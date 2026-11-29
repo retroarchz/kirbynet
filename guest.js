@@ -2,7 +2,8 @@
 // Página do CONVIDADO: aberta pelo IP do host (http://IP:8000), sem Python.
 // A ROM e o save ficam guardados neste navegador.
 
-const Guest = { rom: null, romName: "", romSha1: "" };
+// id: esta aba (para a sala saber quem está voltando depois de cair); code: sala em que entrei
+const Guest = { rom: null, romName: "", romSha1: "", code: "", id: Math.random().toString(36).slice(2, 10) };
 // Aberta pelo site (https, ex.: GitHub Pages) e não pelo PC do host: só dá para jogar sozinho.
 // O kirbynet do host é sempre http; uma página https nem consegue falar com ele.
 const SITE = location.protocol === "https:";
@@ -300,9 +301,47 @@ async function guestJoin(roomCode) {
   try { await loadEngine(); } catch (err) { return showGuestPage("Não consegui carregar o motor: " + err); }
   await freshSave();
   $("g-msg").textContent = "Conectando à sala…";
+  Guest.code = code;   // para voltar sozinho se a conexão cair (mundos separados do Kirby)
   netJoin(SITE ? siteSocket(code) : `ws://${location.host}/net`,
-    { name, rom: Guest.romSha1, save: b64enc(loadMySave()), eng: SYS.engineV }, roomCallbacks());
+    { name, rom: Guest.romSha1, save: b64enc(loadMySave()), eng: SYS.engineV, id: Guest.id }, roomCallbacks());
 }
+
+// Kirby em mundos separados: cada aparelho roda o próprio jogo, então a conexão cair não para nada. Quem entrou na
+// sala fica tentando voltar para a vaga dele (a sala reconhece pelo id) e a partida segue de onde está.
+const KC_MUDO = 8000;   // sem nada chegando há 8 s: a conexão morreu sem avisar
+function kcReconecta(run) {
+  if (Play.run !== run || run.kcTentando) return;
+  run.kcTentando = true;
+  if (run.net) run.net.close();
+  toast("📶 A conexão caiu. Seu jogo continua: reconectando…");
+  KcLog.evento("conexão caiu: reconectando");
+  const tenta = () => {
+    if (Play.run !== run) return;
+    let voltou = false;
+    const net = netJoin(siteSocket(Guest.code),
+      { name: run.names[run.slot] || "Convidado", rom: Guest.romSha1, save: "", eng: SYS.engineV, id: Guest.id, volta: true }, {
+        onLobby() {},
+        onStart(info) {
+          if (Play.run !== run) return net.close();
+          voltou = true; run.kcTentando = false;
+          run.net = net; run.names = info.names;
+          net.onKc = (u8) => { const b = u8.slice(); run.worker.postMessage({ t: "kc", bytes: b.buffer }, [b.buffer]); };
+          S.players = info.names; renderGame(S, false);
+          toast("📶 Reconectado!");
+          KcLog.evento("reconectado");
+        },
+        onError() {
+          if (Play.run !== run) return;
+          if (voltou) kcReconecta(run); else setTimeout(tenta, 2000);
+        },
+      });
+  };
+  tenta();
+}
+setInterval(() => {
+  const run = Play.run, n = run && run.net;
+  if (run && run.kcOn && Guest.code && !run.kcTentando && n && n.ouviu && performance.now() - n.ouviu > KC_MUDO) kcReconecta(run);
+}, 1000);
 
 // O que fazer na sala (igual para quem entra e para quem cria pelo site)
 function roomCallbacks() {
@@ -323,6 +362,7 @@ function roomCallbacks() {
       } catch (err) { toast(String(err.message || err)); net.close(); showGuestPage(String(err)); }
     },
     onError(msg) {
+      if (Play.run && Play.run.kcOn && Guest.code) return kcReconecta(Play.run);
       const wasPlaying = !!Play.run;
       endRun();
       SiteRoom.close();
@@ -352,7 +392,8 @@ async function guestCreate() {
   $("g-msg").textContent = "";
   const name = ($("g-name").value || "").trim() || "Host";
   try { localStorage.setItem("kirbynet.name", name); } catch (e) {}
-  netJoin(SiteRoom.localSocket(), { name, rom: Guest.romSha1, save: b64enc(loadMySave()), eng: SYS.engineV }, roomCallbacks());
+  Guest.code = "";   // o host não "reconecta": a sala é dele
+  netJoin(SiteRoom.localSocket(), { name, rom: Guest.romSha1, save: b64enc(loadMySave()), eng: SYS.engineV, id: Guest.id }, roomCallbacks());
 }
 // tela da sala de espera de quem criou pelo site (a mesma do host no PC)
 function siteLobby(m) {
