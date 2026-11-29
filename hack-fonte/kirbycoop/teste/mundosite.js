@@ -5,6 +5,17 @@ const { abre, K } = require('./base.js');
 const KM = require('../../../kirbymundo.js');
 const K0 = 0x02020EE0, KSZ = 0x1A8, s32 = (m, a) => m.r32(a) | 0;
 const ATRASO = +(process.env.ATRASO || 2);
+let comMK = (W) => W;
+if (process.env.MK) {   // o host joga de Meta Knight (tinta Sapphire), com o hack que o site aplica (game.js)
+  const SITE = 'C:/Users/Sandro/Downloads/kirbynet-site-retroarchz/';
+  const fonte = fs.readFileSync(SITE + 'game.js', 'utf8').replace(/\r\n/g, '\n');
+const trecho = (ini, fim) => fonte.slice(fonte.indexOf(ini), fonte.indexOf(fim, fonte.indexOf(ini)));
+const am = new Function(trecho('const AM_METAKNIGHT = [', '\nfunction amMetaKnight').split('// Amazing Mirror: as alterações')[0] +
+  trecho('const AM_JOGADORES', '\nfunction amMetaKnight') + trecho('function amMetaKnight', '\n}\n') + '\n}\nreturn amAlteracoes;')();
+  const ROM = new Uint8Array(fs.readFileSync(SITE + 'roms/Kirby & The Amazing Mirror (USA).gba')), MOD = ROM.slice(); am(MOD, true);
+  const dif = []; for (let a = 0; a < ROM.length;) { if (ROM[a] === MOD[a]) { a++; continue; } let z = a; while (z < ROM.length && (ROM[z] !== MOD[z] || ROM[z + 1] !== MOD[z + 1])) z++; dif.push([a, MOD.slice(a, z)]); a = z; }
+  comMK = (W) => { for (const [a, b] of dif) W.s.romWrite(a, b); return W; };
+}
 const save = (n) => new Uint8Array(Buffer.from(require('C:/Users/Sandro/Downloads/saves-kirby-teste/' + n + '.json').d, 'base64'));
 const bits = (t) => (t || '').split('|').filter(Boolean).reduce((x, k) => x | K[k], 0);
 const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * KSZ; return [m.r16(k + 0x60), s32(m, k + 0x40), s32(m, k + 0x44), m.r8(k + 0x103)]; }));
@@ -13,11 +24,11 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
   let tick = 0; const fila = [];
   const ap = [];
   for (let i = 0; i < 2; i++) {
-    const sv = save(nomes[i]), W = await abre(1, [sv]), s = W.s;
+    const sv = save(nomes[i]), W = comMK(await abre(1, [sv])), s = W.s;
     const a = { W, s, sv, avisos: [] };
-    for (const [e, k] of [[400, 'START'], [200, 'A'], [200, 'A'], [200, 'A'], [200, 'A'], [300, 'A'], [300, 'A']]) { W.play([[e, '']]); W.play([[6, k]]); }
+    for (const [e, k] of [[400, 'START'], [200, 'A'], [200, 'A'], [200, 'A'], [200, 'A'], [300, 'A'], [300, 'A']]) { for (let j = 0; j < e + 6; j++) { const m = W.ram(0); if (m && process.env.MK) { m.w8(0x0203F9F0, 4); if (i === 0) m.w16(0x0203ADE0, 7); } W.step([j < e ? '' : k]); } }
     W.play([[600 + i * 77, '']]);
-    a.km = KM.create({ motor: s, me: i, saveInicial: sv, prio: () => [1, 8], novo: async (s0) => { const w = await abre(1, [s0]); a.mundo = w; return w.s; },
+    a.km = KM.create({ motor: s, me: i, saveInicial: sv, prio: () => [1, 8], novo: async (s0) => { const w = comMK(await abre(1, [s0])); a.mundo = w; return w.s; },
       send: (b) => fila.push({ em: tick + ATRASO, para: 1 - i, b: b.slice() }), aviso: (t) => { a.avisos.push(t); console.log('tick', tick, 'aparelho', 'AB'[i], ':', t); } });
     ap.push(a);
   }

@@ -344,3 +344,4 @@ botão "📋 Log do coop", Pokémon do meio alinhado, 3 contra 1 sem reiniciar. 
 - O createSolo do kirbycoop.js ficou no arquivo, sem uso.
 - Quem entra é TRAZIDO até o host antes da cópia (o computador ficava em salas antigas) e redesenha a própria sala
   (mundo.py redesenha + cores; gMainFlags certo = 0x03002440, 0x03003670 é só cópia). Teste: LONGE=60 node mundosite.js
+- Seta do Meta Knight (tinta 7) usa o desenho de um Kirby comum na paleta dele (setaDoKnight). Teste: MK=1 node mundosite.js

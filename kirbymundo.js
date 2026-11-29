@@ -54,6 +54,27 @@
     }
     chama(m, G.redesenha, eu);   // o cenário da minha sala (posso estar longe do host)
   }
+  // A seta copia o desenho do próprio personagem, e o Meta Knight (tinta Sapphire) é desenhado de outro jeito: a seta
+  // dele saía como um bloco embaralhado. Ela passa a usar a carinha de um Kirby comum, na cor do Knight (a paleta da
+  // entrada continua sendo a dele). Só desenho: cada aparelho arruma o seu painel
+  const SAPPHIRE = 7;
+  function setaDoKnight(m) {
+    const t = m.r32(PAINEL), main = t >= 0x03000000 && t < 0x03008000 ? m.r32(t + 8) : 0;
+    if (!main) return;
+    const fl = m.r16(t + 0x12), off = m.r16(t + 6), base = (fl & 0x10 ? 0x02000000 + off * 4 : 0x03000000 + off) + 0x20;
+    const eu = m.r8(LOCAL), knight = [0, 1, 2, 3].map(i => m.r8(TINTA + i) === SAPPHIRE);
+    for (let i = 0; i < 4; i++) {
+      if (i === eu || !knight[i]) continue;
+      const j = [3, 2, 1, 0].find(k => k !== i && !knight[k]);
+      if (j === undefined) continue;
+      // a seta tem 3 pedaços, um atrás do outro no painel (sub_080338B4): carinha, o que fica ao lado e o chapéu
+      const k = KIRBYS + j * KSZ, desenho = m.r32(k + 0x10);
+      for (const [onde, v] of [[0, desenho], [0xA0, desenho + 0x80], [0x140, m.r32(k + 0x7C)]]) {
+        const s = base + onde + 0x28 * i;
+        if (m.r32(s) !== v >>> 0) w32(m, s, v >>> 0);
+      }
+    }
+  }
   // pede para o jogo chamar uma função dele no próximo quadro (caixa de chamadas do cabo.py)
   function chama(m, fn, r0) {
     const C = KC.patches.chamadas, n = m.r8(C);
@@ -192,6 +213,7 @@
         escreveFila(m, ultima.n, k);
         manda(linhaBytes(ultima), true); est.mandados++;
       }
+      if (q % 8 === 0) setaDoKnight(m);
       meu.runFrame([ultima.k[0] & 0x3FF]);
       return true;
     }
@@ -246,6 +268,7 @@
       }
       if (cores && !--cores) chama(m, ICONE_VIDAS, 0);
       // e manda o jogo levar as cores para a tela (MAIN_FLAG_BG_PALETTE_SYNC_ENABLE), logo depois da chamada acima
+      if (q % 8 === 0) setaDoKnight(m);
       if (sobe && !--sobe) w32(m, MAIN_FLAGS, (m.r32(MAIN_FLAGS) | 1) >>> 0);
       mundo.runFrame([l.k[0] & 0x3FF]);
       if (m.r32(G.conta) !== c) linhas.delete(chave);
