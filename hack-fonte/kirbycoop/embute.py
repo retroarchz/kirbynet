@@ -13,3 +13,8 @@ novo = re.sub(r'/\*PATCHES\*/.*?/\*FIM\*/', lambda _: '/*PATCHES*/' + json.dumps
 assert novo != s or '/*PATCHES*/null' not in s
 site.write_text(novo, encoding='utf-8')
 print('kirbycoop.js atualizado:', len(json.dumps(p)), 'bytes de patches')
+
+# o gancho do mundo único (mundo.py) vai dentro do kirbymundo.js
+mundo = aqui.parents[1] / 'kirbymundo.js'
+m = mundo.read_bytes().decode('utf-8')
+mundo.write_bytes(re.sub(r'/\*MUNDO\*/.*?/\*FIM\*/', lambda _: '/*MUNDO*/' + (aqui / 'mundo.json').read_text() + '/*FIM*/', m, flags=re.S).encode('utf-8'))

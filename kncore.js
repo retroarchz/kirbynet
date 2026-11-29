@@ -140,6 +140,9 @@
           return { buf, keep };
         },
         restore(snap) {
+          // foto vinda de outro aparelho pode ser de um motor que já cresceu mais que este
+          const fim = snap.keep[snap.keep.length - 1][1], falta = fim - x.memory.buffer.byteLength;
+          if (falta > 0) x.memory.grow(Math.ceil(falta / 65536));
           const mem = new Uint8Array(x.memory.buffer);
           let o = 0;
           for (const [a, b] of snap.keep) { mem.set(snap.buf.subarray(o, o + b - a), a); o += b - a; }

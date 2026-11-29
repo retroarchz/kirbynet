@@ -332,3 +332,13 @@ botão "📋 Log do coop", Pokémon do meio alinhado, 3 contra 1 sem reiniciar. 
 - No multiplayer ORIGINAL (cabo) os dois consoles ficam idênticos em salas diferentes (mundo3.js).
 - PRÓXIMO: em vez de converter a fase solo em andamento, iniciar um multiplayer de verdade com a rotina do jogo
   sub_080332BC(humanos=2, local, salas[], posições[], flags[]) nos dois (volta ao centro, mesmo save do host).
+
+## UM MUNDO SÓ NO SITE (29/11, substitui o "solo junto" de mundos separados)
+
+- A divergência em salas diferentes era do TESTE: quadro que carrega sala demora 2 de vídeo. Sincronizando por quadro
+  DO JOGO (gancho no GetInput, mundo.py) a conversão da fase solo em andamento fica idêntica (mundo5.js).
+- kirbymundo.js: host (prioridade do AutoCoop) manda a foto do motor; só botões viajam; o jogo do convidado fica parado
+  em run.meu (save nunca é o do mundo); sorteio na linha detecta desencontro e pede cópia nova.
+- Testes: teste/mundosite.js (módulo) e teste/worker2.js (engine-worker.js do site, 2 instâncias). Só simulador.
+- Falta: teste real nos aparelhos; etapa 2 (levar portas/itens para o save do convidado); 3 jogadores não testado.
+- O createSolo do kirbycoop.js ficou no arquivo, sem uso.

@@ -1772,6 +1772,11 @@ function onWorker(run, m) {
     drawDue(run, performance.now() + run.vsync * 0.5);   // já pronto? desenha agora (entra no próximo vsync)
   }
   else if (m.t === "net") { if (run.net) run.net.send(m.kind, m.bytes); }
+  else if (m.t === "km") {   // Kirby, um mundo só (kirbymundo.js)
+    if (m.texto === "entrou") toast("🌍 Você entrou no mundo do host. Seu jogo ficou guardado.");
+    else if (m.texto === "voltou") toast("↩ Voltou para o seu jogo.");
+    else console.warn("mundo do Kirby:", m.texto);
+  }
   else if (m.t === "kc") { const n = run.net || run.link; if (n && n.kc) n.kc(new Uint8Array(m.bytes), m.conf); }   // Kirby: mundos separados e jogo solo junto
   else if (m.t === "kcConectou") { if (Play.run === run) toast("🌍 Conectados! Os mundos separados ligam sozinhos assim que a fase começar."); }
   else if (m.t === "kcOn") {

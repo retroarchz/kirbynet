@@ -9,7 +9,7 @@ const V = (location.search.match(/[?&]v=(\w+)/) || [])[1] || "";   // mesma vers
 const NO_RB = /[?&]rb=0\b/.test(location.search);   // página aberta com ?semrollback
 // SNES: também o Mundo livre (fantasma dos outros e inimigos compartilhados, do snesnet v1.6)
 // GBA: o cabo link pela internet (linkhle.js) para o coop do Pokémon Quetzal
-importScripts(...(SNES ? ["sncore.js", "ghost-core.js", "objlayout.js", "coop-sync.js"] : ["kncore.js", "linkhle.js", "dianoite.js", "clima.js", "kirbycoop.js", "editorqz.js"]).map(f => f + "?v=" + V));
+importScripts(...(SNES ? ["sncore.js", "ghost-core.js", "objlayout.js", "coop-sync.js"] : ["kncore.js", "linkhle.js", "dianoite.js", "clima.js", "kirbycoop.js", "kirbymundo.js", "editorqz.js"]).map(f => f + "?v=" + V));
 const Core = SNES ? SnCore : KnCore;
 
 const W = Core.W, H = Core.H, FRAME_BYTES = W * H * 4;
@@ -20,7 +20,9 @@ const SNAP_MS = 1000;   // de quanto em quanto tempo confere se o jogo gravou al
 // Save do jogo (o "cartucho"): em rede só o seu; no "Mesmo PC", o de todos.
 // Ler o save não mexe na emulação (testado: estado idêntico), então não dessincroniza.
 function grabSaves() {
-  return run.net ? [run.s.save(run.slot)] : [...Array(run.n).keys()].map(i => run.s.save(i));
+  // Kirby num mundo alheio (kirbymundo.js): o save que vale é o do MEU jogo, parado, nunca o do mundo do host
+  const s = run.meu || run.s;
+  return run.net ? [s.save(run.slot)] : [...Array(run.n).keys()].map(i => s.save(i));
 }
 function sigOf(saves) {
   let h = 2166136261 >>> 0;
@@ -397,16 +399,22 @@ function tick() {
         }
         if (run.hle && run.meNovo != null && run.hle.troca(run.meNovo)) { run.me = run.meNovo; run.meNovo = null; }
         if (run.hle) { run.hle.pre(); k[0] = run.hle.teclas(k[0]); }
-        if (run.solokc && !run.ks) {
-          const ram = run.s.ram(0);
-          if (ram) run.ks = KirbyCoop.createSolo({ m: ram, me: run.me, romWrite: (o, b) => run.s.romWrite(o, b),
-            send: (b, conf) => postMessage({ t: "kc", bytes: b, conf: !!conf }, [b.buffer]) });
+        // Kirby: um mundo só, o do host (kirbymundo.js). Ele roda o quadro quando há alguém junto
+        if (run.solokc && !run.ks && run.s.ram(0)) {
+          run.meu = run.s;
+          run.ks = KirbyMundo.create({ motor: run.s, me: run.me, saveInicial: run.kmSave, novo: run.kmNovo, prio: () => run.caboPrio,
+            send: (b, conf) => postMessage({ t: "kc", bytes: b, conf: !!conf }, [b.buffer]),
+            aviso: (texto) => postMessage({ t: "km", texto }) });
         }
-        if (run.ks) run.ks.pre();
-        run.s.runFrame(k);
+        let junto = false;
+        if (run.ks) {
+          junto = run.ks.quadro(keys[0] & 0xFFF);   // 0x400 Especial e 0x800 Cutter viajam junto (Meta Knight)
+          run.s = run.ks.motor();
+          if (junto === "espera") break;
+        }
+        if (!junto) run.s.runFrame(k);
         relogio();
         if (run.hle) run.hle.post();
-        if (run.ks) run.ks.post(k[0] & 0xFFF);   // 0x400 Especial e 0x800 Cutter: o amigo precisa deles (Meta Knight)
       }
       // acelerando: só a imagem do último quadro da rodada vai para a tela; o som de todos entra no ffAudio
       if (speed > 1 && run.frames + 1 < due && ran + 1 < cap && performance.now() + (run.busyN ? run.busy / run.busyN : 4) < budget) {
@@ -974,6 +982,11 @@ onmessage = async (ev) => {
       if (run.net) for (let f = 0; f < run.delay; f++) run.book.set(f, new Array(run.n).fill(0));
       for (const it of (pending || [])) bookPut(...it);
       pending = null;
+      if (run.solokc) {   // o convidado abre um motor igual ao do host (mesma ROM, o save com que o host abriu)
+        run.kmSave = m.saves && m.saves[0] ? m.saves[0].slice() : new Uint8Array(0);
+        const rom = rom0.slice();
+        run.kmNovo = async (save) => { const s2 = (await Core.load(m.module)).create(1, rom, [save]); s2.render(0, true); return s2; };
+      }
       if (m.cheats) setCheats(m.cheats);
       applyView();
       iv = setInterval(tick, 4);
@@ -1039,7 +1052,7 @@ onmessage = async (ev) => {
   }
   else if (m.t === "caboLeft") { if (run && run.cabo) { if (run.hle) run.hle.left(m.from); else run.caboEarly.push({ left: m.from }); } }
   else if (m.t === "caboMe") { if (run && run.cabo) run.meNovo = m.me; }
-  else if (m.t === "caboPrio") { if (run && run.cabo) { run.caboPrio = m.v; if (run.hle) run.hle.prioridade = m.v; } }   // quem manda no coop automático      // coop automático: vaga na sala nova
+  else if (m.t === "caboPrio") { if (run && run.solokc) run.caboPrio = m.v; if (run && run.cabo) { run.caboPrio = m.v; if (run.hle) run.hle.prioridade = m.v; } }   // quem manda no coop automático      // coop automático: vaga na sala nova
   else if (m.t === "caboFim") { if (run && run.hle) run.hle.soltaTodos(); }   // coop automático: a sala acabou
   else if (m.t === "ksMe") { if (run && run.solokc) { run.me = m.me; if (run.ks) run.ks.eu(m.me); } }
   else if (m.t === "ksSaiu") { if (run && run.ks) run.ks.saiu(m.from); }
@@ -1058,7 +1071,7 @@ onmessage = async (ev) => {
     let saves = [];
     if (run) {
       try { saves = grabSaves(); } catch (e) {}
-      try { run.s.destroy(); } catch (e) {}
+      try { (run.meu || run.s).destroy(); } catch (e) {}
     }
     run = null;
     postMessage({ t: "saves", saves });

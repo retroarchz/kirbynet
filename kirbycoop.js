@@ -714,7 +714,7 @@
 
   // o multiplayer do jogo conectou (depois do OK com 2 ou mais): só para avisar; a troca mesmo é na fase
   function conectado(m) { return !!m && m.r8(MULTI) === 1; }
-  const api = { supports, naFase, conectado, create, createSolo, naFaseSolo, decode, pacote, objs };
+  const api = { supports, naFase, conectado, create, createSolo, naFaseSolo, decode, pacote, objs, patches: P };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.KirbyCoop = api;
 })(typeof self !== "undefined" ? self : this);
