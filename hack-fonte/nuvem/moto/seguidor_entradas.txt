@@ -1,0 +1,12 @@
+    [0xCBEC4, "9bf1f6f9", "c046c046"],   // seguidor na moto: Mach: não tira o seguidor ao montar
+    [0xCBEF4, "9bf1def9", "c046c046"],   // seguidor na moto: Acro: não tira o seguidor ao montar
+    [0x2678DE, "fff7b7fa", "0020c046"],   // seguidor na moto: atualização por quadro: não tira o seguidor na bike
+    [0x266EAE, "fff7cfff", "0020c046"],   // seguidor na moto: cria o seguidor também na bike
+    [0x26B814, "c4b82608", "00e6fe09"],   // seguidor na moto: passo 0x29 da Acro: seguidor anda junto, rápido
+    [0x26B818, "c4b82608", "00e6fe09"],   // seguidor na moto: passo 0x2A da Acro: seguidor anda junto, rápido
+    [0x26B81C, "c4b82608", "00e6fe09"],   // seguidor na moto: passo 0x2B da Acro: seguidor anda junto, rápido
+    [0x26B820, "c4b82608", "00e6fe09"],   // seguidor na moto: passo 0x2C da Acro: seguidor anda junto, rápido
+    [0x26B824, "c4b82608", "20e6fe09"],   // seguidor na moto: passo 0x2D da Mach no máximo: seguidor anda junto, rápido
+    [0x26B828, "c4b82608", "20e6fe09"],   // seguidor na moto: passo 0x2E da Mach no máximo: seguidor anda junto, rápido
+    [0x26B82C, "c4b82608", "20e6fe09"],   // seguidor na moto: passo 0x2F da Mach no máximo: seguidor anda junto, rápido
+    [0x26B830, "c4b82608", "20e6fe09"],   // seguidor na moto: passo 0x30 da Mach no máximo: seguidor anda junto, rápido

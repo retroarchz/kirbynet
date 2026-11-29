@@ -1,0 +1,1 @@
+    [0x1FEE600, "00200090201c41463a1c0223024d00f002f802480047284749ca0d08cdb8260800200090201c41463a1c0323044d00f006f8211c22310220087002480047284749ca0d08cdb82608"],   // seguidor na moto: passo mais rápido (Mach no máximo); fonte hack-fonte/nuvem/moto/seguidor_moto.py
