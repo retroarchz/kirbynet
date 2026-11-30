@@ -54,7 +54,7 @@ R10 = (0x09FFF9A0, 0x09FFFA00)   # rotina pune (FF; o R6 usa até 0x09FFF96C, o 
 # drasticamente"), com a animação e o texto normais da queda. "pune" põe sStatChanger (0x0202350A) = status | 0x90
 # (-2) e o atacante de volta no inimigo (guardado em CD_PP pelo "rouba"); o script segue com statbuffchange no próprio.
 SSTAT = 0x0202350A
-R8 = (0x09FFFE80, 0x0A000000)    # ataque no próprio corpo: classe, attackcanceler, tipos (FF)
+R8 = (0x09FECE00, 0x09FED000)    # classe, attackcanceler, escudo, tipos, rouba (FF; antes 0x09FFFE80, ficou pequeno)
 # Tipos no golpe em si mesmo (pedido 29/11: "fraqueza conta, resistência e imunidade não"): o attackcanceler troca a
 # marca 0x80|inimigo por 0x40|inimigo ("golpe em si mesmo em andamento", apagada no fim do turno pelo esfria).
 # GetTypeModifier (0x080680CC; tabela 0x08538110, 20 tipos, u32 0x1000 = 1x) tem o fim desviado em 0x08068118: com a
@@ -621,6 +621,8 @@ movs r0, #1
 bx lr
 cl_proprio:
 ldrh r1, [r0]
+cmp r1, #109
+beq cl_escudo
 cmp r1, #124
 beq cl_nao
 cmp r1, #148
@@ -632,7 +634,52 @@ strb r3, [r1]
 cl_nao:
 movs r0, #0
 bx lr
+cl_escudo:
+ldr r1, ={ESCUDO}
+movs r3, #0x80
+orrs r3, r6
+strb r3, [r1]
+b cl_nao
 atkc:
+ldr r0, ={ESCUDO}
+ldrb r1, [r0]
+lsrs r2, r1, #7
+beq ac_marca
+movs r2, #7
+ands r1, r2
+ldr r2, ={TGT}
+ldrb r2, [r2]
+cmp r2, r1
+bne ac_marca
+ldr r2, ={ATK}
+ldrb r2, [r2]
+eors r2, r1
+lsls r2, r2, #31
+beq ac_marca
+ldr r2, ={L_MOVEATUAL}
+ldr r2, [r2]
+ldrh r2, [r2]
+movs r3, #24
+muls r2, r3
+ldr r3, =0x{(MOVES + 0x08000000):08X}
+adds r2, r2, r3
+ldrb r2, [r2, #8]
+cmp r2, #0x10
+beq ac_marca
+cmp r2, #0x20
+bhi ac_marca
+movs r2, #0
+strb r2, [r0]
+ldr r0, ={L_PROT}
+ldr r0, [r0]
+movs r2, #20
+muls r2, r1
+adds r0, r0, r2
+ldrb r2, [r0]
+movs r3, #1
+orrs r2, r3
+strb r2, [r0]
+ac_marca:
 ldr r0, ={CD_PP}
 ldrb r1, [r0]
 lsrs r2, r1, #5
@@ -747,6 +794,12 @@ bx lr
 '''
 
 
+ESCUDO = 0x0203FF67   # escudo guardado: 0x80 | batalhador do Greavard (livre: a Ordem usa +6 e +8.. de 0x0203FF60)
+# Escudo (pedido 29/11): Protect/Detect e família (efeito 109) escolhidos no turno 2: o inimigo usa e se protege
+# (nada muda) e o Greavard GUARDA o escudo. No attackcanceler de um golpe do outro lado que mire o Greavard
+# (alvo do golpe 0, 4, 8 ou 0x20), o escudo é gasto: liga o "protegido" do Greavard (gProtectStructs, constante
+# 0x08080694; bit 0 do byte 0, o mesmo do Protect) e o jogo mostra "Greavard se protegeu!". Não gasta turno.
+L_PROT, L_MOVEATUAL = 0x08080694, 0x08080658
 R11 = (0x09FECA00, 0x09FECE00)   # roubo geral: ppreduce, moveend, escolha do castigo + script (FF)
 # Roubo geral (pedido 29/11: "em vez de mapear golpes, se for de status"): golpe de status no próprio usuário (menos cura,
 # Baton Pass, Teleport) escolhido no turno 2. O attackcanceler marca CD_PP = 0x30|inimigo; depois do ppreduce (desvio do
