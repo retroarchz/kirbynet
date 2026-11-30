@@ -549,7 +549,7 @@ bx r3
 # No fim de cada turno (depois do fim da Possessao, antes de seguir BattleTurnPassed em 0x08044610):
 #   CD 2 -> guarda o PP da Possessao do Greavard e põe 0 (o menu recusa: "não há PP"), CD = 1
 #   CD 1 -> devolve o PP guardado, CD = 0. Só mexe em gBattleMons (o time não muda: o PP só vai para o time no ppreduce).
-AUMENTOS = [46, 106, 151, 155, 169, 201, 203, 206, 207, 267, 268, 273, 274, 278, 284, 285, 286, 294, 368, 387, 389, 401, 426]
+AUMENTOS = []   # (antes: lista de aumentos de vários status pelo caminho da cura; agora todos vão pelo roubo geral)
 # Aumento de UM status (efeitos 10-17, 49-55; Withdraw, Swords Dance...): o INIMIGO usa o golpe (texto e animação dele),
 # mas o script "roubo" (marca 0x20|inimigo, trocado no attackcanceler) põe o Greavard como atacante antes do
 # statbuffchange e liga o roxo: só o Greavard sobe, em roxo (pedido 29/11). Os de vários status ficam como abaixo.
@@ -621,15 +621,10 @@ movs r0, #1
 bx lr
 cl_proprio:
 ldrh r1, [r0]
-cmp r1, #10
-blo cl_nao
-cmp r1, #17
-bls cl_um
-cmp r1, #49
-blo cl_nao
-cmp r1, #55
-bhi cl_nao
-cl_um:
+cmp r1, #124
+beq cl_nao
+cmp r1, #148
+beq cl_nao
 ldr r1, ={CD_PP}
 movs r3, #0x20
 orrs r3, r7
@@ -649,6 +644,16 @@ ldr r2, ={ATK}
 ldrb r2, [r2]
 cmp r1, r2
 bne ac_ataque
+ldr r3, ={INSTR}
+ldr r3, [r3]
+ldr r1, =0x084AD488
+cmp r3, r1
+beq ac_roubo
+movs r1, #0x30
+orrs r1, r2
+strb r1, [r0]
+b ac_orig
+ac_roubo:
 movs r1, #0
 strb r1, [r0]
 ldr r0, ={INSTR}
@@ -742,6 +747,141 @@ bx lr
 '''
 
 
+R11 = (0x09FECA00, 0x09FECE00)   # roubo geral: ppreduce, moveend, escolha do castigo + script (FF)
+# Roubo geral (pedido 29/11: "em vez de mapear golpes, se for de status"): golpe de status no próprio usuário (menos cura,
+# Baton Pass, Teleport) escolhido no turno 2. O attackcanceler marca CD_PP = 0x30|inimigo; depois do ppreduce (desvio do
+# comando 0x03) o atacante vira o Greavard, o roxo liga e os níveis do Greavard são guardados em SMOV (livre: os golpes
+# já foram devolvidos); SLOTK = 0x08|inimigo (castigo pendente). O texto "X usou Y!" já saiu com o nome do inimigo; o
+# efeito e a animação vão para o Greavard. No moveend (desvio do comando 0x49) roda o script do castigo: para cada
+# status que o Greavard ganhou, o inimigo perde 2 ("baixou muito"), um por vez.
+PPRED_ORIG, MVEND_ORIG = 0x0806D831, 0x08073C45
+MVEND_CADEIA = 0x09FF11C1   # o moveend já é desviado pelo Tempo do Imperador (Protetor Glacial): o nosso chama o dele.
+                            # No game.js a nossa troca da tabela tem que vir DEPOIS da dele (a última vence).
+GERAL = f'''
+ppred:
+push {{r4, lr}}
+ldr r0, ={INSTR}
+ldr r4, [r0]
+ldr r3, ={PPRED_ORIG}
+bl g_chama
+ldr r0, ={INSTR}
+ldr r0, [r0]
+cmp r0, r4
+beq pp_fim
+ldr r0, ={CD_PP}
+ldrb r1, [r0]
+lsrs r2, r1, #3
+cmp r2, #6
+bne pp_fim
+movs r2, #7
+ands r1, r2
+ldr r2, ={ATK}
+ldrb r3, [r2]
+cmp r1, r3
+bne pp_fim
+movs r3, #0
+strb r3, [r0]
+ldr r0, ={SLOTK}
+movs r3, #8
+orrs r3, r1
+strb r3, [r0]
+ldr r0, ={CD}
+ldrb r0, [r0]
+lsrs r0, r0, #4
+movs r3, #7
+ands r0, r3
+strb r0, [r2]
+movs r1, #0x60
+muls r1, r0
+ldr r2, ={L['MONS']}
+ldr r2, [r2]
+adds r2, r2, r1
+adds r2, #0x18
+ldr r3, ={SMOV}
+movs r1, #0
+pp_l:
+ldrb r0, [r2, r1]
+strb r0, [r3, r1]
+adds r1, #1
+cmp r1, #8
+bne pp_l
+ldr r0, =0x0203FF33
+movs r1, #1
+strb r1, [r0]
+pp_fim:
+pop {{r4}}
+pop {{r0}}
+bx r0
+g_chama:
+bx r3
+mvend:
+ldr r0, ={SLOTK}
+ldrb r1, [r0]
+lsrs r2, r1, #3
+cmp r2, #1
+bne mv_orig
+ldr r0, ={INSTR}
+ldr r1, ={{castigo}}
+str r1, [r0]
+bx lr
+mv_orig:
+ldr r0, ={MVEND_CADEIA}
+bx r0
+pick:
+push {{r4, r5, lr}}
+ldr r0, ={CD}
+ldrb r0, [r0]
+lsrs r0, r0, #4
+movs r1, #7
+ands r0, r1
+movs r1, #0x60
+muls r0, r1
+ldr r1, ={L['MONS']}
+ldr r1, [r1]
+adds r4, r0, r1
+adds r4, #0x18
+ldr r5, ={SMOV}
+movs r2, #1
+pk_l:
+ldrb r0, [r4, r2]
+ldrb r1, [r5, r2]
+cmp r0, r1
+bhi pk_achou
+adds r2, #1
+cmp r2, #8
+bne pk_l
+ldr r0, ={SLOTK}
+movs r1, #0
+strb r1, [r0]
+ldr r0, =0x0203FF33
+strb r1, [r0]
+ldr r0, ={INSTR}
+ldr r1, ={FIM_GOLPE}
+str r1, [r0]
+pop {{r4, r5}}
+pop {{r0}}
+bx r0
+pk_achou:
+strb r0, [r5, r2]
+adds r2, #0x90
+ldr r0, ={SSTAT}
+strb r2, [r0]
+ldr r0, ={SLOTK}
+ldrb r0, [r0]
+movs r1, #7
+ands r0, r1
+ldr r1, ={ATK}
+strb r0, [r1]
+ldr r1, ={INSTR}
+ldr r0, [r1]
+adds r0, #5
+str r0, [r1]
+pop {{r4, r5}}
+pop {{r0}}
+bx r0
+'''
+
+
 ESFRIA = f'''
 esfria:
 push {{r4, r5}}
@@ -752,6 +892,13 @@ blo e_marca
 movs r1, #0
 strb r1, [r0]
 e_marca:
+ldr r0, ={SLOTK}
+ldrb r1, [r0]
+cmp r1, #8
+blo e_marca2
+movs r1, #0
+strb r1, [r0]
+e_marca2:
 ldr r0, ={EST}
 ldrb r1, [r0]
 movs r2, #3
@@ -997,6 +1144,25 @@ def gera(rom):
     b8 = b8 + bytes(t8 - R8[0] - len(b8)) + tab_aum
     assert R8[0] + len(b8) <= R8[1], hex(len(b8))
     b10, e10 = monta(PUNE, R10[0], R10[1])
+    cast_at = 0
+    for _ in range(4):
+        b11, e11 = monta(GERAL.replace('{castigo}', str(cast_at)), R11[0], R11[1])
+        n11 = (R11[0] + len(b11) + 3) & ~3
+        if n11 == cast_at: break
+        cast_at = n11
+    Wc = lambda v: struct.pack('<I', v)
+    a_an = cast_at + 5 + 7 + 11 + 5
+    castigo = (bytes([0xFF]) + Wc(e11['pick'] | 1)
+               + bytes([0x89, 0x01, 0x40]) + Wc(cast_at)
+               + bytes([0x29, 0x03]) + Wc(0x020233A1) + bytes([0x02]) + Wc(a_an)
+               + bytes([0x28]) + Wc(cast_at))
+    assert cast_at + len(castigo) == a_an
+    castigo += (bytes([0x47, 0x45, 0x01, 0x00]) + Wc(0x02023500)
+                + bytes([0x13]) + Wc(0x09254C9A) + bytes([0x12, 0x40, 0x00])
+                + bytes([0x28]) + Wc(cast_at))
+    b11 = b11 + bytes(cast_at - R11[0] - len(b11)) + castigo
+    assert R11[0] + len(b11) <= R11[1], hex(len(b11))
+    gera.ppred, gera.mvend = e11['ppred'], e11['mvend']
     # o inimigo "usa" o golpe (texto, PP, animação nele); antes do aumento o atacante vira o Greavard (roxo)
     W = lambda v: struct.pack('<I', v)
     FIM, COM = 0x084ACFBC, 0x020233A1             # fim do golpe; gBattleCommunication+5 (texto escolhido)
@@ -1036,7 +1202,7 @@ def gera(rom):
     assert R4[0] + len(b4) <= R4[1], hex(len(b4))
     b6, e6 = monta(NOME_ASM, R6[0], R6[1])
     assert R6[0] + len(b6) <= R6[1], hex(len(b6))
-    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7), (R8, b8), (R9, b9), (R10, b10)]
+    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7), (R8, b8), (R9, b9), (R10, b10), (R11, b11)]
     gera.extra = (e7['selpp'], desc_at)
     return blocos, (R5, b5), script_at, e2, e3, curta_at
 
@@ -1059,6 +1225,8 @@ if __name__ == '__main__':
         (G_SEL[0], bytes.fromhex(G_SEL[1]), bytes.fromhex('00480047') + struct.pack('<I', gera.extra[0] | 1), 'desvio: mensagem do descanso no lugar de sem PP'),
         (G_TXT[0], bytes.fromhex(G_TXT[1]), bytes.fromhex('014e09e0') + bytes.fromhex(G_TXT[1])[4:8] + struct.pack('<I', gera.extra[1]), 'texto 745 = mensagem do descanso'),
         (G_TIPO[0], bytes.fromhex(G_TIPO[1]), bytes.fromhex('00480047') + struct.pack('<I', gera.tipo | 1), 'tipos: no golpe em si mesmo só a fraqueza conta'),
+        (TAB_CMD0 + 4 * 0x03, struct.pack('<I', PPRED_ORIG), struct.pack('<I', gera.ppred | 1), 'ppreduce: roubo geral troca o atacante'),
+        (TAB_CMD0 + 4 * 0x49, struct.pack('<I', MVEND_ORIG), struct.pack('<I', gera.mvend | 1), 'moveend: castigo do roubo geral'),
         (TAB_CMD0, struct.pack('<I', ATKC_ORIG), struct.pack('<I', gera.atkc | 1), 'attackcanceler: inimigo possuído ataca a si mesmo'),
         (G_FIM[0], bytes.fromhex(G_FIM[1]), bytes.fromhex('004b1847') + struct.pack('<I', e3['fim'] | 1), 'desvio: fim do turno'),
         (r5[0] - 0x08000000, None, b5, 'aplicação + tabela de curas + script (lugar da Dusk Ball antiga)'),

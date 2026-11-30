@@ -177,8 +177,18 @@ movs r0, #0x2c
 b c_poe
 c4:
 cmp r0, #0x34
-bhi c_sai
+bhi c5
 movs r0, #0x33
+b c_poe
+c5:
+cmp r0, #0x37
+bne c6
+movs r0, #0x14
+b c_poe
+c6:
+cmp r0, #0x38
+bne c_sai
+movs r0, #0x2c
 c_poe:
 mov sl, r0
 c_sai:
