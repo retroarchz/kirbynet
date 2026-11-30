@@ -48,7 +48,7 @@ ID_DESCANSO = 0x7FFF   # 745 o Quetzal já usa ("Uma presença sombria..."); aci
 R1 = (0x09FE8B00, 0x09FE8C00)    # verificação, curas, devolve (FF nas duas ROMs)
 R2 = (0x09FFADB0, 0x09FFAF00)    # desvio das escolhas do turno 2 (FF)
 R3 = (0x09FFF860, 0x09FFF900)    # desvio do fim do turno + descrição curta (FF)
-R8 = (0x09FFFE80, 0x09FFFF80)    # ataque no próprio corpo: classe, attackcanceler, tipos (FF)
+R8 = (0x09FFFE80, 0x0A000000)    # ataque no próprio corpo: classe, attackcanceler, tipos (FF)
 # Tipos no golpe em si mesmo (pedido 29/11: "fraqueza conta, resistência e imunidade não"): o attackcanceler troca a
 # marca 0x80|inimigo por 0x40|inimigo ("golpe em si mesmo em andamento", apagada no fim do turno pelo esfria).
 # GetTypeModifier (0x080680CC; tabela 0x08538110, 20 tipos, u32 0x1000 = 1x) tem o fim desviado em 0x08068118: com a
@@ -301,7 +301,7 @@ bx lr
 '''
 
 
-def r2_asm(ecura, mon_end, dev_end, pos_end, pula, classe):
+def r2_asm(ecura, mon_end, dev_end, pos_end, pula, classe, ecura2):
     return f'''
 set:
 push {{r4, r5, r6, r7, lr}}
@@ -356,8 +356,7 @@ ldr r0, =0x{(MOVES + 0x08000000):08X}
 movs r1, #24
 muls r1, r2, r1
 adds r0, r0, r1
-ldrh r0, [r0]
-bl {ecura}
+bl {ecura2}
 pop {{r2, r3}}
 cmp r0, #0
 beq s_naocura
@@ -544,7 +543,49 @@ bx r3
 # No fim de cada turno (depois do fim da Possessao, antes de seguir BattleTurnPassed em 0x08044610):
 #   CD 2 -> guarda o PP da Possessao do Greavard e põe 0 (o menu recusa: "não há PP"), CD = 1
 #   CD 1 -> devolve o PP guardado, CD = 0. Só mexe em gBattleMons (o time não muda: o PP só vai para o time no ppreduce).
-ATKC = f'''
+AUMENTOS = [46, 106, 151, 155, 169, 201, 203, 206, 207, 267, 268, 273, 274, 278, 284, 285, 286, 294, 368, 387, 389, 401, 426]
+# Aumento do próprio status escolhido no turno 2 (pedido 29/11: "ele não ganha defesa, quem ganha sou somente eu"):
+# vai pelo caminho da cura, o GREAVARD usa o golpe (PP sai da posição dele) e o inimigo não age. Aumentos = golpes de
+# alvo próprio com efeito 10-17, 49-55 ou da lista AUMENTOS (Dragon Dance, Calm Mind, Bulk Up, Quiver Dance, Coil...).
+# Fora: Belly Drum e Clangorous Soul (gastam vida), Geomancy (2 turnos), Protect/Substitute/Baton Pass/Teleport (ficam
+# com o inimigo, que usa nele mesmo).
+
+
+def atkc_asm(ecura, tab_aum):
+    return f'''
+ecura2:
+ldrb r1, [r0, #11]
+cmp r1, #2
+bne e2_cura
+ldrb r1, [r0, #8]
+cmp r1, #0x10
+bne e2_cura
+ldrh r1, [r0]
+cmp r1, #10
+blo e2_tab
+cmp r1, #17
+bls e2_sim
+cmp r1, #49
+blo e2_tab
+cmp r1, #55
+bls e2_sim
+e2_tab:
+ldr r2, ={tab_aum}
+e2_l:
+ldrh r3, [r2]
+cmp r3, #0
+beq e2_cura
+cmp r3, r1
+beq e2_sim
+adds r2, #2
+b e2_l
+e2_sim:
+movs r0, #1
+bx lr
+e2_cura:
+ldrh r0, [r0]
+ldr r1, ={ecura | 1}
+bx r1
 classe:
 ldrb r1, [r0, #11]
 cmp r1, #2
@@ -876,10 +917,18 @@ def gera(rom):
     assert R7[0] + len(b7) <= R7[1], hex(len(b7))
     assert R7[0] + len(b7) <= R7[1], hex(len(b7))
     script_at = novo_script
-    b8, e8 = monta(ATKC, R8[0], R8[1])
+    tab_aum = struct.pack('<%dH' % (len(AUMENTOS) + 1), *AUMENTOS, 0)
+    t8 = 0
+    for _ in range(4):
+        b8, e8 = monta(atkc_asm(e1['ecura'], t8), R8[0], R8[1])
+        n8 = (R8[0] + len(b8) + 1) & ~1
+        if n8 == t8: break
+        t8 = n8
+    b8 = b8 + bytes(t8 - R8[0] - len(b8)) + tab_aum
+    assert R8[0] + len(b8) <= R8[1], hex(len(b8))
     gera.atkc = e8['atkc']
     gera.tipo = e8['tipo']
-    b2, e2 = monta(r2_asm(e1['ecura'], e1['mon'], e1['devolve'], e1['posbase'], e7['pula'], e8['classe']), R2[0], R2[1])
+    b2, e2 = monta(r2_asm(e1['ecura'], e1['mon'], e1['devolve'], e1['posbase'], e7['pula'], e8['classe'], e8['ecura2']), R2[0], R2[1])
     curta, longa = textos()
     b3, e3 = monta(r3_asm(e1['mon'], e1['devolve'], e7['esfria']), R3[0], R3[1])
     curta_at = R3[0] + len(b3)
