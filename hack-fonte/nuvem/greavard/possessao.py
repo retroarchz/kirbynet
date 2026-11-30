@@ -43,7 +43,7 @@ ID_DESCANSO = 0x7FFF   # 745 o Quetzal já usa ("Uma presença sombria..."); aci
 R1 = (0x09FE8B00, 0x09FE8C00)    # verificação, curas, devolve (FF nas duas ROMs)
 R2 = (0x09FFADB0, 0x09FFAF00)    # desvio das escolhas do turno 2 (FF)
 R3 = (0x09FFF860, 0x09FFF900)    # desvio do fim do turno + descrição curta (FF)
-R4 = (0x09FFC988, 0x09FFCA00)    # descrição longa (FF)
+R4 = (0x09FFFE00, 0x09FFFE80)    # descrição longa (FF); antes 0x09FFC988, que o reverso.py passou a usar
 R5 = (0x09A8643C, 0x09A8653C)    # aplicação + tabela + script: lugar da imagem/paleta antigas da Dusk Ball (sem uso
                                  # desde bola_beast.py; não é FF, vai como troca com os bytes originais)
 R6 = (0x09FFF910, 0x09FFF9A0)    # nome na pergunta "O que ... vai fazer?" (FF)

@@ -7,7 +7,8 @@
 #  2) Quando um ADVERSÁRIO sobe os próprios status, ele ganha o mesmo aumento (Opportunist, habilidade 290, sem a faixa):
 #     marcação em ChangeStatBuffs (desvio D 0x08081DD8), despacho 0x08057AB4 (E1 0x08057AD0; E2 0x08057B18 usa o script
 #     0x084B2C74 + 11, que pula a faixa e a mensagem da Opportunist) e trava 0x08059D54 (F).
-#  3) Quando o status dele VIROU aumento (alguém tentou baixar), a animação usa a cor da PRECISÃO (roxo). Aviso em
+#  3) Quando o status dele VIROU aumento (alguém tentou baixar) ou quando ele COPIA o aumento de um adversário (E2,
+#     pedido 29/11), a animação usa a cor da PRECISÃO (roxo). Aviso em
 #     0x0203FF33 (RAM livre): A/B ligam ao virar; C/G usam e apagam. Desvios: desvio C 0x080739DC troca o número da animação
 #     (base + status; precisão = 6) antes de mandar tocar.
 # Endereços de tabelas são lidos das constantes do próprio jogo (a Coop 3 tem gBattleMons e posições em outro lugar).
@@ -230,6 +231,9 @@ mov r0, sl
 bl eh
 cmp r0, #0
 beq e2_normal
+ldr r0, =0x0203FF33
+movs r1, #1
+strb r1, [r0]
 ldr r0, ={SCRIPT_OCULTO}
 b e2_chama
 e2_normal:

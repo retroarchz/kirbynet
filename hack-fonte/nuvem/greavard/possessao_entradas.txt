@@ -3,7 +3,7 @@
     [0x46B5DC, "111f4808", "da394908"],   // Possessao: animação = a do Memento; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x4A9FC8, "fed24a08", "9ffdff09"],   // Possessao: efeito 0x18D -> script da Possessao; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x12DBB64, "a2722c09", "c4f8ff09"],   // Possessao: descrição curta; fonte hack-fonte/nuvem/greavard/possessao.py
-    [0x12DC8A4, "a67b2d09", "88c9ff09"],   // Possessao: descrição longa; fonte hack-fonte/nuvem/greavard/possessao.py
+    [0x12DC8A4, "a67b2d09", "00feff09"],   // Possessao: descrição longa; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x469FC, "f0b557464e464546", "004b1847b1adff09"],   // Possessao: desvio: escolhas do turno 2; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x91782, "0f49fd20087007204870", "01490847c04611f9ff09"],   // Possessao: desvio: nome do inimigo em "O que ... vai fazer?"; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x4CD18, "1148a90009181148", "0048004703fdff09"],   // Possessao: desvio: mensagem do descanso no lugar de sem PP; fonte hack-fonte/nuvem/greavard/possessao.py

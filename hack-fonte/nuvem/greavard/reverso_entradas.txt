@@ -4,5 +4,5 @@
     [0x81DD8, "201cd6f71bfd9121", "004908470fc8ff09"],   // poder secreto do Greavard: desvio D; fonte hack-fonte/nuvem/greavard/reverso.py
     [0x57AD0, "91214900884225d1", "004908472fc8ff09"],   // poder secreto do Greavard: desvio E1; fonte hack-fonte/nuvem/greavard/reverso.py
     [0x57B18, "5a710c4801f0f2f8", "0048004747c8ff09"],   // poder secreto do Greavard: desvio E2; fonte hack-fonte/nuvem/greavard/reverso.py
-    [0x59D54, "fef75efd91214900", "0049084771c8ff09"],   // poder secreto do Greavard: desvio F; fonte hack-fonte/nuvem/greavard/reverso.py
-    [0x737F8, "917e072008401818", "004908478fc8ff09"],   // poder secreto do Greavard: desvio G; fonte hack-fonte/nuvem/greavard/reverso.py
+    [0x59D54, "fef75efd91214900", "0049084777c8ff09"],   // poder secreto do Greavard: desvio F; fonte hack-fonte/nuvem/greavard/reverso.py
+    [0x737F8, "917e072008401818", "0049084795c8ff09"],   // poder secreto do Greavard: desvio G; fonte hack-fonte/nuvem/greavard/reverso.py
