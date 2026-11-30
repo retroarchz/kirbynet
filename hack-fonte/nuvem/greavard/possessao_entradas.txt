@@ -8,7 +8,7 @@
     [0x91782, "0f49fd20087007204870", "01490847c04611f9ff09"],   // Possessao: desvio: nome do inimigo em "O que ... vai fazer?"; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x4CD18, "1148a90009181148", "004800471bfdff09"],   // Possessao: desvio: mensagem do descanso no lugar de sem PP; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x1D5BD4, "0149ff2008700ae0842d0202", "014e09e008700ae0c5fdff09"],   // Possessao: texto 745 = mensagem do descanso; fonte hack-fonte/nuvem/greavard/possessao.py
-    [0x68118, "8918086830bc02bc", "004800474fcffe09"],   // Possessao: tipos: no golpe em si mesmo só a fraqueza conta; fonte hack-fonte/nuvem/greavard/possessao.py
+    [0x68118, "8918086830bc02bc", "0048004753cffe09"],   // Possessao: tipos: no golpe em si mesmo só a fraqueza conta; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x538F60, "31d80608", "01cafe09"],   // Possessao: ppreduce: roubo geral troca o atacante; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x539078, "453c0708", "6bcafe09"],   // Possessao: moveend: castigo do roubo geral; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x538F54, "45c20608", "8bcefe09"],   // Possessao: attackcanceler: inimigo possuído ataca a si mesmo; fonte hack-fonte/nuvem/greavard/possessao.py

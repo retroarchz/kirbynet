@@ -679,6 +679,8 @@ ldrb r2, [r0]
 movs r3, #1
 orrs r2, r3
 strb r2, [r0]
+ldr r3, ={R12[0] | 1}
+bx r3
 ac_marca:
 ldr r0, ={CD_PP}
 ldrb r1, [r0]
@@ -800,7 +802,12 @@ ESCUDO = 0x0203FF67   # escudo guardado: 0x80 | batalhador do Greavard (livre: a
 # (alvo do golpe 0, 4, 8 ou 0x20), o escudo é gasto: liga o "protegido" do Greavard (gProtectStructs, constante
 # 0x08080694; bit 0 do byte 0, o mesmo do Protect) e o jogo mostra "Greavard se protegeu!". Não gasta turno.
 L_PROT, L_MOVEATUAL = 0x08080694, 0x08080658
-R11 = (0x09FECA00, 0x09FECE00)   # roubo geral: ppreduce, moveend, escolha do castigo + script (FF)
+R11 = (0x09FECA00, 0x09FECD00)   # roubo geral: ppreduce, moveend, escolha do castigo + script (FF)
+R12 = (0x09FECD00, 0x09FECE00)   # animação do escudo guardado (FF)
+# Animação do escudo (pedido 29/11): quando o escudo guardado bloqueia, antes do golpe do inimigo toca a animação do
+# Protect NO Greavard: guarda golpe/atacante/alvo/instrução em SMOV (livre fora do turno 2), põe Protect (182) com
+# atacante = alvo = Greavard e roda "09 0A FF volta"; "volta" devolve tudo e o attackcanceler original segue.
+PROTECT = 182
 # Roubo geral (pedido 29/11: "em vez de mapear golpes, se for de status"): golpe de status no próprio usuário (menos cura,
 # Baton Pass, Teleport) escolhido no turno 2. O attackcanceler marca CD_PP = 0x30|inimigo; depois do ppreduce (desvio do
 # comando 0x03) o atacante vira o Greavard, o roxo liga e os níveis do Greavard são guardados em SMOV (livre: os golpes
@@ -810,6 +817,76 @@ R11 = (0x09FECA00, 0x09FECE00)   # roubo geral: ppreduce, moveend, escolha do ca
 PPRED_ORIG, MVEND_ORIG = 0x0806D831, 0x08073C45
 MVEND_CADEIA = 0x09FF11C1   # o moveend já é desviado pelo Tempo do Imperador (Protetor Glacial): o nosso chama o dele.
                             # No game.js a nossa troca da tabela tem que vir DEPOIS da dele (a última vence).
+def escudo_asm(script_at, texto_at=0):
+    return f'''
+escanim:
+ldr r0, ={SMOV}
+ldr r2, ={L_MOVEATUAL}
+ldr r2, [r2]
+ldrh r3, [r2]
+strh r3, [r0]
+ldr r3, ={ATK}
+ldrb r3, [r3]
+strb r3, [r0, #2]
+ldr r3, ={TGT}
+ldrb r3, [r3]
+strb r3, [r0, #3]
+ldr r3, ={INSTR}
+ldr r3, [r3]
+strh r3, [r0, #4]
+lsrs r3, r3, #16
+strh r3, [r0, #6]
+movs r3, #{PROTECT}
+strh r3, [r2]
+ldr r3, ={ATK}
+strb r1, [r3]
+ldr r3, ={TGT}
+strb r1, [r3]
+push {{lr}}
+ldr r0, =0x0806F2E8
+ldr r0, [r0]
+movs r1, #1
+strb r1, [r0, #7]
+ldr r0, =0x02022D6C
+movs r1, #0
+strh r1, [r0]
+strh r1, [r0, #2]
+ldr r0, ={texto_at}
+ldr r3, =0x081D5C05
+bl es_chama
+ldr r0, =0x02022D84
+movs r1, #0
+ldr r3, =0x081D7021
+bl es_chama
+ldr r3, ={INSTR}
+ldr r0, ={script_at}
+str r0, [r3]
+pop {{r0}}
+bx r0
+es_chama:
+bx r3
+volta:
+ldr r0, ={SMOV}
+ldr r2, ={L_MOVEATUAL}
+ldr r2, [r2]
+ldrh r3, [r0]
+strh r3, [r2]
+ldrb r3, [r0, #2]
+ldr r2, ={ATK}
+strb r3, [r2]
+ldrb r3, [r0, #3]
+ldr r2, ={TGT}
+strb r3, [r2]
+ldrh r3, [r0, #4]
+ldrh r2, [r0, #6]
+lsls r2, r2, #16
+orrs r3, r2
+ldr r2, ={INSTR}
+str r3, [r2]
+bx lr
+'''
+
+
 GERAL = f'''
 ppred:
 push {{r4, lr}}
@@ -1216,6 +1293,18 @@ def gera(rom):
     b11 = b11 + bytes(cast_at - R11[0] - len(b11)) + castigo
     assert R11[0] + len(b11) <= R11[1], hex(len(b11))
     gera.ppred, gera.mvend = e11['ppred'], e11['mvend']
+    txt12 = bytes([0xFD, 0x0F]) + ascii_pt(' usou a\nproteção guardada!')
+    sc12 = tx12 = 0
+    for _ in range(5):
+        b12, e12 = monta(escudo_asm(sc12, tx12), R12[0], R12[1])
+        n12 = R12[0] + len(b12)
+        m12 = n12 + 12
+        if (n12, m12) == (sc12, tx12): break
+        sc12, tx12 = n12, m12
+    assert e12['escanim'] == R12[0]
+    # anima o Protect no Greavard, espera o texto, volta
+    b12 = b12 + bytes([0x09, 0x0A, 0x12, 0x40, 0x00, 0xFF]) + struct.pack('<I', e12['volta'] | 1) + bytes(2) + txt12
+    assert R12[0] + len(b12) <= R12[1], hex(len(b12))
     # o inimigo "usa" o golpe (texto, PP, animação nele); antes do aumento o atacante vira o Greavard (roxo)
     W = lambda v: struct.pack('<I', v)
     FIM, COM = 0x084ACFBC, 0x020233A1             # fim do golpe; gBattleCommunication+5 (texto escolhido)
@@ -1255,7 +1344,7 @@ def gera(rom):
     assert R4[0] + len(b4) <= R4[1], hex(len(b4))
     b6, e6 = monta(NOME_ASM, R6[0], R6[1])
     assert R6[0] + len(b6) <= R6[1], hex(len(b6))
-    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7), (R8, b8), (R9, b9), (R10, b10), (R11, b11)]
+    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7), (R8, b8), (R9, b9), (R10, b10), (R11, b11), (R12, b12)]
     gera.extra = (e7['selpp'], desc_at)
     return blocos, (R5, b5), script_at, e2, e3, curta_at
 
