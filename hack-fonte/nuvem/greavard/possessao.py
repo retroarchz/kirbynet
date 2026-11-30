@@ -7,6 +7,10 @@
 #      outro golpe de status (Swords Dance, Growl, Sand Attack...) -> o inimigo usa de verdade (obedece); Greavard não age
 #        (Growl no Greavard vira aumento pelo poder secreto)
 #      ataque -> o inimigo usa o golpe nele mesmo (perde vida); Greavard não age
+#      status contra o adversário que NÃO baixa status (Thunder Wave, Toxic, Sleep Powder, Confuse Ray...) -> nele mesmo
+#        também (pedido 29/11: Pichu paralisou o Greavard). Os que baixam status (efeitos 18-24, 57-63, 128, 200, 287)
+#        continuam no Greavard, onde o poder secreto vira aumento. Veneno (Toxic 33, Poison Powder/Gas 65,
+#        Venom Drench 288) também vai no Greavard, que adora veneno. Classificação: rotina "classe" (R8).
 #      Fugir, Bolsa, Pokémon -> os dois não fazem nada ("<inimigo> ficou parado, possuído!")
 #  chosenMovePositions = gBattleStruct + 0x61 (Alpha 9) ou - 0x5C (Coop 3): posbase lê a instrução do jogo em 0x0804A2C4.
 #  Pergunta "O que X vai fazer?" (desvio em 0x08091782): possuindo, X = o inimigo (apelido dele, sem "selvagem").
@@ -292,7 +296,7 @@ bx lr
 '''
 
 
-def r2_asm(ecura, mon_end, dev_end, pos_end, pula):
+def r2_asm(ecura, mon_end, dev_end, pos_end, pula, classe):
     return f'''
 set:
 push {{r4, r5, r6, r7, lr}}
@@ -379,8 +383,8 @@ ldr r0, =0x{(MOVES + 0x08000000):08X}
 movs r1, #24
 muls r1, r2, r1
 adds r0, r0, r1
-ldrb r1, [r0, #11]
-cmp r1, #2
+bl {classe}
+cmp r0, #0
 bne s_ataque
 movs r3, #0
 s_busca:
@@ -536,6 +540,42 @@ bx r3
 #   CD 2 -> guarda o PP da Possessao do Greavard e põe 0 (o menu recusa: "não há PP"), CD = 1
 #   CD 1 -> devolve o PP guardado, CD = 0. Só mexe em gBattleMons (o time não muda: o PP só vai para o time no ppreduce).
 ATKC = f'''
+classe:
+ldrb r1, [r0, #11]
+cmp r1, #2
+bne cl_sim
+ldrb r1, [r0, #8]
+cmp r1, #0x10
+beq cl_nao
+ldrh r0, [r0]
+cmp r0, #33
+beq cl_nao
+cmp r0, #18
+blo cl_sim
+cmp r0, #24
+bls cl_nao
+cmp r0, #57
+blo cl_sim
+cmp r0, #63
+bls cl_nao
+cmp r0, #65
+beq cl_nao
+cmp r0, #128
+beq cl_nao
+cmp r0, #200
+beq cl_nao
+ldr r1, =287
+cmp r0, r1
+beq cl_nao
+adds r1, #1
+cmp r0, r1
+beq cl_nao
+cl_sim:
+movs r0, #1
+bx lr
+cl_nao:
+movs r0, #0
+bx lr
 atkc:
 ldr r0, ={CD_PP}
 ldrb r1, [r0]
@@ -803,7 +843,9 @@ def gera(rom):
     assert R7[0] + len(b7) <= R7[1], hex(len(b7))
     assert R7[0] + len(b7) <= R7[1], hex(len(b7))
     script_at = novo_script
-    b2, e2 = monta(r2_asm(e1['ecura'], e1['mon'], e1['devolve'], e1['posbase'], e7['pula']), R2[0], R2[1])
+    b8, e8 = monta(ATKC, R8[0], R8[1])
+    gera.atkc = e8['atkc']
+    b2, e2 = monta(r2_asm(e1['ecura'], e1['mon'], e1['devolve'], e1['posbase'], e7['pula'], e8['classe']), R2[0], R2[1])
     curta, longa = textos()
     b3, e3 = monta(r3_asm(e1['mon'], e1['devolve'], e7['esfria']), R3[0], R3[1])
     curta_at = R3[0] + len(b3)
@@ -813,8 +855,6 @@ def gera(rom):
     assert R4[0] + len(b4) <= R4[1], hex(len(b4))
     b6, e6 = monta(NOME_ASM, R6[0], R6[1])
     assert R6[0] + len(b6) <= R6[1], hex(len(b6))
-    b8, e8 = monta(ATKC, R8[0], R8[1])
-    gera.atkc = e8['atkc']
     blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7), (R8, b8)]
     gera.extra = (e7['selpp'], desc_at)
     return blocos, (R5, b5), script_at, e2, e3, curta_at
