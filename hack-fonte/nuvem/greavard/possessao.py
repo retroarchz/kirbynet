@@ -30,7 +30,16 @@ L = dict(MONS=0x08088790, ACT=0x08046A4C, ORD=0x08046A48, BYT=0x08046A50, CNT=0x
          BS=0x08046B88, CUR=0x08047398, SIDE=0x0808529C)   # BS: ponteiro de gBattleStruct (+0x61 = chosenMovePositions)
 EST, SLOTK, SMOV, SPP, SESP = 0x0203FF74, 0x0203FF75, 0x0203FF76, 0x0203FFE9, 0x0203FFED
 CD, CD_PP = 0x0203FF7E, 0x0203FF7F   # descanso: bits0-3 contador (2 -> 1 -> 0), bits4-6 batalhador; PP guardado
-R7 = (0x09FFFC00, 0x09FFFE00)        # descanso (FF)
+R7 = (0x09FFFC00, 0x09FFFE00)        # descanso, pulo da vez, mensagem do descanso (FF)
+# Mensagem do descanso (pedido 29/11): escolher a Possessao no turno de descanso mostra "Possuir desgasta <nome>!
+# Aguarde um turno!" em vez de "Não tem PP restante". TrySetCantSelectMoveBattleScript põe o script de sem PP
+# (0x084B0A79, constante 0x0804CD64) em gSelectionBattleScripts[r5] (constante 0x0804CD60, muda no Coop 3) quando o golpe
+# r6 está sem PP: desvio em 0x0804CD18 troca pelo script novo (printselectionstring 0x7FFF) se r6 = Possessao e o descanso
+# está no turno 1. BufferStringBattle (0x081D5BCC) deixava texto vazio para número > 744 (a tabela vai até 744): agora
+# esse caminho escreve a mensagem nova.
+G_SEL = (0x4CD18, '1148a90009181148')   # ldr r0,=gSelectionBattleScripts; lsls r1,r5,#2; adds r1,r0; ldr r0,=script sem PP
+G_TXT = (0x1D5BD4, '0149ff2008700ae0842d0202')   # (id > 744) ldr r1,=gDisplayedStringBattle; movs r0,#0xff; strb; b fim; literal
+ID_DESCANSO = 0x7FFF   # 745 o Quetzal já usa ("Uma presença sombria..."); acima de 744 sem uso chega no caminho do texto vazio
 R1 = (0x09FE8B00, 0x09FE8C00)    # verificação, curas, devolve (FF nas duas ROMs)
 R2 = (0x09FFADB0, 0x09FFAF00)    # desvio das escolhas do turno 2 (FF)
 R3 = (0x09FFF860, 0x09FFF900)    # desvio do fim do turno + descrição curta (FF)
@@ -582,7 +591,7 @@ bx r3
 # o script novo começa com "pre", que nesse modo só escreve "<inimigo> / ficou parado, possuído!" e termina o golpe
 # (sem "usou", sem PP). Fora desse modo segue o script antigo. A mensagem é escrita direto na janela (expande +
 # BattlePutTextOnWindow; gBattle_BG0_X/Y 0x02022D6C/6E = 0 para a janela aparecer no lugar do menu) e liga gBattleCommunication[7] (constante 0x0806F2E8) para o waitmessage esperar.
-def r7_extra(posbase, texto_at, pulo_at, script_velho):
+def r7_extra(posbase, texto_at, pulo_at, script_velho, sel_script=0):
     return f'''
 pula:
 push {{lr}}
@@ -661,6 +670,26 @@ str r0, [r1]
 bx lr
 pr_chama:
 bx r3
+selpp:
+ldr r0, =0x0804CD60
+ldr r0, [r0]
+lsls r1, r5, #2
+adds r1, r1, r0
+ldr r0, =0x0804CD64
+ldr r0, [r0]
+ldr r2, ={MV}
+cmp r6, r2
+bne sp_volta
+ldr r2, ={CD}
+ldrb r2, [r2]
+lsls r2, r2, #28
+lsrs r2, r2, #28
+cmp r2, #1
+bne sp_volta
+ldr r0, ={sel_script}
+sp_volta:
+ldr r2, =0x0804CD21
+bx r2
 '''
 
 
@@ -710,18 +739,23 @@ def gera(rom):
     b5 = b5 + bytes(tab_at - R5[0] - len(b5)) + tab + script
     assert R5[0] + len(b5) <= R5[1], hex(len(b5))
     texto = bytes([0xFD, 0x10, 0xFE]) + ascii_pt('ficou parado, possuído!')
-    asm7 = lambda t, p: ESFRIA + r7_extra(e1['posbase'], t, p, script_at + 1)
-    t_at = p_at = 0
-    for _ in range(4):
-        b7, e7 = monta(asm7(t_at, p_at), R7[0], R7[1])
+    pulo = bytes([0x12, 0x90, 0x00, 0x28]) + struct.pack('<I', FIM_GOLPE)          # waitmessage; goto fim do golpe
+    desc_txt = ascii_pt('Possuir desgasta ')[:-1] + bytes([0xFD, 0x0F]) + ascii_pt('!\nAguarde um turno!')[:-1] + bytes([0xFB, 0xFF])   # FB = espera o botão (igual ao texto de sem PP)
+    sel = bytes([0x11]) + struct.pack('<H', ID_DESCANSO) + bytes([0x44])           # printselectionstring 745; endselectionscript
+    asm7 = lambda t, p, sl: ESFRIA + r7_extra(e1['posbase'], t, p, script_at + 1, sl)
+    t_at = p_at = sel_at = 0
+    for _ in range(5):
+        b7, e7 = monta(asm7(t_at, p_at, sel_at), R7[0], R7[1])
         t2 = (R7[0] + len(b7) + 3) & ~3
         p2 = t2 + len(texto)
-        if (t2, p2) == (t_at, p_at): break
-        t_at, p_at = t2, p2
-    pulo = bytes([0x12, 0x90, 0x00, 0x28]) + struct.pack('<I', FIM_GOLPE)          # waitmessage; goto fim do golpe
+        s2 = p2 + len(pulo) + 6
+        if (t2, p2, s2) == (t_at, p_at, sel_at): break
+        t_at, p_at, sel_at = t2, p2, s2
     novo_script = p_at + len(pulo)
     novo = bytes([0x00, 0xFF]) + struct.pack('<I', e7['pre'] | 1)                     # attackcanceler; callnative pre
-    b7 = b7 + bytes(t_at - R7[0] - len(b7)) + texto + pulo + novo
+    desc_at = sel_at + len(sel)
+    b7 = b7 + bytes(t_at - R7[0] - len(b7)) + texto + pulo + novo + sel + desc_txt
+    assert R7[0] + len(b7) <= R7[1], hex(len(b7))
     assert R7[0] + len(b7) <= R7[1], hex(len(b7))
     script_at = novo_script
     b2, e2 = monta(r2_asm(e1['ecura'], e1['mon'], e1['devolve'], e1['posbase'], e7['pula']), R2[0], R2[1])
@@ -735,6 +769,7 @@ def gera(rom):
     b6, e6 = monta(NOME_ASM, R6[0], R6[1])
     assert R6[0] + len(b6) <= R6[1], hex(len(b6))
     blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7)]
+    gera.extra = (e7['selpp'], desc_at)
     return blocos, (R5, b5), script_at, e2, e3, curta_at
 
 
@@ -753,6 +788,8 @@ if __name__ == '__main__':
         (DESC_LONGA + 4 * MV, None, struct.pack('<I', R4[0]), 'descrição longa'),
         (G_SET[0], bytes.fromhex(G_SET[1]), bytes.fromhex('004b1847') + struct.pack('<I', e2['set'] | 1), 'desvio: escolhas do turno 2'),
         (G_NOME[0], bytes.fromhex(G_NOME[1]) + rom0[G_NOME[0] + 8:G_NOME[0] + 10], bytes.fromhex('01490847c046') + struct.pack('<I', R6[0] | 1), 'desvio: nome do inimigo em "O que ... vai fazer?"'),
+        (G_SEL[0], bytes.fromhex(G_SEL[1]), bytes.fromhex('00480047') + struct.pack('<I', gera.extra[0] | 1), 'desvio: mensagem do descanso no lugar de sem PP'),
+        (G_TXT[0], bytes.fromhex(G_TXT[1]), bytes.fromhex('014e09e0') + bytes.fromhex(G_TXT[1])[4:8] + struct.pack('<I', gera.extra[1]), 'texto 745 = mensagem do descanso'),
         (G_FIM[0], bytes.fromhex(G_FIM[1]), bytes.fromhex('004b1847') + struct.pack('<I', e3['fim'] | 1), 'desvio: fim do turno'),
         (r5[0] - 0x08000000, None, b5, 'aplicação + tabela de curas + script (lugar da Dusk Ball antiga)'),
     ]
