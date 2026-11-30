@@ -48,7 +48,12 @@ ID_DESCANSO = 0x7FFF   # 745 o Quetzal já usa ("Uma presença sombria..."); aci
 R1 = (0x09FE8B00, 0x09FE8C00)    # verificação, curas, devolve (FF nas duas ROMs)
 R2 = (0x09FFADB0, 0x09FFAF00)    # desvio das escolhas do turno 2 (FF)
 R3 = (0x09FFF860, 0x09FFF900)    # desvio do fim do turno + descrição curta (FF)
-R9 = (0x09FFFB90, 0x09FFFC00)    # tabela dos aumentos + script roubo (FF; o veneno.py usa até 0x09FFFB64)
+R9 = (0x09FFFB90, 0x09FFFC00)    # script roubo (FF; o veneno.py usa até 0x09FFFB64)
+R10 = (0x09FFF9A0, 0x09FFFA00)   # rotina pune (FF; o R6 usa até 0x09FFF96C, o veneno começa em 0x09FFFA00)
+# Castigo (pedido 29/11): depois do aumento roxo do Greavard, o mesmo status do inimigo CAI 2 níveis ("caiu
+# drasticamente"), com a animação e o texto normais da queda. "pune" põe sStatChanger (0x0202350A) = status | 0x90
+# (-2) e o atacante de volta no inimigo (guardado em CD_PP pelo "rouba"); o script segue com statbuffchange no próprio.
+SSTAT = 0x0202350A
 R8 = (0x09FFFE80, 0x0A000000)    # ataque no próprio corpo: classe, attackcanceler, tipos (FF)
 # Tipos no golpe em si mesmo (pedido 29/11: "fraqueza conta, resistência e imunidade não"): o attackcanceler troca a
 # marca 0x80|inimigo por 0x40|inimigo ("golpe em si mesmo em andamento", apagada no fim do turno pelo esfria).
@@ -675,6 +680,9 @@ lsrs r0, r0, #4
 movs r1, #7
 ands r0, r1
 ldr r1, ={ATK}
+ldrb r2, [r1]
+ldr r3, ={CD_PP}
+strb r2, [r3]
 strb r0, [r1]
 ldr r0, =0x0203FF33
 movs r1, #1
@@ -711,6 +719,26 @@ t_fim:
 pop {{r4, r5}}
 pop {{r1}}
 bx r1
+'''
+
+
+PUNE = f'''
+pune:
+ldr r0, ={SSTAT}
+ldrb r1, [r0]
+movs r2, #7
+ands r1, r2
+adds r1, #0x90
+strb r1, [r0]
+ldr r0, ={CD_PP}
+ldrb r0, [r0]
+ldr r1, ={ATK}
+strb r0, [r1]
+ldr r1, ={INSTR}
+ldr r0, [r1]
+adds r0, #5
+str r0, [r1]
+bx lr
 '''
 
 
@@ -960,14 +988,40 @@ def gera(rom):
     assert R7[0] + len(b7) <= R7[1], hex(len(b7))
     script_at = novo_script
     tab_aum = struct.pack('<%dH' % (len(AUMENTOS) + 1), *AUMENTOS, 0)
-    t8, s8 = R9[0], R9[0] + len(tab_aum)
-    b8, e8 = monta(atkc_asm(e1['ecura'], t8, s8), R8[0], R8[1])
+    s8, t8 = R9[0], 0
+    for _ in range(5):
+        b8, e8 = monta(atkc_asm(e1['ecura'], t8, s8), R8[0], R8[1])
+        n8 = (R8[0] + len(b8) + 1) & ~1
+        if n8 == t8: break
+        t8 = n8
+    b8 = b8 + bytes(t8 - R8[0] - len(b8)) + tab_aum
+    assert R8[0] + len(b8) <= R8[1], hex(len(b8))
+    b10, e10 = monta(PUNE, R10[0], R10[1])
     # o inimigo "usa" o golpe (texto, PP, animação nele); antes do aumento o atacante vira o Greavard (roxo)
-    roubo = (bytes([0x00, 0x02, 0x03, 0x09, 0x0A, 0xFF]) + struct.pack('<I', e8['rouba'] | 1)
-             + bytes([0x89, 0x01, 0x40]) + struct.pack('<I', 0x084AD4B7)
-             + bytes([0x29, 0x01]) + struct.pack('<I', 0x020233A1) + bytes([0x02]) + struct.pack('<I', 0x084AD4A7)
-             + bytes([0x39, 0x20, 0x00, 0x28]) + struct.pack('<I', 0x084AD4AF))
-    b9 = tab_aum + roubo
+    W = lambda v: struct.pack('<I', v)
+    FIM, COM = 0x084ACFBC, 0x020233A1             # fim do golpe; gBattleCommunication+5 (texto escolhido)
+    base = R9[0]
+    # 0: inimigo "usa"; 5: rouba; 10: aumento no Greavard; 17: se não é "não sobe mais" -> anima; 28: pausa; 31: texto
+    a_anim, a_txt, a_pune = base + 36, base + 44, base + 52
+    roubo = (bytes([0x00, 0x02, 0x03, 0x09, 0x0A, 0xFF]) + W(e8['rouba'] | 1)
+             + bytes([0x89, 0x01, 0x40]) + W(a_pune)
+             + bytes([0x29, 0x01]) + W(COM) + bytes([0x02]) + W(a_anim)
+             + bytes([0x39, 0x20, 0x00, 0x28]) + W(a_txt))
+    assert base + len(roubo) == a_anim
+    roubo += bytes([0x47, 0x45, 0x01, 0x00]) + W(0x02023500)                      # animação de status no Greavard (roxo)
+    assert base + len(roubo) == a_txt
+    roubo += bytes([0x13]) + W(0x09254C8E) + bytes([0x12, 0x40, 0x00])           # "X de Greavard subiu!"
+    assert base + len(roubo) == a_pune
+    a_anim2 = a_pune + 5 + 7 + 11 + 5
+    roubo += (bytes([0xFF]) + W(e10['pune'] | 1)
+              + bytes([0x89, 0x01, 0x40]) + W(FIM)                                  # -2 no próprio inimigo
+              + bytes([0x29, 0x03]) + W(COM) + bytes([0x02]) + W(a_anim2)          # texto 0/1 = caiu -> anima
+              + bytes([0x28]) + W(FIM))
+    assert base + len(roubo) == a_anim2
+    roubo += (bytes([0x47, 0x45, 0x01, 0x00]) + W(0x02023500)
+              + bytes([0x13]) + W(0x09254C9A) + bytes([0x12, 0x40, 0x00])          # "X de Applin caiu drasticamente!"
+              + bytes([0x28]) + W(FIM))
+    b9 = roubo
     assert R9[0] + len(b9) <= R9[1], hex(len(b9))
     assert R8[0] + len(b8) <= R8[1], hex(len(b8))
     gera.atkc = e8['atkc']
@@ -982,7 +1036,7 @@ def gera(rom):
     assert R4[0] + len(b4) <= R4[1], hex(len(b4))
     b6, e6 = monta(NOME_ASM, R6[0], R6[1])
     assert R6[0] + len(b6) <= R6[1], hex(len(b6))
-    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7), (R8, b8), (R9, b9)]
+    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7), (R8, b8), (R9, b9), (R10, b10)]
     gera.extra = (e7['selpp'], desc_at)
     return blocos, (R5, b5), script_at, e2, e3, curta_at
 
