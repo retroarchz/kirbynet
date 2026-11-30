@@ -6,7 +6,8 @@
 #      golpe de cura do inimigo  -> o Greavard usa e cura ELE (o PP sai do golpe dele naquela posição); inimigo não age
 #      outro golpe de status (Swords Dance, Growl, Sand Attack...) -> o inimigo usa de verdade (obedece); Greavard não age
 #        (Growl no Greavard vira aumento pelo poder secreto)
-#      ataque, Fugir, qualquer outra coisa -> os dois não fazem nada (o usuário foge nesses casos)
+#      ataque -> o inimigo usa o golpe nele mesmo (perde vida); Greavard não age
+#      Fugir, Bolsa, Pokémon -> os dois não fazem nada ("<inimigo> ficou parado, possuído!")
 #  chosenMovePositions = gBattleStruct + 0x61 (Alpha 9) ou - 0x5C (Coop 3): posbase lê a instrução do jogo em 0x0804A2C4.
 #  Pergunta "O que X vai fazer?" (desvio em 0x08091782): possuindo, X = o inimigo (apelido dele, sem "selvagem").
 #  Fim do turno (desvio em BattleTurnPassed 0x08044608): devolve os golpes/PP do Greavard (caso da cura).
@@ -43,6 +44,13 @@ ID_DESCANSO = 0x7FFF   # 745 o Quetzal já usa ("Uma presença sombria..."); aci
 R1 = (0x09FE8B00, 0x09FE8C00)    # verificação, curas, devolve (FF nas duas ROMs)
 R2 = (0x09FFADB0, 0x09FFAF00)    # desvio das escolhas do turno 2 (FF)
 R3 = (0x09FFF860, 0x09FFF900)    # desvio do fim do turno + descrição curta (FF)
+R8 = (0x09FFFE80, 0x09FFFF00)    # ataque no próprio corpo: desvio do attackcanceler (FF)
+# Ataque escolhido no turno 2 (pedido 29/11: "o meu pokemon não ganha nenhuma vantagem"): o inimigo usa o golpe de ataque
+# NELE MESMO. O desvio das escolhas põe o golpe como no caso de status e marca CD_PP = 0x80 | inimigo (CD_PP só guarda o
+# PP do descanso depois, no fim do turno). O comando 0x00 (attackcanceler, tabela 0x08538F54, igual nas duas ROMs) passa
+# por "atkc": se quem ataca é o inimigo marcado, apaga a marca e põe gBattlerTarget = ele mesmo.
+TAB_CMD0 = 0x538F54
+ATKC_ORIG = 0x0806C245
 R4 = (0x09FFFE00, 0x09FFFE80)    # descrição longa (FF); antes 0x09FFC988, que o reverso.py passou a usar
 R5 = (0x09A8643C, 0x09A8653C)    # aplicação + tabela + script: lugar da imagem/paleta antigas da Dusk Ball (sem uso
                                  # desde bola_beast.py; não é FF, vai como troca com os bytes originais)
@@ -373,7 +381,7 @@ muls r1, r2, r1
 adds r0, r0, r1
 ldrb r1, [r0, #11]
 cmp r1, #2
-bne s_nada2
+bne s_ataque
 movs r3, #0
 s_busca:
 lsls r0, r3, #1
@@ -399,6 +407,13 @@ strh r2, [r0, r1]
 bl {pos_end}
 strb r3, [r0, r7]
 b s_zera
+s_ataque:
+ldr r0, ={CD_PP}
+movs r1, #0x80
+orrs r1, r7
+strb r1, [r0]
+movs r3, #0
+b s_busca
 s_nada:
 bl {dev_end}
 s_nada2:
@@ -520,9 +535,39 @@ bx r3
 # No fim de cada turno (depois do fim da Possessao, antes de seguir BattleTurnPassed em 0x08044610):
 #   CD 2 -> guarda o PP da Possessao do Greavard e põe 0 (o menu recusa: "não há PP"), CD = 1
 #   CD 1 -> devolve o PP guardado, CD = 0. Só mexe em gBattleMons (o time não muda: o PP só vai para o time no ppreduce).
+ATKC = f'''
+atkc:
+ldr r0, ={CD_PP}
+ldrb r1, [r0]
+movs r2, #0x80
+tst r1, r2
+beq ac_orig
+movs r2, #7
+ands r1, r2
+ldr r2, ={ATK}
+ldrb r2, [r2]
+cmp r1, r2
+bne ac_orig
+movs r1, #0
+strb r1, [r0]
+ldr r0, ={TGT}
+strb r2, [r0]
+ac_orig:
+ldr r0, ={ATKC_ORIG}
+bx r0
+'''
+
+
 ESFRIA = f'''
 esfria:
 push {{r4, r5}}
+ldr r0, ={CD_PP}
+ldrb r1, [r0]
+cmp r1, #0x80
+blo e_marca
+movs r1, #0
+strb r1, [r0]
+e_marca:
 ldr r0, ={EST}
 ldrb r1, [r0]
 movs r2, #3
@@ -768,7 +813,9 @@ def gera(rom):
     assert R4[0] + len(b4) <= R4[1], hex(len(b4))
     b6, e6 = monta(NOME_ASM, R6[0], R6[1])
     assert R6[0] + len(b6) <= R6[1], hex(len(b6))
-    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7)]
+    b8, e8 = monta(ATKC, R8[0], R8[1])
+    gera.atkc = e8['atkc']
+    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7), (R8, b8)]
     gera.extra = (e7['selpp'], desc_at)
     return blocos, (R5, b5), script_at, e2, e3, curta_at
 
@@ -790,6 +837,7 @@ if __name__ == '__main__':
         (G_NOME[0], bytes.fromhex(G_NOME[1]) + rom0[G_NOME[0] + 8:G_NOME[0] + 10], bytes.fromhex('01490847c046') + struct.pack('<I', R6[0] | 1), 'desvio: nome do inimigo em "O que ... vai fazer?"'),
         (G_SEL[0], bytes.fromhex(G_SEL[1]), bytes.fromhex('00480047') + struct.pack('<I', gera.extra[0] | 1), 'desvio: mensagem do descanso no lugar de sem PP'),
         (G_TXT[0], bytes.fromhex(G_TXT[1]), bytes.fromhex('014e09e0') + bytes.fromhex(G_TXT[1])[4:8] + struct.pack('<I', gera.extra[1]), 'texto 745 = mensagem do descanso'),
+        (TAB_CMD0, struct.pack('<I', ATKC_ORIG), struct.pack('<I', gera.atkc | 1), 'attackcanceler: inimigo possuído ataca a si mesmo'),
         (G_FIM[0], bytes.fromhex(G_FIM[1]), bytes.fromhex('004b1847') + struct.pack('<I', e3['fim'] | 1), 'desvio: fim do turno'),
         (r5[0] - 0x08000000, None, b5, 'aplicação + tabela de curas + script (lugar da Dusk Ball antiga)'),
     ]
