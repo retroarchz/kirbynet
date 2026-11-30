@@ -48,7 +48,12 @@ ID_DESCANSO = 0x7FFF   # 745 o Quetzal já usa ("Uma presença sombria..."); aci
 R1 = (0x09FE8B00, 0x09FE8C00)    # verificação, curas, devolve (FF nas duas ROMs)
 R2 = (0x09FFADB0, 0x09FFAF00)    # desvio das escolhas do turno 2 (FF)
 R3 = (0x09FFF860, 0x09FFF900)    # desvio do fim do turno + descrição curta (FF)
-R8 = (0x09FFFE80, 0x09FFFF00)    # ataque no próprio corpo: desvio do attackcanceler (FF)
+R8 = (0x09FFFE80, 0x09FFFF80)    # ataque no próprio corpo: classe, attackcanceler, tipos (FF)
+# Tipos no golpe em si mesmo (pedido 29/11: "fraqueza conta, resistência e imunidade não"): o attackcanceler troca a
+# marca 0x80|inimigo por 0x40|inimigo ("golpe em si mesmo em andamento", apagada no fim do turno pelo esfria).
+# GetTypeModifier (0x080680CC; tabela 0x08538110, 20 tipos, u32 0x1000 = 1x) tem o fim desviado em 0x08068118: com a
+# marca 0x40 e atacante = alvo = o marcado, valor menor que 0x1000 (½, ¼ por tipo, 0) vira 0x1000; 2x continua.
+G_TIPO = (0x68118, '8918086830bc02bc')   # adds r1,r1,r2; ldr r0,[r1]; pop {r4,r5}; pop {r1}
 # Ataque escolhido no turno 2 (pedido 29/11: "o meu pokemon não ganha nenhuma vantagem"): o inimigo usa o golpe de ataque
 # NELE MESMO. O desvio das escolhas põe o golpe como no caso de status e marca CD_PP = 0x80 | inimigo (CD_PP só guarda o
 # PP do descanso depois, no fim do turno). O comando 0x00 (attackcanceler, tabela 0x08538F54, igual nas duas ROMs) passa
@@ -588,13 +593,41 @@ ldr r2, ={ATK}
 ldrb r2, [r2]
 cmp r1, r2
 bne ac_orig
-movs r1, #0
+movs r1, #0x40
+orrs r1, r2
 strb r1, [r0]
 ldr r0, ={TGT}
 strb r2, [r0]
 ac_orig:
 ldr r0, ={ATKC_ORIG}
 bx r0
+tipo:
+adds r1, r1, r2
+ldr r0, [r1]
+movs r1, #0x80
+lsls r1, r1, #5
+cmp r0, r1
+bhs t_fim
+ldr r2, ={CD_PP}
+ldrb r2, [r2]
+lsrs r3, r2, #6
+cmp r3, #1
+bne t_fim
+movs r3, #7
+ands r2, r3
+ldr r3, ={ATK}
+ldrb r3, [r3]
+cmp r2, r3
+bne t_fim
+ldr r3, ={TGT}
+ldrb r3, [r3]
+cmp r2, r3
+bne t_fim
+adds r0, r1, #0
+t_fim:
+pop {{r4, r5}}
+pop {{r1}}
+bx r1
 '''
 
 
@@ -603,7 +636,7 @@ esfria:
 push {{r4, r5}}
 ldr r0, ={CD_PP}
 ldrb r1, [r0]
-cmp r1, #0x80
+cmp r1, #0x40
 blo e_marca
 movs r1, #0
 strb r1, [r0]
@@ -845,6 +878,7 @@ def gera(rom):
     script_at = novo_script
     b8, e8 = monta(ATKC, R8[0], R8[1])
     gera.atkc = e8['atkc']
+    gera.tipo = e8['tipo']
     b2, e2 = monta(r2_asm(e1['ecura'], e1['mon'], e1['devolve'], e1['posbase'], e7['pula'], e8['classe']), R2[0], R2[1])
     curta, longa = textos()
     b3, e3 = monta(r3_asm(e1['mon'], e1['devolve'], e7['esfria']), R3[0], R3[1])
@@ -877,6 +911,7 @@ if __name__ == '__main__':
         (G_NOME[0], bytes.fromhex(G_NOME[1]) + rom0[G_NOME[0] + 8:G_NOME[0] + 10], bytes.fromhex('01490847c046') + struct.pack('<I', R6[0] | 1), 'desvio: nome do inimigo em "O que ... vai fazer?"'),
         (G_SEL[0], bytes.fromhex(G_SEL[1]), bytes.fromhex('00480047') + struct.pack('<I', gera.extra[0] | 1), 'desvio: mensagem do descanso no lugar de sem PP'),
         (G_TXT[0], bytes.fromhex(G_TXT[1]), bytes.fromhex('014e09e0') + bytes.fromhex(G_TXT[1])[4:8] + struct.pack('<I', gera.extra[1]), 'texto 745 = mensagem do descanso'),
+        (G_TIPO[0], bytes.fromhex(G_TIPO[1]), bytes.fromhex('00480047') + struct.pack('<I', gera.tipo | 1), 'tipos: no golpe em si mesmo só a fraqueza conta'),
         (TAB_CMD0, struct.pack('<I', ATKC_ORIG), struct.pack('<I', gera.atkc | 1), 'attackcanceler: inimigo possuído ataca a si mesmo'),
         (G_FIM[0], bytes.fromhex(G_FIM[1]), bytes.fromhex('004b1847') + struct.pack('<I', e3['fim'] | 1), 'desvio: fim do turno'),
         (r5[0] - 0x08000000, None, b5, 'aplicação + tabela de curas + script (lugar da Dusk Ball antiga)'),
