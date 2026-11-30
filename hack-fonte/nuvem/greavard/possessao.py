@@ -48,6 +48,7 @@ ID_DESCANSO = 0x7FFF   # 745 o Quetzal já usa ("Uma presença sombria..."); aci
 R1 = (0x09FE8B00, 0x09FE8C00)    # verificação, curas, devolve (FF nas duas ROMs)
 R2 = (0x09FFADB0, 0x09FFAF00)    # desvio das escolhas do turno 2 (FF)
 R3 = (0x09FFF860, 0x09FFF900)    # desvio do fim do turno + descrição curta (FF)
+R9 = (0x09FFFB90, 0x09FFFC00)    # tabela dos aumentos + script roubo (FF; o veneno.py usa até 0x09FFFB64)
 R8 = (0x09FFFE80, 0x0A000000)    # ataque no próprio corpo: classe, attackcanceler, tipos (FF)
 # Tipos no golpe em si mesmo (pedido 29/11: "fraqueza conta, resistência e imunidade não"): o attackcanceler troca a
 # marca 0x80|inimigo por 0x40|inimigo ("golpe em si mesmo em andamento", apagada no fim do turno pelo esfria).
@@ -544,6 +545,9 @@ bx r3
 #   CD 2 -> guarda o PP da Possessao do Greavard e põe 0 (o menu recusa: "não há PP"), CD = 1
 #   CD 1 -> devolve o PP guardado, CD = 0. Só mexe em gBattleMons (o time não muda: o PP só vai para o time no ppreduce).
 AUMENTOS = [46, 106, 151, 155, 169, 201, 203, 206, 207, 267, 268, 273, 274, 278, 284, 285, 286, 294, 368, 387, 389, 401, 426]
+# Aumento de UM status (efeitos 10-17, 49-55; Withdraw, Swords Dance...): o INIMIGO usa o golpe (texto e animação dele),
+# mas o script "roubo" (marca 0x20|inimigo, trocado no attackcanceler) põe o Greavard como atacante antes do
+# statbuffchange e liga o roxo: só o Greavard sobe, em roxo (pedido 29/11). Os de vários status ficam como abaixo.
 # Aumento do próprio status escolhido no turno 2 (pedido 29/11: "ele não ganha defesa, quem ganha sou somente eu"):
 # vai pelo caminho da cura, o GREAVARD usa o golpe (PP sai da posição dele) e o inimigo não age. Aumentos = golpes de
 # alvo próprio com efeito 10-17, 49-55 ou da lista AUMENTOS (Dragon Dance, Calm Mind, Bulk Up, Quiver Dance, Coil...).
@@ -551,7 +555,7 @@ AUMENTOS = [46, 106, 151, 155, 169, 201, 203, 206, 207, 267, 268, 273, 274, 278,
 # com o inimigo, que usa nele mesmo).
 
 
-def atkc_asm(ecura, tab_aum):
+def atkc_asm(ecura, tab_aum, roubo=0):
     return f'''
 ecura2:
 ldrb r1, [r0, #11]
@@ -561,15 +565,6 @@ ldrb r1, [r0, #8]
 cmp r1, #0x10
 bne e2_cura
 ldrh r1, [r0]
-cmp r1, #10
-blo e2_tab
-cmp r1, #17
-bls e2_sim
-cmp r1, #49
-blo e2_tab
-cmp r1, #55
-bls e2_sim
-e2_tab:
 ldr r2, ={tab_aum}
 e2_l:
 ldrh r3, [r2]
@@ -592,7 +587,7 @@ cmp r1, #2
 bne cl_sim
 ldrb r1, [r0, #8]
 cmp r1, #0x10
-beq cl_nao
+beq cl_proprio
 ldrh r0, [r0]
 cmp r0, #33
 beq cl_nao
@@ -619,12 +614,43 @@ beq cl_nao
 cl_sim:
 movs r0, #1
 bx lr
+cl_proprio:
+ldrh r1, [r0]
+cmp r1, #10
+blo cl_nao
+cmp r1, #17
+bls cl_um
+cmp r1, #49
+blo cl_nao
+cmp r1, #55
+bhi cl_nao
+cl_um:
+ldr r1, ={CD_PP}
+movs r3, #0x20
+orrs r3, r7
+strb r3, [r1]
 cl_nao:
 movs r0, #0
 bx lr
 atkc:
 ldr r0, ={CD_PP}
 ldrb r1, [r0]
+lsrs r2, r1, #5
+cmp r2, #1
+bne ac_ataque
+movs r2, #7
+ands r1, r2
+ldr r2, ={ATK}
+ldrb r2, [r2]
+cmp r1, r2
+bne ac_ataque
+movs r1, #0
+strb r1, [r0]
+ldr r0, ={INSTR}
+ldr r1, ={roubo}
+str r1, [r0]
+bx lr
+ac_ataque:
 movs r2, #0x80
 tst r1, r2
 beq ac_orig
@@ -642,6 +668,22 @@ strb r2, [r0]
 ac_orig:
 ldr r0, ={ATKC_ORIG}
 bx r0
+rouba:
+ldr r0, ={CD}
+ldrb r0, [r0]
+lsrs r0, r0, #4
+movs r1, #7
+ands r0, r1
+ldr r1, ={ATK}
+strb r0, [r1]
+ldr r0, =0x0203FF33
+movs r1, #1
+strb r1, [r0]
+ldr r1, ={INSTR}
+ldr r0, [r1]
+adds r0, #5
+str r0, [r1]
+bx lr
 tipo:
 adds r1, r1, r2
 ldr r0, [r1]
@@ -677,7 +719,7 @@ esfria:
 push {{r4, r5}}
 ldr r0, ={CD_PP}
 ldrb r1, [r0]
-cmp r1, #0x40
+cmp r1, #0x20
 blo e_marca
 movs r1, #0
 strb r1, [r0]
@@ -918,13 +960,15 @@ def gera(rom):
     assert R7[0] + len(b7) <= R7[1], hex(len(b7))
     script_at = novo_script
     tab_aum = struct.pack('<%dH' % (len(AUMENTOS) + 1), *AUMENTOS, 0)
-    t8 = 0
-    for _ in range(4):
-        b8, e8 = monta(atkc_asm(e1['ecura'], t8), R8[0], R8[1])
-        n8 = (R8[0] + len(b8) + 1) & ~1
-        if n8 == t8: break
-        t8 = n8
-    b8 = b8 + bytes(t8 - R8[0] - len(b8)) + tab_aum
+    t8, s8 = R9[0], R9[0] + len(tab_aum)
+    b8, e8 = monta(atkc_asm(e1['ecura'], t8, s8), R8[0], R8[1])
+    # o inimigo "usa" o golpe (texto, PP, animação nele); antes do aumento o atacante vira o Greavard (roxo)
+    roubo = (bytes([0x00, 0x02, 0x03, 0x09, 0x0A, 0xFF]) + struct.pack('<I', e8['rouba'] | 1)
+             + bytes([0x89, 0x01, 0x40]) + struct.pack('<I', 0x084AD4B7)
+             + bytes([0x29, 0x01]) + struct.pack('<I', 0x020233A1) + bytes([0x02]) + struct.pack('<I', 0x084AD4A7)
+             + bytes([0x39, 0x20, 0x00, 0x28]) + struct.pack('<I', 0x084AD4AF))
+    b9 = tab_aum + roubo
+    assert R9[0] + len(b9) <= R9[1], hex(len(b9))
     assert R8[0] + len(b8) <= R8[1], hex(len(b8))
     gera.atkc = e8['atkc']
     gera.tipo = e8['tipo']
@@ -938,7 +982,7 @@ def gera(rom):
     assert R4[0] + len(b4) <= R4[1], hex(len(b4))
     b6, e6 = monta(NOME_ASM, R6[0], R6[1])
     assert R6[0] + len(b6) <= R6[1], hex(len(b6))
-    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7), (R8, b8)]
+    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7), (R8, b8), (R9, b9)]
     gera.extra = (e7['selpp'], desc_at)
     return blocos, (R5, b5), script_at, e2, e3, curta_at
 
