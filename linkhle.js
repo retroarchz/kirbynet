@@ -330,6 +330,7 @@ const LinkHLE = (() => {
                     assina: 0x0203F3FC, mascara: 0x0203F3FB, ordem: 0x0203EA34 };
   const ESCUDO = { base: 0x0203FF80, tarefa: 0x09FFAB41, lugares: 6, aviso: 12, repete: 120 };
 
+  const BEBE_MS = 16;      // acelerando: no máximo um BEBE (estado no mapa) por quadro de tempo real na rede
   const DEAD_MS = 15000;   // ligado comigo e sem dar notícia há tanto tempo: caiu (o jogo recebe o "desconectar")
   // foto antes da luta: 1 por segundo; a luta acaba com 2 s seguidos livres no mapa; fuga: texto + som (~70 quadros) e tela escura
   const FOTO_QUADROS = 60, LUTA_CALMA = 120, FUGA_QUADROS = 100;
@@ -366,7 +367,8 @@ const LinkHLE = (() => {
     // auto: fase 0 = jogando, 1 = abrindo o cabo, 2 = conectando, 3 = desistindo (B da própria tarefa do jogo)
     let auto = false, fase = 0, lista = null, tarefa = 0, faseT = 0, pedido = null, pausa = 0, avisos = 0;
     // desligou: o jogador usou DESCONECTAR, então fica sozinho até abrir o COOP de novo. saindo/expulso: a saída não foi dele
-    let acel = false;   // acelerando: o automático não liga ninguém até parar
+    let acel = false;   // acelerando (o jogo deste aparelho roda mais rápido; ligar o cabo continua: o worker volta a 1x pelo devagar)
+    let bebeGuardado = null, bebeT = 0;   // acelerando: último BEBE ainda não mandado e quando foi o último mandado
     let desligou = false, saindo = false, expulso = false, meuBye = false, grupo = "", grupoT = 0, assenta = 0;
     const evita = new Map();      // vaga -> até quando fica de fora: quem fez a ligação falhar não derruba os outros
     const avisados = new Map();   // vaga -> { n: nível (0 ocupado, 1 livre e sozinho, 2 parado no coop), t }
@@ -417,7 +419,7 @@ const LinkHLE = (() => {
     }
     function reset() {
       if (sub) exitSub(false);
-      ids = null; go = null; echo.length = 0; ask = null; busy.clear();
+      ids = null; go = null; echo.length = 0; ask = null; busy.clear(); bebeGuardado = null;
       for (const q of inbox.values()) q.length = 0;
     }
     // Fila de um jogador grande demais (aba ou aparelho que engasgou, aparelho mais lento): o BEBE é o estado inteiro dele (mapa,
@@ -504,7 +506,7 @@ const LinkHLE = (() => {
     // 1 = sozinho no mapa, 2 = no coop no mapa; sem menu, script ou transição. 0 = ocupado. Andando conta como livre:
     // a conexão só espera acabar o passo (entrePassos), senão quem nunca para de andar nunca entraria
     function nivel() {
-      if (desligou || acel || fase || saindo || sub || duo) return 0;
+      if (desligou || fase || saindo || sub || duo) return 0;
       if (ram.r32(AUTO.cb2) !== AUTO.field || ram.r8(AUTO.lock) || ram.r8(AUTO.ctx) !== AUTO.ctxLivre) return 0;
       if (ram.r8(AUTO.fade) & 0x80) return 0;
       const cb1 = ram.r32(AUTO.cb1);
@@ -848,10 +850,15 @@ const LinkHLE = (() => {
             const idx = (pos + k) % CAP, c = new Array(CMD);
             for (let j = 0; j < CMD; j++) c[j] = r16(SQ + (j * CAP + idx) * 2);
             echo.push(c);
+            // acelerando: o BEBE é o estado inteiro (posição, mapa), então só o mais novo vai para a rede, no máximo um a cada
+            // BEBE_MS de tempo real. A 8x eram ~500 mensagens por segundo e a conexão engasgava. O resto vai sempre, na ordem
+            if (acel && ehBebe(c)) { bebeGuardado = c; continue; }
+            if (bebeGuardado) { send({ k: "c", w: bebeGuardado }); bebeGuardado = null; bebeT = now(); }
             send({ k: "c", w: c });
             if (c[0] === 0xCAFE) meuBye = true;   // o meu jogo mandou o "desconectar"
           }
           if (cnt) { w8(SQ_POS, (pos + cnt) % CAP); w8(SQ_CNT, 0); }
+          if (bebeGuardado && (!acel || now() - bebeT >= BEBE_MS)) { send({ k: "c", w: bebeGuardado }); bebeGuardado = null; bebeT = now(); }
         }
         if (C && st === ST_CONN && ids) {
           zNaEspera();
@@ -915,12 +922,19 @@ const LinkHLE = (() => {
       // a sala acabou: o jogo recebe o "desconectar" de todos que estavam ligados comigo
       soltaTodos() { for (const s of [...(ids || [])]) if (s !== me) this.left(s); peers.clear(); avisados.clear(); },
       get fase() { return fase; },
+      // acelerando: enquanto o cabo liga ou religa, o jogo tem de andar em 1x (o worker obedece). Testado (hack-fonte/coop3/acel):
+      // com um lado a 8x, a ligação acabava só do lado rápido e o lento ficava em "conectando" para sempre. Já ligados, no mapa,
+      // cada um anda no próprio ritmo. Vale para a entrada no coop, a espera do treinador, a dupla da batalha e a volta ao mapa
+      get devagar() {
+        return !!(fase || pedido || ask || liberar || sub || duo || rejoin.size || voltar != null || fuga !== null ||
+                  (open && !ids) || (armed && r8(STATE) !== ST_CONN) || (C && ids && waiting()));
+      },
       // para a linha de baixo da tela: quantos ligados no cabo, meu nível, e quem da sala está em que nível
       get resumo() { const t = now(); return { ligados: ids ? ids.length : 0, ids: ids ? ids.slice() : null, n: nivel(), fase, desligou, acel, me, outros: [...avisados].map(([s, v]) => [s, t - v.t < AUTO_VALE ? v.n : -1]) }; },
       get desligou() { return desligou; },
       // posição de cada vaga na ordem de quem manda (todos recebem a mesma lista de nomes da sala, então todos concordam)
       set prioridade(v) { prio = Array.isArray(v) ? v.slice() : null; },
-      // acelerar (só com o cabo solto): enquanto acelera, fica de fora do coop automático
+      // acelerando (worker): o BEBE vai para a rede no máximo a cada BEBE_MS; ver também devagar
       set acelerando(v) { acel = !!v; },
       // log de atraso (1 vez por segundo): por jogador ligado, comandos dele esperando agora, o máximo no último segundo e há
       // quantos ms não chega nada dele; linhas na fila do jogo; BEBE velhos descartados no último segundo. Zera os máximos

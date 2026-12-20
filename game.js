@@ -793,8 +793,8 @@ function startRun(opts) {
   sendKeys(run);
 }
 
-// Acelerar (como o fast forward dos emuladores). Só sozinho / "Mesmo PC": em sala, todos os
-// aparelhos rodam o jogo no mesmo passo, então um não pode correr na frente dos outros.
+// Acelerar (como o fast forward dos emuladores). Sozinho, "Mesmo PC" ou no coop do Quetzal pelo cabo (cada um no seu ritmo).
+// Em sala de passo junto, todos os aparelhos rodam o jogo no mesmo passo, então um não pode correr na frente dos outros.
 // PC: segurar Espaço · Xbox / controle: segurar RT · celular: botão ⏩ no menu ☰ (liga/desliga)
 // A velocidade é escolhida no botão ao lado (2x a 16x, como o My Boy) e fica lembrada aqui.
 // Se o aparelho não aguentar, o jogo roda o mais rápido que ele conseguir.
@@ -820,14 +820,18 @@ function cycleTurboSpeed() {
 // em coop automático o turbo só para enquanto o cabo estiver ligado (ou ligando) com alguém: desconectou, cada um acelera
 // o seu. run.coop = último resumo do cabo (linkhle.resumo), chega no status 1 vez por segundo
 const emGrupo = (run) => !!run.net || !!(run.link && run.link.nPeers > 0 && run.coop && (run.coop.ligados > 1 || run.coop.fase || run.coop.amigos));
+// O cabo do Quetzal (linkhle.js) deixa cada um acelerar: no mapa o cabo leva estado, não os botões de cada quadro, e enquanto ele
+// liga ou religa o worker volta sozinho para 1x (teste hack-fonte/coop3/acel/par.js). Sala de passo junto (run.net) e o coop do
+// Kirby continuam sem acelerar
+const semTurbo = (run) => !!run.net || (emGrupo(run) && !run.cabo);
 function toggleTurbo() {
-  if (Play.run && emGrupo(Play.run)) return toast("⏩ Acelerar não funciona com o cabo ligado: desconecte no COOP do menu.");
+  if (Play.run && semTurbo(Play.run)) return toast("⏩ Acelerar não funciona com o cabo ligado: desconecte no COOP do menu.");
   Turbo.locked = !Turbo.locked; updateTurboButton();
   if (Play.run) sendKeys(Play.run);
 }
 function sendKeys(run) {
   const want = !cheatsOpen() && turboHeld();   // Espaço digitado no código não acelera
-  if (emGrupo(run)) {
+  if (semTurbo(run)) {
     if (want && down.has("Space") && !Turbo.warned) { Turbo.warned = true; toast("⏩ Acelerar não funciona com o cabo ligado: desconecte no COOP do menu."); }
     if (run.ff) { run.ff = 0; run.worker.postMessage({ t: "speed", speed: 1 }); }
   } else if ((want ? Turbo.speed : 0) !== (run.ff || 0)) {
@@ -1880,7 +1884,7 @@ function onWorker(run, m) {
   else if (m.t === "gbmp") ghostBmpOut(run, m);
   else if (m.t === "status") {
     run.coop = m.coop;
-    if (run.ff && emGrupo(run)) { Turbo.locked = false; updateTurboButton(); sendKeys(run); }   // o cabo ligou: para de acelerar
+    if (run.ff && semTurbo(run)) { Turbo.locked = false; updateTurboButton(); sendKeys(run); }   // o cabo ligou: para de acelerar
     // carga da página: parte do tempo gasta pelo kirbynet na linha principal (desenho, som, botões)
     const now = performance.now();
     m.page = Math.round(run.pageBusy / Math.max(1, now - run.pageT) * 100);

@@ -312,8 +312,12 @@ function relogio() {
 function tick() {
   if (!run) return;
   const now = performance.now();
-  // acelerar (só sozinho / "Mesmo PC"): o relógio do jogo anda 'speed' vezes mais rápido
-  const speed = run.speed || 1, fps = FPS * speed, cap = 3 * speed;
+  // acelerar (sozinho, "Mesmo PC" ou no coop do Quetzal pelo cabo): o relógio do jogo anda 'speed' vezes mais rápido.
+  // No coop, enquanto o cabo liga ou religa (entrada, espera do treinador, dupla da batalha) volta para 1x: a ligação só
+  // funciona com os dois no mesmo ritmo (linkhle.js devagar; teste hack-fonte/coop3/acel/par.js)
+  const pedida = run.speed || 1, devagar = () => pedida > 1 && run.hle && run.hle.devagar;
+  const speed = devagar() ? 1 : pedida, fps = FPS * speed, cap = 3 * speed;
+  if (run.vel !== speed) { run.vel = speed; run.t0 = now - run.frames / fps * 1000; }   // mudou: continua do quadro atual
   const budget = now + 10;   // acelerando: no máximo ~10 ms de trabalho por rodada
   let due = Math.floor((now - run.t0) / 1000 * fps);
   if (due - run.frames > 10 * speed) { run.t0 = now - run.frames / fps * 1000; due = run.frames + 1; }
@@ -323,7 +327,7 @@ function tick() {
   let ffRate = 0;
   if (speed === 1) run.ffT = null;
   try {
-    while (run.frames < due && ran < cap && (speed === 1 || ran === 0 || performance.now() < budget)) {
+    while (run.frames < due && ran < cap && (speed === 1 || ran === 0 || performance.now() < budget) && !(speed > 1 && devagar())) {
       const tf = performance.now();
       let spec = false;   // quadro rodado com botões supostos (ainda pode ser desfeito)
       if (run.kcPossivel && !run.kc && !run.kcAvisou && run.frames % 30 === 0 && KirbyCoop.conectado(run.s.ram(run.slot))) {
@@ -386,6 +390,7 @@ function tick() {
             if (b) postMessage({ t: "cabo", bytes: b }, [b.buffer]);
           });
           if (run.hle && run.caboAuto) run.hle.autoLiga();
+          if (run.hle && (run.speed || 1) > 1) run.hle.acelerando = true;   // já estava acelerando quando o cabo apareceu
           if (run.hle && run.caboPrio) run.hle.prioridade = run.caboPrio;
           if (run.hle && run.s.romWrite) run.hle.aoCaixas = (at, b) => run.s.romWrite(at, b);
           // alguém saiu no meio da luta pelo cabo: volta para a foto de antes da luta (memória inteira do motor, sem a ROM)
@@ -996,11 +1001,11 @@ onmessage = async (ev) => {
   }
   else if (m.t === "input") { if (run && run.kc) return; if (run) bookPut(m.slot, m.frame, m.keys); else (pending = pending || []).push([m.slot, m.frame, m.keys]); }
   else if (m.t === "keys") keys = m.keys;
-  else if (m.t === "speed") {   // acelerar: só fora da rede (em sala, todos andam no mesmo passo)
+  else if (m.t === "speed") {   // acelerar: só fora da sala de passo junto (run.net); o cabo do Quetzal aceita
     if (run && !run.net && m.speed !== (run.speed || 1)) {
       run.speed = m.speed;
-      if (run.hle) run.hle.acelerando = m.speed > 1;   // coop automático: acelerando, não liga o cabo
-      run.t0 = performance.now() - run.frames / (FPS * m.speed) * 1000;   // continua do quadro atual
+      if (run.hle) run.hle.acelerando = m.speed > 1;   // cabo: só a posição mais nova vai para a rede
+      run.vel = m.speed; run.t0 = performance.now() - run.frames / (FPS * m.speed) * 1000;   // continua do quadro atual
     }
   }
   else if (m.t === "pm") {   // o que um dos outros achou dos MEUS botões (últimos ~2 s)
