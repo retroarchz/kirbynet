@@ -11,7 +11,8 @@
 #        também (pedido 29/11: Pichu paralisou o Greavard). Os que baixam status (efeitos 18-24, 57-63, 128, 200, 287)
 #        continuam no Greavard, onde o poder secreto vira aumento. Veneno (Toxic 33, Poison Powder/Gas 65,
 #        Venom Drench 288) também vai no Greavard, que adora veneno. Classificação: rotina "classe" (R8).
-#      Fugir, Bolsa, Pokémon -> os dois não fazem nada ("<inimigo> ficou parado, possuído!")
+#      Fugir, Bolsa, Pokémon -> os dois não fazem nada ("<inimigo> ficou parado, possuído!"), menos a Poké Ball: é jogada
+#        e pega sempre (PEGA, ver abaixo)
 #  chosenMovePositions = gBattleStruct + 0x61 (Alpha 9) ou - 0x5C (Coop 3): posbase lê a instrução do jogo em 0x0804A2C4.
 #  Pergunta "O que X vai fazer?" (desvio em 0x08091782): possuindo, X = o inimigo (apelido dele, sem "selvagem").
 #  Fim do turno (desvio em BattleTurnPassed 0x08044608): devolve os golpes/PP do Greavard (caso da cura).
@@ -34,7 +35,35 @@ INSTR, ATK, TGT = 0x0202320C, 0x02023204, 0x02023205
 L = dict(MONS=0x08088790, ACT=0x08046A4C, ORD=0x08046A48, BYT=0x08046A50, CNT=0x08046A44, CMV=0x08044518,
          BS=0x08046B88, CUR=0x08047398, SIDE=0x0808529C)   # BS: ponteiro de gBattleStruct (+0x61 = chosenMovePositions)
 EST, SLOTK, SMOV, SPP, SESP = 0x0203FF74, 0x0203FF75, 0x0203FF76, 0x0203FFE9, 0x0203FFED
-CD, CD_PP = 0x0203FF7E, 0x0203FF7F   # descanso: bits0-3 contador (2 -> 1 -> 0), bits4-6 batalhador; PP guardado
+CD, CD_PP = 0x0203FF7E, 0x0203FF7F
+# Poké Ball no possuído (pedido 20/12/2026): no turno 2, Bolsa com Poké Ball (gLastUsedItem == 1, constante ITEM_LIT do
+# handleballthrow) não é mais "ficou parado": a bola é jogada, o inimigo perde a vez e PEGA = 0x80 | inimigo faz a captura
+# (hack-fonte/nuvem/captura/captura.py) dar 100%. A 'set' apaga PEGA no começo de todo turno. Byte livre (0x0203FF20..2F).
+PEGA, ITEM_LIT = 0x0203FF2E, 0x080887A4
+R13 = (0x09FFA270, 0x09FFA300)       # rotina 'item' (a R2 não tinha mais espaço); FF e fora do que o site grava
+ITEM_ASM = f'''
+item:
+cmp r0, #1
+bne i_nao
+ldr r0, ={ITEM_LIT}
+ldr r0, [r0]
+ldrh r0, [r0]
+cmp r0, #1
+bne i_nao
+ldr r0, ={PEGA}
+movs r1, #0x80
+orrs r1, r7
+strb r1, [r0]
+ldr r0, ={L['ACT']}
+ldr r0, [r0]
+movs r1, #0x0d
+strb r1, [r0, r7]
+movs r0, #1
+bx lr
+i_nao:
+movs r0, #0
+bx lr
+'''   # descanso: bits0-3 contador (2 -> 1 -> 0), bits4-6 batalhador; PP guardado
 R7 = (0x09FFFC00, 0x09FFFE00)        # descanso, pulo da vez, mensagem do descanso (FF)
 # Mensagem do descanso (pedido 29/11): escolher a Possessao no turno de descanso mostra "Possuir desgasta <nome>!
 # Aguarde um turno!" em vez de "Não tem PP restante". TrySetCantSelectMoveBattleScript põe o script de sem PP
@@ -46,7 +75,7 @@ G_SEL = (0x4CD18, '1148a90009181148')   # ldr r0,=gSelectionBattleScripts; lsls 
 G_TXT = (0x1D5BD4, '0149ff2008700ae0842d0202')   # (id > 744) ldr r1,=gDisplayedStringBattle; movs r0,#0xff; strb; b fim; literal
 ID_DESCANSO = 0x7FFF   # 745 o Quetzal já usa ("Uma presença sombria..."); acima de 744 sem uso chega no caminho do texto vazio
 R1 = (0x09FE8B00, 0x09FE8C00)    # verificação, curas, devolve (FF nas duas ROMs)
-R2 = (0x09FFADB0, 0x09FFAF00)    # desvio das escolhas do turno 2 (FF)
+R2 = (0x09FF8070, 0x09FF8200)    # desvio das escolhas do turno 2 (FF). Era 0x09FFADB0..0x09FFAF00: cresceu com a Poké Ball (20/12)
 R3 = (0x09FFF860, 0x09FFF900)    # desvio do fim do turno + descrição curta (FF)
 R9 = (0x09FFFB90, 0x09FFFC00)    # script roubo (FF; o veneno.py usa até 0x09FFFB64)
 R10 = (0x09FFF9A0, 0x09FFFA00)   # rotina pune (FF; o R6 usa até 0x09FFF96C, o veneno começa em 0x09FFFA00)
@@ -307,16 +336,21 @@ bx lr
 '''
 
 
-def r2_asm(ecura, mon_end, dev_end, pos_end, pula, classe, ecura2):
+def r2_asm(ecura, mon_end, dev_end, pos_end, pula, classe, ecura2, item):
     return f'''
 set:
 push {{r4, r5, r6, r7, lr}}
+ldr r0, ={PEGA}
+movs r1, #0
+strb r1, [r0]
 ldr r0, ={EST}
 ldrb r4, [r0]
 movs r0, #3
 ands r0, r4
 cmp r0, #1
-bne s_orig
+beq s_vai
+b s_orig
+s_vai:
 lsrs r6, r4, #2
 movs r0, #7
 ands r6, r0
@@ -351,7 +385,7 @@ ldr r0, =L['ACT']
 ldr r0, [r0]
 ldrb r0, [r0, r6]
 cmp r0, #0
-bne s_nada
+bne s_item
 bl {pos_end}
 ldrb r3, [r0, r6]
 lsls r0, r3, #1
@@ -428,6 +462,12 @@ orrs r1, r7
 strb r1, [r0]
 movs r3, #0
 b s_busca
+s_item:
+bl {item}
+cmp r0, #0
+beq s_nada
+bl {dev_end}
+b s_zera
 s_nada:
 bl {dev_end}
 s_nada2:
@@ -1334,7 +1374,8 @@ def gera(rom):
     assert R8[0] + len(b8) <= R8[1], hex(len(b8))
     gera.atkc = e8['atkc']
     gera.tipo = e8['tipo']
-    b2, e2 = monta(r2_asm(e1['ecura'], e1['mon'], e1['devolve'], e1['posbase'], e7['pula'], e8['classe'], e8['ecura2']), R2[0], R2[1])
+    b13, e13 = monta(ITEM_ASM, R13[0], R13[1])
+    b2, e2 = monta(r2_asm(e1['ecura'], e1['mon'], e1['devolve'], e1['posbase'], e7['pula'], e8['classe'], e8['ecura2'], e13['item']), R2[0], R2[1])
     curta, longa = textos()
     b3, e3 = monta(r3_asm(e1['mon'], e1['devolve'], e7['esfria']), R3[0], R3[1])
     curta_at = R3[0] + len(b3)
@@ -1344,7 +1385,7 @@ def gera(rom):
     assert R4[0] + len(b4) <= R4[1], hex(len(b4))
     b6, e6 = monta(NOME_ASM, R6[0], R6[1])
     assert R6[0] + len(b6) <= R6[1], hex(len(b6))
-    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7), (R8, b8), (R9, b9), (R10, b10), (R11, b11), (R12, b12)]
+    blocos = [(R1, b1), (R2, b2), (R3, b3), (R4, b4), (R6, b6), (R7, b7), (R8, b8), (R9, b9), (R10, b10), (R11, b11), (R12, b12), (R13, b13)]
     gera.extra = (e7['selpp'], desc_at)
     return blocos, (R5, b5), script_at, e2, e3, curta_at
 

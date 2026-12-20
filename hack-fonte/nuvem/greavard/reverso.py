@@ -11,6 +11,10 @@
 #     pedido 29/11), a animação usa a cor da PRECISÃO (roxo). Aviso em
 #     0x0203FF33 (RAM livre): A/B ligam ao virar; C/G usam e apagam. Desvios: desvio C 0x080739DC troca o número da animação
 #     (base + status; precisão = 6) antes de mandar tocar.
+#  4) Speed Boost (pedido 20/12/2026): o aumento do fim do turno marcava a cópia, mas o jogo só confere a Opportunist
+#     (AbilityBattleEffects 0x0805202C caso 18) depois de golpe e na entrada; no fim do turno a marca era apagada sem uso.
+#     O script do Speed Boost (0x084B1695, apontado em 0x08054220) ganha uma cópia em que o end3 vira callnative SB + end3:
+#     SB avança 5 e chama o caso 18, que empilha o script oculto da cópia (com o roxo do aviso 0x0203FF33).
 # Endereços de tabelas são lidos das constantes do próprio jogo (a Coop 3 tem gBattleMons e posições em outro lugar).
 # Uso: python reverso.py ROM [ROM2...] -> confere e grava reverso_entradas.txt (QZ_NUVEM.fix) e reverso_novo.txt (novo)
 import os, re, struct, sys
@@ -33,6 +37,8 @@ GANCHOS = {   # nome: (endereço, bytes originais, registrador do pulo)
 }
 L_MONS, L_POS, L_ATK, L_SCR, L_73A1C, L_SCRIPT_OPP = 0x08088790, 0x0808529C, 0x08081798, 0x08081858, 0x08073A1C, 0x08057B4C
 HAB = 0x08058815             # GetBattlerAbility
+CUR_INSTR, ABIL_EF = 0x0202320C, 0x0805202D   # gBattlescriptCurrInstr (constante de 0x080897B0), AbilityBattleEffects
+SPEEDB, SPEEDB_LIT = 0x084B1695, 0x54220      # script do Speed Boost e a constante que aponta para ele
 SCRIPT_OCULTO = 0x084B2C74 + 11
 
 ASM = f'''
@@ -334,8 +340,30 @@ bx lr
 eh_nao:
 movs r0, #0
 bx lr
+
+SB:
+push {{r4, lr}}
+sub sp, #8
+ldr r0, ={CUR_INSTR}
+ldr r1, [r0]
+adds r1, #5
+str r1, [r0]
+movs r0, #0
+str r0, [sp]
+movs r0, #18
+movs r1, #0
+movs r2, #0
+movs r3, #0
+ldr r4, ={ABIL_EF}
+bl chama_r4
+add sp, #8
+pop {{r4}}
+pop {{r0}}
+bx r0
+chama_r4:
+bx r4
 '''
-NOMES = list(GANCHOS)
+NOMES = list(GANCHOS) + ['SB']
 
 def monta():
     ks = Ks(KS_ARCH_ARM, KS_MODE_THUMB)
@@ -377,6 +405,16 @@ def monta():
 if __name__ == '__main__':
     blob, ent = monta()
     a = ONDE - 0x08000000
+    rom0 = open(sys.argv[1], 'rb').read()
+    sb0 = rom0[SPEEDB - 0x08000000:SPEEDB - 0x08000000 + 27]
+    assert sb0[0] == 0x89 and sb0[-1] == 0x3F and struct.unpack_from('<I', sb0, 3)[0] == SPEEDB + 26, sb0.hex()
+    sbs = ONDE + len(blob)                       # cópia do script logo depois do código
+    fim_sbs = sbs + 26 + 5                       # o end3 da cópia
+    script = sb0[:3] + struct.pack('<I', fim_sbs) + sb0[7:26] + b'\xff' + struct.pack('<I', ent['SB'] | 1) + b'\x3f'
+    blob = blob + script
+    assert ONDE + len(blob) <= FIM, hex(len(blob))
+    for caminho in sys.argv[1:]:
+        assert struct.unpack_from('<I', open(caminho, 'rb').read(), SPEEDB_LIT)[0] == SPEEDB, caminho
     ganchos = []
     for nome, (at, orig, reg) in GANCHOS.items():
         g = struct.pack('<HH', 0x4800 | reg << 8, 0x4700 | reg << 3) + struct.pack('<I', ent[nome] | 1)
@@ -390,13 +428,14 @@ if __name__ == '__main__':
     with open(os.path.join(AQUI, 'reverso_entradas.txt'), 'w', encoding='utf-8') as f:
         for at, o, g, nome in ganchos:
             f.write(f'    [0x{at:X}, "{o.hex()}", "{g.hex()}"],   // poder secreto do Greavard: desvio {nome}; fonte hack-fonte/nuvem/greavard/reverso.py' + chr(10))
+        f.write(f'    [0x{SPEEDB_LIT:X}, "{struct.pack("<I", SPEEDB).hex()}", "{struct.pack("<I", sbs).hex()}"],   // poder secreto do Greavard: Speed Boost do inimigo também é copiado (script novo); fonte hack-fonte/nuvem/greavard/reverso.py' + chr(10))
     with open(os.path.join(AQUI, 'reverso_novo.txt'), 'w', encoding='utf-8') as f:
         f.write(f'    [0x{a:X}, "{blob.hex()}"],   // poder secreto do Greavard (código)' + chr(10))
     from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
     md = Cs(CS_ARCH_ARM, CS_MODE_THUMB)
     inv = {v: k for k, v in ent.items()}
     fimcod = len(blob)
-    for i in md.disasm(blob, ONDE):
+    for i in md.disasm(blob[:len(blob) - len(script)], ONDE):
         if i.address in inv: print('--', inv[i.address])
         print(hex(i.address), i.mnemonic, i.op_str)
     print(len(blob), 'bytes', {k: hex(v) for k, v in ent.items()})

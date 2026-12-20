@@ -6,6 +6,9 @@
 # (a mesma conta do jogo: PS*48/PSmáx < 10), põe r6 = 255. Depois segue igual: captura (0x080886BC) ou balança (0x08088804).
 # Endereços de gBattleMons/gBattlerTarget/gLastUsedItem são lidos das constantes da própria função (a Coop 3 tem
 # gBattleMons em outro lugar). r4 e r5 não são mexidos (o resto da função usa).
+# Possuído (pedido 20/12/2026): no turno 2 da Possessao, a Poké Ball jogada no inimigo possuído pega sempre. A rotina 'set' da
+# Possessao (greavard/possessao.py) deixa a Bolsa com Poké Ball passar e marca PEGA (0x0203FF2E) = 0x80 | inimigo; aqui a
+# marca é lida e apagada a cada Poké Ball. A 'set' apaga a marca no começo de todo turno (nada sobra para outra luta).
 # Uso: python captura.py ROM [ROM2...] -> confere e grava entradas.txt (QZ_NUVEM.fix) e novo.txt (QZ_NUVEM.novo)
 import os
 import re
@@ -32,7 +35,16 @@ cmp r0, #1
 bne fim
 ldr r0, L_alvo
 ldr r0, [r0]
-ldrb r0, [r0]
+ldrb r3, [r0]
+ldr r2, L_pega
+ldrb r1, [r2]
+movs r0, #0
+strb r0, [r2]
+movs r0, #0x80
+orrs r0, r3
+cmp r1, r0
+beq pega
+adds r0, r3, #0
 movs r1, #0x60
 muls r0, r1
 ldr r1, L_mons
@@ -46,6 +58,7 @@ movs r3, #10
 muls r2, r3
 cmp r1, r2
 bcs fim
+pega:
 movs r6, #0xff
 fim:
 cmp r6, #0xfe
@@ -56,8 +69,8 @@ pegou:
 ldr r0, L_pegou
 bx r0
 '''
-LITS = ['L_item', 'L_alvo', 'L_mons', 'L_balanca', 'L_pegou']
-VALS = [0x080887A4, 0x08088794, 0x08088790, 0x08088805, 0x080886BD]   # constantes da função (endereços das variáveis) e voltas
+LITS = ['L_item', 'L_alvo', 'L_mons', 'L_balanca', 'L_pegou', 'L_pega']
+VALS = [0x080887A4, 0x08088794, 0x08088790, 0x08088805, 0x080886BD, 0x0203FF2E]   # constantes da função (endereços das variáveis) e voltas
 
 
 def codigo():

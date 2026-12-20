@@ -1,0 +1,1 @@
+    [0xF549D4, "0e530000c51807258b390f46e5342951a96a78739b3e9f5bff7f6f29593a0000", "0e5300004310851ce82c6d4167280d49f469fa769b3e9f5bff7f6f29593a0000"],   // personagem 657..665 nas cores do Greavard (cabelo/roupa escuros, cachecol roxo); fonte hack-fonte/nuvem/greavard/cores657.py

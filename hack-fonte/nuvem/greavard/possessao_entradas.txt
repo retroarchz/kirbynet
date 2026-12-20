@@ -4,7 +4,7 @@
     [0x4A9FC8, "fed24a08", "bbfdff09"],   // Possessao: efeito 0x18D -> script da Possessao; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x12DBB64, "a2722c09", "c4f8ff09"],   // Possessao: descrição curta; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x12DC8A4, "a67b2d09", "00feff09"],   // Possessao: descrição longa; fonte hack-fonte/nuvem/greavard/possessao.py
-    [0x469FC, "f0b557464e464546", "004b1847b1adff09"],   // Possessao: desvio: escolhas do turno 2; fonte hack-fonte/nuvem/greavard/possessao.py
+    [0x469FC, "f0b557464e464546", "004b18477180ff09"],   // Possessao: desvio: escolhas do turno 2; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x91782, "0f49fd20087007204870", "01490847c04611f9ff09"],   // Possessao: desvio: nome do inimigo em "O que ... vai fazer?"; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x4CD18, "1148a90009181148", "004800471bfdff09"],   // Possessao: desvio: mensagem do descanso no lugar de sem PP; fonte hack-fonte/nuvem/greavard/possessao.py
     [0x1D5BD4, "0149ff2008700ae0842d0202", "014e09e008700ae0c5fdff09"],   // Possessao: texto 745 = mensagem do descanso; fonte hack-fonte/nuvem/greavard/possessao.py
