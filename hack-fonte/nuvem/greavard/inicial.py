@@ -15,7 +15,9 @@ import os, struct, sys
 import possessao as P
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-ONDE = (0x09FF3E00, 0x09FF3F00)      # FF nas duas ROMs, fora das faixas do editor de eventos
+ONDE = (0x09FFA1C0, 0x09FFA2C0)      # FF nas duas ROMs e fora de tudo que o site grava ao abrir: editor de eventos (LIVRE),
+                                     # código do cabo (linkhle.js, que usa 0x09FF3510..0x09FF3FEC) e worker (barco, música).
+                                     # 1ª versão ficou em 0x09FF3E00 e o linkhle.js gravou por cima: a página virou lixo.
 PAG10 = 0x1999450                    # entrada {ponteiro, quantidade} da página GEN. 10
 LISTA = [1520, 1523, 1526, 1300]
 SPECIAL = 0x2BF2EC + 4 * 830
