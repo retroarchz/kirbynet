@@ -369,6 +369,15 @@ const LinkHLE = (() => {
     // desligou: o jogador usou DESCONECTAR, então fica sozinho até abrir o COOP de novo. saindo/expulso: a saída não foi dele
     let acel = false;   // acelerando (o jogo deste aparelho roda mais rápido; ligar o cabo continua: o worker volta a 1x pelo devagar)
     let bebeGuardado = null, bebeT = 0;   // acelerando: último BEBE ainda não mandado e quando foi o último mandado
+    // acelerando: cada passo (casa nova) vai na hora, nenhum é pulado, e o movimento dele (palavra 4, tabela do Emerald) vira o
+    // andar mais rápido (2D-30): no jogo dos outros o boneco anda rápido passo a passo em vez de pular de casa em casa (pedido 20/12)
+    let casaMandada = "";
+    const RAPIDO = 0x2D;
+    const rapido = (c) => {
+      const a = c[4] & 0xFF, b = a >= 0x08 && a <= 0x0B ? 0x08 : a >= 0x15 && a <= 0x18 ? 0x15 : a >= 0x35 && a <= 0x38 ? 0x35 : -1;
+      if (b < 0) return c;
+      const d = c.slice(); d[4] = (c[4] & 0xFF00) | (RAPIDO + a - b); return d;
+    };
     let desligou = false, saindo = false, expulso = false, meuBye = false, grupo = "", grupoT = 0, assenta = 0;
     const evita = new Map();      // vaga -> até quando fica de fora: quem fez a ligação falhar não derruba os outros
     const avisados = new Map();   // vaga -> { n: nível (0 ocupado, 1 livre e sozinho, 2 parado no coop), t }
@@ -852,13 +861,18 @@ const LinkHLE = (() => {
             echo.push(c);
             // acelerando: o BEBE é o estado inteiro (posição, mapa), então só o mais novo vai para a rede, no máximo um a cada
             // BEBE_MS de tempo real. A 8x eram ~500 mensagens por segundo e a conexão engasgava. O resto vai sempre, na ordem
-            if (acel && ehBebe(c)) { bebeGuardado = c; continue; }
-            if (bebeGuardado) { send({ k: "c", w: bebeGuardado }); bebeGuardado = null; bebeT = now(); }
+            if (acel && ehBebe(c)) {
+              const casa = c[1] + "," + c[2] + "," + c[3];
+              if (casa === casaMandada) { bebeGuardado = c; continue; }
+              casaMandada = casa; bebeGuardado = null; send({ k: "c", w: rapido(c) }); bebeT = now();
+              continue;
+            }
+            if (bebeGuardado) { send({ k: "c", w: rapido(bebeGuardado) }); bebeGuardado = null; bebeT = now(); }
             send({ k: "c", w: c });
             if (c[0] === 0xCAFE) meuBye = true;   // o meu jogo mandou o "desconectar"
           }
           if (cnt) { w8(SQ_POS, (pos + cnt) % CAP); w8(SQ_CNT, 0); }
-          if (bebeGuardado && (!acel || now() - bebeT >= BEBE_MS)) { send({ k: "c", w: bebeGuardado }); bebeGuardado = null; bebeT = now(); }
+          if (bebeGuardado && (!acel || now() - bebeT >= BEBE_MS)) { send({ k: "c", w: rapido(bebeGuardado) }); bebeGuardado = null; bebeT = now(); }
         }
         if (C && st === ST_CONN && ids) {
           zNaEspera();
