@@ -38,9 +38,9 @@ EST, SLOTK, SMOV, SPP, SESP = 0x0203FF74, 0x0203FF75, 0x0203FF76, 0x0203FFE9, 0x
 CD, CD_PP = 0x0203FF7E, 0x0203FF7F
 # Poké Ball no possuído (pedido 20/12/2026): no turno 2, Bolsa com Poké Ball (gLastUsedItem == 1, constante ITEM_LIT do
 # handleballthrow) não é mais "ficou parado": a bola é jogada, o inimigo perde a vez e PEGA = 0x80 | inimigo faz a captura
-# (hack-fonte/nuvem/captura/captura.py) dar 100%. A 'set' apaga PEGA no começo de todo turno. Byte livre (0x0203FF20..2F).
+# (hack-fonte/nuvem/captura/captura.py) dar 100%. A 'set' apaga PEGA e ROUBO (PEGA+1, roubo.py) no começo de todo turno. Byte livre (0x0203FF20..2F).
 PEGA, ITEM_LIT = 0x0203FF2E, 0x080887A4
-R13 = (0x09FFA270, 0x09FFA300)       # rotina 'item' (a R2 não tinha mais espaço); FF e fora do que o site grava
+R13 = (0x09FFA270, 0x09FFA2B0)       # (0x09FFA2B0.. é do roubo.py) rotina 'item' (a R2 não tinha mais espaço); FF e fora do que o site grava
 ITEM_ASM = f'''
 item:
 cmp r0, #1
@@ -343,6 +343,7 @@ push {{r4, r5, r6, r7, lr}}
 ldr r0, ={PEGA}
 movs r1, #0
 strb r1, [r0]
+strb r1, [r0, #1]
 ldr r0, ={EST}
 ldrb r4, [r0]
 movs r0, #3
