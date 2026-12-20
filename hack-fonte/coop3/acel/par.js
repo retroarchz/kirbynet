@@ -3,7 +3,7 @@
 const fs = require("fs"), path = require("path");
 const SITE = path.join(__dirname, "../../..");
 const { open, K } = require(path.join(SITE, "hack-fonte/metaknight/teste/lib.js"));
-const LinkHLE = require(path.join(SITE, "linkhle.js"));
+const LinkHLE = require(process.env.LINK || path.join(SITE, "linkhle.js"));
 const ROM = process.argv[2], VEL = +(process.argv[3] || 8), TICKS = +(process.argv[4] || 3000), JUNTA = process.argv[5] !== "0";
 const SHA = "cee4fb273fd301762c2dc29d65d83db08f1d68ca", ATRASO = 3;
 let tick = 0; const fake = { t: 0 };

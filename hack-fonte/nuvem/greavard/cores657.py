@@ -3,10 +3,14 @@
 # cachecol azul (6..9) em tons de roxo/lilás da vela. Só muda a paleta 0x08F549D4 (marca 0x3ADF), que nenhum outro sprite
 # usa (conferido: só 657..665). O surf (engine-worker flutuaVigia) pinta as cores 7/9 de azul na aura e devolve lendo a
 # ROM, então volta para estas. Os amigos no coop veem igual (a ROM de todos tem a mesma troca).
+# Imagem de costas da luta e de frente (20/12, relato "ainda está com as cores antigas" na luta): a mesma paleta, guardada
+# comprimida (LZ só de literais, 40 bytes) em 0x09EC51D8 (apontada em 0x084ED950) e 0x09EC7A00 (0x084EF558). Regravadas
+# no mesmo formato e tamanho.
 # Uso: python cores657.py ROM [ROM2...] -> confere e grava cores657_entradas.txt (QZ_NUVEM.fix) e cores657.png (antes/depois)
 import os, struct, sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PAL, TAB, A = 0xF549D4, 0x090EC814 - 0x08000000, 0x08000000
+LZ = [0x1EC51D8, 0x1EC7A00]          # paletas da luta (costas e frente), LZ só de literais
 NOVO = {2: (26, 22, 34), 3: (44, 38, 58), 4: (70, 60, 92), 5: (104, 90, 134),           # cabelo e roupa
         6: (56, 30, 84), 7: (104, 66, 150), 8: (160, 120, 210), 9: (208, 188, 236)}      # cachecol
 c555 = lambda r, g, b: (r >> 3) | (g >> 3) << 5 | (b >> 3) << 10
@@ -23,8 +27,13 @@ if __name__ == '__main__':
     pal = list(struct.unpack_from('<16H', orig))
     for k, v in NOVO.items(): pal[k] = c555(*v)
     novo = struct.pack('<16H', *pal)
+    lit = lambda d: bytes([0x10, 32, 0, 0]) + b''.join(b'\x00' + d[k:k + 8] for k in range(0, 32, 8))
+    for r in roms:
+        for o in LZ: assert r[o:o + 40] == lit(orig), hex(o)
     with open(os.path.join(AQUI, 'cores657_entradas.txt'), 'w', encoding='utf-8') as f:
         f.write(f'    [0x{PAL:X}, "{orig.hex()}", "{novo.hex()}"],   // personagem 657..665 nas cores do Greavard (cabelo/roupa escuros, cachecol roxo); fonte hack-fonte/nuvem/greavard/cores657.py\n')
+        for o in LZ:
+            f.write(f'    [0x{o:X}, "{lit(orig).hex()}", "{lit(novo).hex()}"],   // personagem nas cores do Greavard: paleta da luta (imagem de costas/frente); fonte hack-fonte/nuvem/greavard/cores657.py\n')
     from PIL import Image
     R = roms[0]; u32 = lambda o: struct.unpack_from('<I', R, o)[0]
     Z, linhas = 4, []

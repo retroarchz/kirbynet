@@ -925,9 +925,12 @@ const LinkHLE = (() => {
       // acelerando: enquanto o cabo liga ou religa, o jogo tem de andar em 1x (o worker obedece). Testado (hack-fonte/coop3/acel):
       // com um lado a 8x, a ligação acabava só do lado rápido e o lento ficava em "conectando" para sempre. Já ligados, no mapa,
       // cada um anda no próprio ritmo. Vale para a entrada no coop, a espera do treinador, a dupla da batalha e a volta ao mapa
+      // Cabo aberto ou armado sem ligar só segura em 1x se há outro jogador com o cabo aberto: sozinho, o coop automático
+      // deixa o cabo armado esperando para sempre e o jogo nunca acelerava (relato do usuário 20/12)
       get devagar() {
         return !!(fase || pedido || ask || liberar || sub || duo || rejoin.size || voltar != null || fuga !== null ||
-                  (open && !ids) || (armed && r8(STATE) !== ST_CONN) || (C && ids && waiting()));
+                  (ids && C && waiting()) ||
+                  (((open && !ids) || (armed && r8(STATE) !== ST_CONN)) && openPeers().length > 0));
       },
       // para a linha de baixo da tela: quantos ligados no cabo, meu nível, e quem da sala está em que nível
       get resumo() { const t = now(); return { ligados: ids ? ids.length : 0, ids: ids ? ids.slice() : null, n: nivel(), fase, desligou, acel, me, outros: [...avisados].map(([s, v]) => [s, t - v.t < AUTO_VALE ? v.n : -1]) }; },
