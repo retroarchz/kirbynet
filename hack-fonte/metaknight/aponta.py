@@ -20,12 +20,24 @@ SITIO, VOLTA = 0x0809AEE8, 0x0809AEF6
 ANIM = 0x157
 TIRO, FIM = 6, 26
 
-# braço direito esticado com o dedo, por cima do Kirby parado (animação 0, quadro 0); espaço = deixa como está
-BRACO = {7: (15, '11111111'),
-         8: (13, '33333333331111'),
-         9: (13, '333333333333331'),
-         10: (13, '44444444441111'),
-         11: (15, '11111111')}
+# o toquinho do braço, por cima do Kirby parado (animação 0, quadro 0), até o punho da luva; espaço = deixa como está
+BRACO = {7: (18, '111'), 8: (17, '3341'), 9: (17, '3341'), 10: (17, '4441'), 11: (18, '111')}
+
+# luva fazendo "arminha", como o Master Hand do jogo (animação 0x335, quadro 12): polegar, indicador e dedos fechados.
+# Cores da coroa (coroa.CORES): 8 branco, 5 claro, 6 sombra, 7 sombra forte, 1 contorno
+MAO = """
+....111.........
+...18851........
+...18861........
+...18861111111..
+.11888888888851.
+185888555555561.
+18588711111111..
+1858718851......
+1858877771......
+1658718851......
+.11677661.......
+...11111........""".split()
 
 
 def corpo():
@@ -47,19 +59,40 @@ def corpo():
     return g
 
 
-def raio():
-    """64x8: raio roxo com miolo branco, cabeça à direita (cores da coroa: F branco, 9 a E do claro ao escuro)"""
+def maos():
+    """3 desenhos de 32x32 com a coroa de parado e a luva (cores da coroa): preparo (mão recuada), coice, apontando.
+    Canto = (40, 48) no desenho de am.py; o corpo parado vai de (38, 63) a (58, 81)"""
+    import am
+    vr = bytearray(0x400)
+    for c in am.script(ANIM, 0):
+        if c[0] == 'tiles': o = am.R(am.TILES4) + 32 * c[1]; vr[:32 * c[2]] = am.ROM[o:o + 32 * c[2]]
+        elif c[0] == 'show': im = am.render_frame(ANIM, c[2], bytes(vr), list(range(16)), 96); break
+    r = []
+    for m, x0, y0 in ((MAO, 54, 61), (MAO, 56, 63), (MAO, 57, 65)):
+        g = [[im.getpixel((40 + x, 48 + y))[0] // 8 if im.getpixel((40 + x, 48 + y))[3] else 0 for x in range(32)] for y in range(32)]
+        for y, l in enumerate(m):
+            for x, v in enumerate(l):
+                if v != '.' and x0 - 40 + x < 32: g[y0 - 48 + y][x0 - 40 + x] = int(v, 16)
+        r.append(g)
+    return r
+
+
+def raio(fase):
+    """64x8: relâmpago em ziguezague com ponta de flecha à direita; as duas fases se alternam e ele estala"""
     g = [[0] * 64 for _ in range(8)]
-    for x in range(64):
-        t = x / 63
-        h = .4 + 3.3 * min(1, t * 1.35) ** .8
-        if x > 58: h *= (1 - ((x - 58) / 6) ** 2) ** .5
+    nos = ((0, 4), (9, 2), (15, 5), (25, 1), (32, 5), (42, 2), (48, 5), (56, 3), (63, 3)) if fase == 0 else \
+          ((0, 3), (7, 5), (14, 2), (22, 5), (30, 2), (39, 5), (46, 2), (55, 4), (63, 3))
+    for (xa, ya), (xb, yb) in zip(nos, nos[1:]):
+        for x in range(xa, xb + 1):
+            y = round(ya + (yb - ya) * (x - xa) / (xb - xa))
+            for d, c in ((-2, 14), (2, 14), (-1, 12), (1, 12), (0, 8)):
+                if abs(d) == 2 and x < 20: continue
+                if 0 <= y + d < 8 and (g[y + d][x] == 0 or c < g[y + d][x]): g[y + d][x] = c
+    for x in range(54, 64):                       # ponta
+        h = (63 - x) * .45
         for y in range(8):
-            d = abs(y - 3.5) / h if h > .3 else 9
-            if d > 1: continue
-            tons = (15, 9, 11, 12, 13, 14)
-            k = d * 4.2 + (1 - t) * 2.2 + (.8 if (x * 5 + y * 3) % 11 == 0 and t < .7 else 0)
-            g[y][x] = tons[min(5, int(k))]
+            d = abs(y - 3.5)
+            g[y][x] = 8 if d <= h - 1.6 else 12 if d <= h - .7 else 14 if d <= h + .3 else 0
     return g
 
 
@@ -69,18 +102,26 @@ def blocos(g):
 
 
 def desenhos():
-    r = raio()      # duas metades de 32x8: os blocos de cada uma ficam seguidos
-    return blocos(corpo()) + blocos([l[:32] for l in r]) + blocos([l[32:] for l in r])
+    # raio em duas metades de 32x8: os blocos de cada uma ficam seguidos
+    return blocos(corpo()) + b''.join(blocos([l[:32] for l in r]) + blocos([l[32:] for l in r]) for r in (raio(0), raio(1))) + \
+        b''.join(blocos(g) for g in maos())
 
 
-def variantes(bloco, quadro):
-    """bloco = número do 1º bloco de desenhos(); quadro(oams, w, h, ox, oy) cria um quadro. -> [corpo, raio]"""
+def variantes(bloco, quadro, pal):
+    """bloco = número do 1º bloco de desenhos(); quadro(oams, w, h, ox, oy) cria um quadro; pal = cores da coroa.
+    -> [corpo, raio, coroa + mão recuada, coroa + mão apontando]"""
     c = quadro([(0, 0x8000, 0)], 32, 32, 13, 19)
-    curto = quadro([(0x4000, 0x4000, 4)], 32, 8, 0, 4)
-    longo = quadro([(0x4000, 0x4000, 0), (0x4000, 0x4000 | 32, 4)], 64, 8, 32, 4)
-    um = struct.pack('<iiI', -1, bloco, 16) + struct.pack('<iii', 4, c, -4)
-    dois = struct.pack('<iiI', -1, bloco + 16, 8) + struct.pack('<iiiii', 3, curto, 4, longo, -4)
-    return [um, dois]
+    # o tiro nasce no meio do Kirby e anda ~8 pixels por quadro: até passar da mão, só a metade da frente, a partir do dedo
+    ponta, curto = quadro([(0x4000, 0x4000, 4)], 32, 8, -16, 8), quadro([(0x4000, 0x4000, 4)], 32, 8, 0, 8)
+    longo = quadro([(0x4000, 0x4000, 0), (0x4000, 0x4000 | 32, 4)], 64, 8, 32, 8)
+    mao = quadro([(0, 0x8000, 0)], 32, 32, 8, 24)
+    ti = lambda b, n: struct.pack('<iiI', -1, bloco + b, n)
+    cor = struct.pack('<iiHH', -2, pal, 16, 0)
+    um = ti(0, 16) + struct.pack('<iii', 4, c, -4)
+    dois = ti(16, 8) + struct.pack('<iiii', 2, ponta, 5, curto) + b''.join(ti(16 + 8 * (k & 1), 8) + struct.pack('<ii', 3, longo) for k in range(20)) + struct.pack('<i', -4)
+    cima = cor + ti(32, 16) + struct.pack('<iii', 4, mao, -4)
+    tiro = cor + ti(48, 16) + struct.pack('<ii', 4, mao) + ti(64, 16) + struct.pack('<iii', 60, mao, -4)
+    return [um, dois, cima, tiro]
 
 
 def gatilho(a):

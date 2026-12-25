@@ -12,7 +12,7 @@ CODIGO = 0x08F44100
 PALETA = CODIGO + 0x1CC       # cores da coroa preta ((endereço - PALETTE) múltiplo de 0x20)
 TABS = CODIGO + 0x200         # 2 x 185 x {u16 animação, u8 variante, u8 0}
 DADOS = TABS + 2 * 185 * 4
-LIMITE = 0x08F48000
+LIMITE = 0x08F49000
 ANIM_STEP, SALVA_PAL = 0x08155128, 0x0803D280      # passo da animação (carrega a paleta); copia a paleta para a reserva
 MAINFLAGS, RESERVA = 0x03002440, 0x02022320        # 0x20000 = paleta de objetos sendo transformada (sala escura, clarão)
 MKF, COR, PRETO = 0x0203F9F4, 0xDF, 5
@@ -29,68 +29,85 @@ VENTO = (26, 27, 29, 106, 107)
 
 # coroas: (animação, quadro) do Burning. p frente, t inclinada, c vista de baixo, b costas
 COROAS = {'p': (0x157, 0), 't': (0x15A, 7), 'c': (0x144, 3), 'b': (0x141, 3)}
-# coroas nossas para aspirar (16x16, um número de cor por pixel): i começa a inclinar, j inclinada para trás, k com a chama
-# soprada; j e k se alternam e a chama treme com o vento. Mesmo recorte da "p"
+# coroas nossas para aspirar, copiando como os chapéus oficiais acompanham a boca aberta (pose 31 das habilidades: Fire,
+# Burning, Parasol): i = boca abrindo, coroa no alto da testa; j/k = cabeça toda para trás, só a faixa e as pontas no topo
+# e a chama caindo por trás das costas (alternam, tremendo). i é 16x16; j/k = faixa 16x8 + chama 8x16
 DESENHOS = {
     'i': '''
 ................
 ................
+.....1..........
+....1E1.11......
+.1.1EDE1DE1.....
+1E11DBBDCD11.1..
+1DE1DCABBDE1161.
+.1DD1BA8BD11651.
+.161DB88AB16551.
+.156168861565571
+..15655665557571
+..17655775577611
+...117766777711.
+.....11111111...
 ................
-................
-....111.........
-.....1EDE1..1...
-....1.1DDE1111..
-...1111DDDE161..
-..1611ECBCE5F1..
-.1F561DBDDDF571.
-.15751DBADD5571.
-.17651ECBCE76571
-.117671EDE.17651
-17651..111...161
-1561..........11
-171.............''',
+................''',
     'j': '''
-................
-..1111..........
-...1EDE1...1....
-....1DDE1.111...
-..1.1DDDE11611..
-.1111DDCDE1561..
-.1611ECBCDE5F1..
-1F561DBABCD571..
-15751DBBCDE5651.
-16651ECCDE76571.
-.17671EEE.176571
-.1567111...17651
-15671.......1761
-1561.........171
-171...........1.
-11..............''',
+....1....11....1
+...161..1B1..161
+..1561.1BAD11651
+.1155611A8B16571
+DBD5556688655571
+CBAB765577557611
+ABCD11777777711.
+BCDE..1111111...
+.....111
+...11DDC
+..1DDCBA
+.1DCBAAB
+.1DCBBCD
+1EDCCCDE
+1EDDCDE1
+1EDCDE1.
+1EDDDE1.
+.1EDCDE1
+.1EDDE1.
+1EDDE1..
+1EDE1...
+.1EE1...
+..1E1...
+...1....''',
     'k': '''
-................
-11..............
-.1E111.....1....
-..1DDE11..111...
-..11DDDE1.1611..
-.11.1DDCDE1561..
-.1611ECBCDE5F1..
-1F561DBABCD571..
-15751DBBCDE5651.
-16651ECCDE76571.
-.17671EEE.176571
-.1567111...17651
-15671.......1761
-1561.........171
-171...........1.
-11..............''',
+....1....11....1
+...161..1D1..161
+..1561.1DBE11651
+.1155611B8A16571
+DBD5556688655571
+CBAB765577557611
+ABCD11777777711.
+BCDE..1111111...
+.....111
+..111DDC
+.1EDDCBA
+.1DCBABB
+1EDCBCCD
+1EDCCDDE
+1EDDCDE1
+.1EDDDE1
+.1EDCDE1
+1EDDDE1.
+1EDCDE1.
+1EDDE1..
+.1EDDE1.
+..1EDE1.
+...1EE1.
+....11..''',
 }
 DES = 0x08F47A00          # onde ficam (os blocos são contados a partir de TILES4)
 # (animação do corpo, quadro) -> (coroa, dx, dy)
 POS = {
-    # aspirar: o rosto sobe para o topo da cabeça e a coroa escorrega para trás, sem tapar olhos nem boca
-    (6, 0): ('p', 0, 0), (6, 1): ('p', 0, 1), (6, 2): ('i', 0, -5), (6, 3): ('j', -3, -5), (6, 4): ('k', -3, -5),
-    (6, 5): ('j', -3, -5), (6, 17): ('i', 0, -8), (6, 18): ('j', -3, -8), (6, 19): ('k', -3, -10), (6, 22): ('j', -3, -7),
-    (6, 25): ('j', -3, -7), (6, 26): ('k', -3, -8), (6, 27): ('j', -3, -7), (6, 28): ('k', -3, -8),
+    # aspirar (aqui dx, dy = canto do desenho na tela de am.py): o rosto sobe para o topo da cabeça e a coroa escorrega para trás, sem tapar olhos nem boca
+    (6, 0): ('p', 0, 0), (6, 1): ('p', 0, 1), (6, 2): ('i', 40, 55), (6, 3): ('j', 40, 57), (6, 4): ('k', 40, 57),
+    (6, 5): ('j', 40, 57), (6, 17): ('i', 40, 52), (6, 18): ('j', 40, 54), (6, 19): ('k', 40, 52), (6, 22): ('j', 40, 55),
+    (6, 25): ('j', 40, 55), (6, 26): ('k', 40, 54), (6, 27): ('j', 40, 55), (6, 28): ('k', 40, 54),
     (6, 11): ('p', 0, 3), (6, 12): ('p', -1, 7), (6, 13): ('p', 0, 6), (6, 14): ('p', 0, -5), (6, 15): ('p', 0, 4),
     (6, 16): ('p', 0, 3), (6, 20): ('p', 2, -5), (6, 21): ('p', 3, -6), (6, 23): ('p', 0, -3),
     (6, 24): ('p', 0, -2),
@@ -139,8 +156,11 @@ def patches():
     variantes = [struct.pack('<iiHH', -2, pal, 16, 0) + struct.pack('<iiIiii', -1, 20321, 4, 4, 0, -4)]
 
     des = (DES - am.TILES4 + 31) // 32
-    desenhos = b''.join(bytes(int(l[y][x + 1].replace('.', '0') + l[y][x].replace('.', '0'), 16) for y in range(by, by + 8) for x in range(bx, bx + 8, 2))
-                        for l in (d.split() for d in DESENHOS.values()) for by in (0, 8) for bx in (0, 8))
+    desenhos = b''
+    for d in DESENHOS.values():
+        l = d.split()
+        for x0, y0, w, h in ((0, 0, 16, 16),) if len(l) == 16 else ((0, 0, 16, 8), (0, 8, 8, 16)):
+            desenhos += aponta.blocos([[int(c.replace('.', '0'), 16) for c in l[y0 + y][x0:x0 + w]] for y in range(h)])
     nossos = len(desenhos) // 32; desenhos += aponta.desenhos()
 
     def blocos(anim, f):
@@ -181,7 +201,14 @@ def patches():
             else: n, dx, dy = POS[corpo[0], c[2]]; nome = n; n = COROAS.get(n, COROAS['p'])
             t = blocos(*n) if corpo[0] == 0xB or nome in COROAS else (des + 4 * list(DESENHOS).index(nome), 4)
             if t != ult: b += struct.pack('<iiI', -1, *t); ult = t
-            b += struct.pack('<ii', c[1], quadro(*n, dx, dy))
+            if corpo[0] != 0xB and nome in DESENHOS:
+                k = (nome == 'i', dx, dy)
+                if k not in quadros:
+                    ox, oy = 48 - dx, 72 - dy
+                    quadros[k] = novo([(0, 0x4000, 0)], 16, 16, ox, oy) if k[0] else novo([(0x4000, 7, 0), (0x8001, 0, 2)], 23, 17, ox + 7, oy)
+                q = quadros[k]
+            else: q = quadro(*n, dx, dy)
+            b += struct.pack('<ii', c[1], q)
         b += struct.pack('<i', -4)
         feitas[corpo] = nvar + len(variantes); variantes.append(bytes(b))
         return feitas[corpo]
@@ -197,8 +224,8 @@ def patches():
     for p, k in MAPA_CHEIA: cheia[p] = (ANIM, variante(lista(k)))
     for p in range(74, 90): cheia[p] = (ANIM, variante((0x2C, {76: 17, 81: 17, 82: 17, 83: 17, 88: 18, 85: 19, 89: 20}.get(p, 16))))
 
-    dedo = nvar + len(variantes); variantes.extend(aponta.variantes(des + nossos, novo))
-    vazia[52] = vazia[53] = burning[0]        # apontando: a coroa de parado
+    dedo = nvar + len(variantes); variantes.extend(aponta.variantes(des + nossos, novo, pal))
+    vazia[52], vazia[53] = (ANIM, dedo + 3), (ANIM, dedo + 2)      # apontando: coroa de parado e a luva, num desenho só
     cheia[52] = cheia[53] = (0, 0)
 
     # dados: listas da animação 0x157 (as originais + as novas) no fim da ROM
