@@ -14,7 +14,17 @@ Pedido (25/12/2026): gameplay da versão PS3/360, dentro do site, 2 jogadores, o
 ## Decisão do Sandro (25/12): primeiro o jogo NORMAL rodando, só depois modificar
 1. Recompiled no PC com os arquivos dele (vê se o PC aguenta). 2. Jogo normal no navegador. 3. Modificações.
 
-## Falta para começar o port
+## MUDANÇA (25/12, noite): usar a cópia de PS3, a pedido do Sandro (não pedir mais a de 360)
+- Existe conversor: github.com/sp00nznet/ps3recomp (MIT; PPU e SPU -> C). O README diz que roda jogo só no Windows (D3D12);
+  Linux/macOS ainda não com jogo comercial. Não achei versão para navegador nem projeto de Sonic Unleashed de PS3.
+- Referência de navegador: snuri00/ps2-web-recomp (PS2 -> WASM + WebGPU). Só vi na busca, não li o código.
+- Em `pc/` (fora do git): `ps3recomp/`, `rpcs3/` (v0.0.44-20783, sha256 conferido com o do GitHub), `jogo/EBOOT.elf` (aberto pelo
+  `rpcs3 --decrypt`), `disco/` (ISO em extração).
+- EBOOT.elf: ELF64 PPC, entrada 0x2628D28, código 0x10000 + 0x25669C8 (~39 MB), dados 0x2580000.
+- Próximo: medir seções, bibliotecas importadas, funções e programas SPU (elf_parser, find_functions, extract_spu_images).
+- Ordem: 1. converter e rodar no Windows. 2. navegador (compilador e parte gráfica WebGPU por fazer). 3. dois jogadores e Tails Werehog.
+
+## Caminho antigo (Xbox 360): o que faltava
 - Arquivos da cópia do usuário: Xbox 360 US ou EU (JP não serve) + title update. O código C++ é gerado do default.xex.
 - 25/12: o `Sonic Unleashed.7z` da pasta Downloads NÃO serve: é a ISO de PS2 (SLUS_218.46, 4,68 GB, sem default.xex).
 - 25/12 (noite): `Sonic Unleashed(1).7z` (7,57 GB) é a ISO de PS3 americana (BLUS-30244, 8,35 GB). Amostra do começo do disco
