@@ -991,7 +991,7 @@ const Cheats = {
 // Prontos com "rom" mudam a ROM (a cópia que vai para o motor) ao abrir o jogo, como um hack de ROM.
 const CHEAT_PRESETS = {
   B8KE: [{ id: "colecao", name: "Collection Room completa (tintas, músicas, mapas e vidas; o espelho não)", patch: amCollectionRoom, exclui: ["tintas"] },
-         { id: "tintas", name: "Todas as cores (as 14 tintas; mapas, músicas e vidas ficam só os que você achou)", patch: amTintas, exclui: ["colecao"] },
+         { id: "tintas", name: "Todas as cores (as 14 tintas; mapas, músicas e vidas ficam só os que você achou)", patch: amTintas, rom: amTintasRom, exclui: ["colecao"] },
          { id: "metaknight", name: "Jogar de Meta Knight (tinta Sapphire na Collection Room; Backspace guarda/saca a espada, segurar B solta a onda, C defende, 1 do teclado numérico = Cutter)", rom: amMetaKnight,
            especial: AM_MK_ESPECIAL, cutter: AM_MK_CUTTER },   // botão Especial (tecla C / LT) = defesa; o L continua sendo o L do jogo
          // a tinta escolhida (gUnk_0203ADE0) só existe na memória: o jogo zera ao abrir e copia para o jogador ao entrar
@@ -1107,6 +1107,15 @@ function amTintas(save) {
     changed++;
   }
   return changed;
+}
+// e no próprio jogo: HasSprayPaint (0x08019E14, só a Collection Room pergunta) responde "tem" para as 14 tintas. Vale
+// em qualquer arquivo, também num arquivo apagado ou começado depois de abrir o jogo (o save só muda ao abrir). Não
+// pesa nada: troca 4 bytes da ROM. Devolve 1 se mudou a ROM
+function amTintasRom(rom) {
+  const at = 0x19E14, orig = [0x00, 0xB5, 0x00, 0x06, 0x00, 0x0E];
+  if (rom.length < at + 8 || orig.some((b, i) => rom[at + i] !== b)) return 0;
+  rom.set([0x01, 0x20, 0x70, 0x47], at);   // movs r0, #1; bx lr
+  return 1;
 }
 // liga os bits [palavra da coleção (0..8), máscara] nas 2 cópias de cada arquivo e refaz as somas de conferência
 function amColecao(save, bits) {
