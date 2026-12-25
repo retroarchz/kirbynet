@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sonic no navegador: teste do aparelho</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#10141f;color:#e8ecf5;font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 16px}
+h1{font-size:1.5rem;margin:0 0 4px}
+p{margin:8px 0;color:#b4bdd0}
+#v{margin:16px 0;padding:16px;border-radius:10px;background:#1b2233;color:#e8ecf5;font-size:1.1rem}
+#v.sim{background:#14442f}#v.talvez{background:#54430f}#v.nao{background:#5a2027}
+li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #2a3347}
+ul{list-style:none;padding:0}li span:last-child{text-align:right;color:#b4bdd0;overflow-wrap:anywhere}
+button{font:inherit;padding:12px 18px;border:0;border-radius:8px;background:#3d6df2;color:#fff;cursor:pointer}
+</style>
+</head>
+<body><main>
+<h1>Este aparelho aguenta?</h1>
+<p>Testa o que um jogo de Xbox 360 precisa para rodar no navegador. O jogo ainda não está aqui, e nada é enviado.</p>
+<div id="v" role="status">Testando...</div>
+<ul id="l"></ul>
+<button id="c" hidden>Copiar resultado</button>
+</main>
+<script src="teste.js?v=2"></script>
+</body></html>
