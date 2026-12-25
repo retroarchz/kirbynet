@@ -249,7 +249,7 @@ def patches():
     sitio = struct.pack('<HHHI', 0x4900 | 1, 0x4708, 0x46C0, CODIGO | 1)      # ldr r1, =CODIGO; bx r1
     return [(z(SITIO), sitio), (z(PALS), struct.pack('<HH', ANIM, ANIM)), (z(CODIGO), cod), (z(PALETA), struct.pack('<16H', *cores)), (z(TABS), tabs + dados), (z(am.TILES4) + 32 * des, desenhos),
             (z(ANIMS) + 4 * ANIM, struct.pack('<I', DADOS)), (z(ATTRS) + 4 * ANIM, struct.pack('<I', at_attrs)),
-            (z(OAMDATA) + 4 * ANIM, struct.pack('<I', at_oam))] + aponta.patches(dedo, dedo + 1)
+            (z(OAMDATA) + 4 * ANIM, struct.pack('<I', at_oam))] + aponta.patches(dedo, dedo + 1, dedo + 4)
 
 
 def lugar_normal(a):

@@ -40,7 +40,72 @@ MAO = """
 ...11111........""".split()
 
 
-def corpo():
+# chama da coroa durante o tiro (16 de largura; a última linha encosta na joia, y = 62 na tela de am.py). Mesmo degradê da
+# coroa: E borda ... 9/8 miolo. baixa e junta = preparo; estouro e estouro2 = disparo, jogada para trás; alta e fina = acalma
+CHAMAS = {
+    'baixa': """
+........11......
+.....1.1DE11.1..
+....1111DDD1111.""",
+    'junta': """
+........1.......
+.......1E1......
+.......1DE1.....
+.......1DDE1....
+.....1.1DCD1.1..
+....1111DCD1111.""",
+    'estouro': """
+.11.............
+1DE11..1........
+.1DDE11E1..1....
+..1DCDDDE11E1...
+..1EDCBCDEDE1...
+...1EDBABDE1....
+....1DCBABD1....
+....1EDBABCE1...
+.....1DCBACD11..
+....11EDCACD111.""",
+    'estouro2': """
+1E1.............
+.1...1..........
+....1E1...1.....
+...1EDE1.1E1....
+...1DCCDE1E1....
+...1EDBCDDE1....
+....1DCBCDE1....
+....1EDBABD1....
+.....1DCBAD1....
+.....1EDBCD1.1..
+....1111DCD1111.""",
+    'alta': """
+.......1........
+......1E1.......
+......1DE1......
+.......1DDE1....
+.......1DCDE1...
+.....1.1DCD1.1..
+....1111DCD1111.""",
+    'fina': """
+.........1......
+........1E1.....
+.......1DE1.....
+.......1DDE1....
+.....1.1DDE1.1..
+....1111DDD1111.""",
+    'parada': """
+......1111......
+.......EDE1.....
+.....1.1DDE1.1..
+....1111DDD1111.""",
+}
+# desenhos de coroa + luva: (chama, coroa para baixo, canto da luva)
+CENAS = (('baixa', 1, 54, 62), ('junta', 1, 53, 61), ('estouro', -1, 55, 62), ('estouro2', 0, 57, 64), ('alta', 0, 57, 65), ('fina', 0, 57, 65), ('parada', 0, 57, 65))
+# tempo: (quadros, desenho, pixels para trás). O corpo dá o mesmo coice
+PREPARO = ((2, 0, 1), (4, 1, 2))
+DISPARO = ((2, 2, 3), (1, 2, 2), (2, 3, 1), (1, 3, 0), (3, 4, 0), (3, 5, 0), (3, 4, 0), (3, 5, 0), (60, 6, 0))
+
+
+def corpo(agacha=False):
     """32x32: o Kirby parado com o braço apontando (cores do corpo); canto = (48 - 13, 72 - 19) no desenho de am.py"""
     import am
     vr = bytearray(0x400)
@@ -56,23 +121,29 @@ def corpo():
     for l, (c, t) in BRACO.items():
         for i, v in enumerate(t):
             if v != ' ': g[y0 - 53 + l][x0 - 35 + c + i] = int(v, 16)
+    if agacha: k = y0 - 53 + 4; g = [[0] * 32] + g[:k] + g[k + 1:]        # preparo: 1 linha mais baixo, pés no lugar
     return g
 
 
 def maos():
-    """3 desenhos de 32x32 com a coroa de parado e a luva (cores da coroa): preparo (mão recuada), coice, apontando.
-    Canto = (40, 48) no desenho de am.py; o corpo parado vai de (38, 63) a (58, 81)"""
+    """CENAS: desenhos de 32x32 com a coroa e a luva (cores da coroa). Canto = (40, 48) no desenho de am.py; o corpo parado
+    vai de (38, 63) a (58, 81)"""
     import am
     vr = bytearray(0x400)
     for c in am.script(ANIM, 0):
         if c[0] == 'tiles': o = am.R(am.TILES4) + 32 * c[1]; vr[:32 * c[2]] = am.ROM[o:o + 32 * c[2]]
         elif c[0] == 'show': im = am.render_frame(ANIM, c[2], bytes(vr), list(range(16)), 96); break
     r = []
-    for m, x0, y0 in ((MAO, 54, 61), (MAO, 56, 63), (MAO, 57, 65)):
-        g = [[im.getpixel((40 + x, 48 + y))[0] // 8 if im.getpixel((40 + x, 48 + y))[3] else 0 for x in range(32)] for y in range(32)]
-        for y, l in enumerate(m):
-            for x, v in enumerate(l):
-                if v != '.' and x0 - 40 + x < 32: g[y0 - 48 + y][x0 - 40 + x] = int(v, 16)
+    for chama, desce, x0, y0 in CENAS:
+        g = [[0] * 32 for _ in range(32)]
+        for y in range(15, 24):                   # faixa e joia da coroa de parado
+            for x in range(17):
+                q = im.getpixel((40 + x, 48 + y))
+                if q[3]: g[y + desce][x] = q[0] // 8
+        for m, xm, ym in ((CHAMAS[chama].split(), 0, 15 - len(CHAMAS[chama].split()) + desce), (MAO, x0 - 40, y0 - 48)):
+            for y, l in enumerate(m):
+                for x, v in enumerate(l):
+                    if v != '.' and xm + x < 32: g[ym + y][xm + x] = int(v, 16)
         r.append(g)
     return r
 
@@ -103,25 +174,30 @@ def blocos(g):
 
 def desenhos():
     # raio em duas metades de 32x8: os blocos de cada uma ficam seguidos
-    return blocos(corpo()) + b''.join(blocos([l[:32] for l in r]) + blocos([l[32:] for l in r]) for r in (raio(0), raio(1))) + \
+    return blocos(corpo()) + blocos(corpo(True)) + b''.join(blocos([l[:32] for l in r]) + blocos([l[32:] for l in r]) for r in (raio(0), raio(1))) + \
         b''.join(blocos(g) for g in maos())
 
 
 def variantes(bloco, quadro, pal):
     """bloco = número do 1º bloco de desenhos(); quadro(oams, w, h, ox, oy) cria um quadro; pal = cores da coroa.
-    -> [corpo, raio, coroa + mão recuada, coroa + mão apontando]"""
-    c = quadro([(0, 0x8000, 0)], 32, 32, 13, 19)
+    -> [corpo no disparo, raio, coroa + luva no preparo, coroa + luva no disparo, corpo no preparo]"""
+    c = [quadro([(0, 0x8000, 0)], 32, 32, 13 + d, 19) for d in range(4)]
     # o tiro nasce no meio do Kirby e anda ~8 pixels por quadro: até passar da mão, só a metade da frente, a partir do dedo
     ponta, curto = quadro([(0x4000, 0x4000, 4)], 32, 8, -16, 8), quadro([(0x4000, 0x4000, 4)], 32, 8, 0, 8)
     longo = quadro([(0x4000, 0x4000, 0), (0x4000, 0x4000 | 32, 4)], 64, 8, 32, 8)
-    mao = quadro([(0, 0x8000, 0)], 32, 32, 8, 24)
+    mao = [quadro([(0, 0x8000, 0)], 32, 32, 8 + d, 24) for d in range(4)]
     ti = lambda b, n: struct.pack('<iiI', -1, bloco + b, n)
     cor = struct.pack('<iiHH', -2, pal, 16, 0)
-    um = ti(0, 16) + struct.pack('<iii', 4, c, -4)
-    dois = ti(16, 8) + struct.pack('<iiii', 2, ponta, 5, curto) + b''.join(ti(16 + 8 * (k & 1), 8) + struct.pack('<ii', 3, longo) for k in range(20)) + struct.pack('<i', -4)
-    cima = cor + ti(32, 16) + struct.pack('<iii', 4, mao, -4)
-    tiro = cor + ti(48, 16) + struct.pack('<ii', 4, mao) + ti(64, 16) + struct.pack('<iii', 60, mao, -4)
-    return [um, dois, cima, tiro]
+    fim = struct.pack('<i', -4)
+    corpos = lambda b, tempo: ti(b, 16) + b''.join(struct.pack('<ii', n, c[d]) for n, _, d in tempo) + fim
+    def coroas(tempo):
+        r, ult = cor, None
+        for n, k, d in tempo:
+            if k != ult: r += ti(48 + 16 * k, 16); ult = k
+            r += struct.pack('<ii', n, mao[d])
+        return r + fim
+    dois = ti(32, 8) + struct.pack('<iiii', 2, ponta, 5, curto) + b''.join(ti(32 + 8 * (k & 1), 8) + struct.pack('<ii', 3, longo) for k in range(20)) + fim
+    return [corpos(0, DISPARO), dois, coroas(PREPARO), coroas(DISPARO), corpos(16, PREPARO)]
 
 
 def gatilho(a):
@@ -142,7 +218,7 @@ def gatilho(a):
     a.label('semdedo')
 
 
-def codigo(vcorpo, vraio):
+def codigo(vcorpo, vraio, vprep):
     a = Asm(CODIGO)
     # --- estado (r0 = kirby) ---
     a.push(['r4', 'r5'], lr=True); a.movh('r4', 'r0')
@@ -154,7 +230,7 @@ def codigo(vcorpo, vraio):
     a.label('cai')
     a.mov('r0', 0x56); a.ldrb_r('r0', 'r4', 'r0'); a.ldr_lit('r1', PASSO); a.alu('mul', 'r0', 'r1')
     a.ldr_lit('r1', POSES + 4 * 52); a.add_r('r1', 'r1', 'r0')
-    a.ldr_lit('r0', ANIM | vcorpo << 16); a.str_i('r0', 'r1', 0); a.ldr_lit('r0', 6 | 2 << 16); a.str_i('r0', 'r1', 4)
+    a.ldr_lit('r0', ANIM | vcorpo << 16); a.str_i('r0', 'r1', 0); a.ldr_lit('r0', ANIM | vprep << 16); a.str_i('r0', 'r1', 4)
     a.mov('r0', 53); a.cmpi('r5', TIRO); a.bc('lo', 'pose'); a.mov('r0', 52)
     a.label('pose')
     a.mov('r1', 0xD4); a.strh_r('r0', 'r4', 'r1')
@@ -208,6 +284,6 @@ def codigo(vcorpo, vraio):
     return b, a.labels['dano']
 
 
-def patches(vcorpo, vraio):
-    b, dano = codigo(vcorpo, vraio)
+def patches(vcorpo, vraio, vprep):
+    b, dano = codigo(vcorpo, vraio, vprep)
     return [(CODIGO - 0x08000000, b), (SITIO - 0x08000000, struct.pack('<HHI', 0x4900, 0x4708, dano | 1))]
