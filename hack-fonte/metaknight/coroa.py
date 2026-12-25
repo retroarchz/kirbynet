@@ -29,12 +29,68 @@ VENTO = (26, 27, 29, 106, 107)
 
 # coroas: (animação, quadro) do Burning. p frente, t inclinada, c vista de baixo, b costas
 COROAS = {'p': (0x157, 0), 't': (0x15A, 7), 'c': (0x144, 3), 'b': (0x141, 3)}
+# coroas nossas para aspirar (16x16, um número de cor por pixel): i começa a inclinar, j inclinada para trás, k com a chama
+# soprada; j e k se alternam e a chama treme com o vento. Mesmo recorte da "p"
+DESENHOS = {
+    'i': '''
+................
+................
+................
+................
+....111.........
+.....1EDE1..1...
+....1.1DDE1111..
+...1111DDDE161..
+..1611ECBCE5F1..
+.1F561DBDDDF571.
+.15751DBADD5571.
+.17651ECBCE76571
+.117671EDE.17651
+17651..111...161
+1561..........11
+171.............''',
+    'j': '''
+................
+..1111..........
+...1EDE1...1....
+....1DDE1.111...
+..1.1DDDE11611..
+.1111DDCDE1561..
+.1611ECBCDE5F1..
+1F561DBABCD571..
+15751DBBCDE5651.
+16651ECCDE76571.
+.17671EEE.176571
+.1567111...17651
+15671.......1761
+1561.........171
+171...........1.
+11..............''',
+    'k': '''
+................
+11..............
+.1E111.....1....
+..1DDE11..111...
+..11DDDE1.1611..
+.11.1DDCDE1561..
+.1611ECBCDE5F1..
+1F561DBABCD571..
+15751DBBCDE5651.
+16651ECCDE76571.
+.17671EEE.176571
+.1567111...17651
+15671.......1761
+1561.........171
+171...........1.
+11..............''',
+}
+DES = 0x08F47E00          # onde ficam (os blocos são contados a partir de TILES4)
 # (animação do corpo, quadro) -> (coroa, dx, dy)
 POS = {
-    # aspirar: o rosto sobe para o topo da cabeça; a coroa senta em cima dela, sem tapar olhos nem boca
-    (6, 0): ('p', 0, 0), (6, 1): ('p', 0, 1), (6, 2): ('p', 1, -2), (6, 3): ('p', 1, -5), (6, 4): ('p', 1, -5),
-    (6, 5): ('p', 1, -5), (6, 17): ('p', 1, -5), (6, 18): ('p', 1, -8), (6, 19): ('p', 1, -9), (6, 22): ('p', 1, -7),
-    (6, 25): ('p', 1, -7), (6, 26): ('p', 1, -8), (6, 27): ('p', 1, -7), (6, 28): ('p', 1, -8),
+    # aspirar: o rosto sobe para o topo da cabeça e a coroa escorrega para trás, sem tapar olhos nem boca
+    (6, 0): ('p', 0, 0), (6, 1): ('p', 0, 1), (6, 2): ('i', 0, -5), (6, 3): ('j', -3, -5), (6, 4): ('k', -3, -5),
+    (6, 5): ('j', -3, -5), (6, 17): ('i', 0, -8), (6, 18): ('j', -3, -8), (6, 19): ('k', -3, -10), (6, 22): ('j', -3, -7),
+    (6, 25): ('j', -3, -7), (6, 26): ('k', -3, -8), (6, 27): ('j', -3, -7), (6, 28): ('k', -3, -8),
     (6, 11): ('p', 0, 3), (6, 12): ('p', -1, 7), (6, 13): ('p', 0, 6), (6, 14): ('p', 0, -5), (6, 15): ('p', 0, 4),
     (6, 16): ('p', 0, 3), (6, 20): ('p', 2, -5), (6, 21): ('p', 3, -6), (6, 23): ('p', 0, -3),
     (6, 24): ('p', 0, -2),
@@ -82,6 +138,10 @@ def patches():
     # a 1ª variante nova (nvar) só carrega a paleta: usada por codigo() e, como unkE0 / 4, pela troca de sala do jogo
     variantes = [struct.pack('<iiHH', -2, pal, 16, 0) + struct.pack('<iiIiii', -1, 20321, 4, 4, 0, -4)]
 
+    des = (DES - am.TILES4 + 31) // 32
+    desenhos = b''.join(bytes(int(l[y][x + 1].replace('.', '0') + l[y][x].replace('.', '0'), 16) for y in range(by, by + 8) for x in range(bx, bx + 8, 2))
+                        for l in (d.split() for d in DESENHOS.values()) for by in (0, 8) for bx in (0, 8))
+
     def blocos(anim, f):
         for v in range(len(am.variants(anim))):
             t = None
@@ -117,8 +177,8 @@ def patches():
                             b += struct.pack('<ii', n, quadro(0x150, d[2], 0, 0))
                 continue
             if corpo[0] == 0xB: n, dx, dy = (0x167, TOMBO[c[2]]), 0, 0
-            else: n, dx, dy = POS[corpo[0], c[2]]; n = COROAS[n]
-            t = blocos(*n)
+            else: n, dx, dy = POS[corpo[0], c[2]]; nome = n; n = COROAS.get(n, COROAS['p'])
+            t = blocos(*n) if corpo[0] == 0xB or nome in COROAS else (des + 4 * list(DESENHOS).index(nome), 4)
             if t != ult: b += struct.pack('<iiI', -1, *t); ult = t
             b += struct.pack('<ii', c[1], quadro(*n, dx, dy))
         b += struct.pack('<i', -4)
@@ -139,7 +199,7 @@ def patches():
     dados = struct.pack('<%dI' % n, *pont) + bytes(corpo_v)
     at_attrs = DADOS + len(dados); dados += bytes(attrs)
     at_oam = DADOS + len(dados); dados += bytes(oam)
-    assert at_attrs % 4 == 0 and at_oam % 2 == 0 and DADOS + len(dados) <= LIMITE
+    assert at_attrs % 4 == 0 and at_oam % 2 == 0 and DADOS + len(dados) <= DES and am.TILES4 + 32 * des + len(desenhos) <= LIMITE
     for p in VENTO:
         for a, v in (vazia[p], cheia[p]):
             cs = script(a, v) if v < nvar else None
@@ -150,7 +210,7 @@ def patches():
     cod, z = codigo(cores, nvar), lambda p: p - 0x08000000
     assert len(cod) <= PALETA - CODIGO, hex(len(cod))
     sitio = struct.pack('<HHHI', 0x4900 | 1, 0x4708, 0x46C0, CODIGO | 1)      # ldr r1, =CODIGO; bx r1
-    return [(z(SITIO), sitio), (z(PALS), struct.pack('<HH', ANIM, ANIM)), (z(CODIGO), cod), (z(PALETA), struct.pack('<16H', *cores)), (z(TABS), tabs + dados),
+    return [(z(SITIO), sitio), (z(PALS), struct.pack('<HH', ANIM, ANIM)), (z(CODIGO), cod), (z(PALETA), struct.pack('<16H', *cores)), (z(TABS), tabs + dados), (z(am.TILES4) + 32 * des, desenhos),
             (z(ANIMS) + 4 * ANIM, struct.pack('<I', DADOS)), (z(ATTRS) + 4 * ANIM, struct.pack('<I', at_attrs)),
             (z(OAMDATA) + 4 * ANIM, struct.pack('<I', at_oam))]
 

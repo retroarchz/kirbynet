@@ -1,4 +1,4 @@
-// Segura o B parado (aspirar) e guarda quadros seguidos: node aspira.js <pasta> ; SAVE ; COR
+// Segura o B parado (aspirar) e guarda quadros seguidos: node aspira.js <pasta> ; SAVE ; COR  ; ESQ=1 = virado para a esquerda
 const fs = require('fs'), R = __dirname + '/../../../';
 const { abre } = require('./base.js'), KC = require(R + 'kirbycoop.js');
 const g = fs.readFileSync(R + 'game.js', 'utf8'), i = g.indexOf('const AM_METAKNIGHT = ['), f = g.indexOf('function amMetaKnight(rom)');
@@ -13,7 +13,7 @@ const K0 = 0x02020EE0, COR = +(process.env.COR || 5), w32 = (m, a, v) => { m.w16
   W.play([[400, ''], [6, 'START'], [200, ''], [6, 'A'], [200, ''], [6, 'A'], [200, ''], [6, 'A'], [200, ''], [6, 'A'], [300, ''], [6, 'A'], [300, ''], [6, 'A'], [600, '']]);
   const chama = (fn, a) => { const n = m.r8(C); w32(m, C + 4 + 8 * n, fn | 1); w32(m, C + 8 + 8 * n, a); m.w8(C, n + 1); };
   m.w8(K0 + 0x103, 0); m.w8(0x0203AD1C, COR); m.w8(K0 + 0xDF, COR); chama(0x0806F260, K0); chama(0x0806EFF8, K0); chama(0x0803E558, 0);
-  for (let q = 0; q < 60; q++) W.step(['']);
+  for (let q = 0; q < 60; q++) W.step(['']); for (let q = 0; q < 12 && process.env.ESQ; q++) W.step(['L']); for (let q = 0; q < 30 && process.env.ESQ; q++) W.step(['']);
   const out = [], tela = new Uint8Array(153600), log = [];
   for (let t = 0; t < 130; t++) {
     W.step(['B']); if (!(t < 36 || t >= 44 && t < 68)) continue;
