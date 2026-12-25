@@ -7,6 +7,12 @@ Pedido (25/12/2026): gameplay da versão PS3/360, dentro do site, 2 jogadores, o
 - `sonic/`: página de teste do aparelho. `sonic/sw.js` põe COOP/COEP (o GitHub Pages não põe), só nessa pasta.
 - PC do Sandro (i7-1255U, Iris Xe, 16 GB), Chrome: tem todos os recursos; carga sintética 5,6 ms/quadro em 720p.
   Isso NÃO prevê o FPS do jogo.
+- Aba "PS3 (em teste)" no seletor do site: abre `sonic/`. `sonic/conferir.js` reconhece ISO/pacote de 360 (US/EU/JP),
+  title update e DLC, e avisa se for PS3, PS2 ou Wii. Testado só com arquivos montados, não com o jogo real.
+- `pc/UnleashedRecomp-Windows.zip`: v1.0.3 oficial, fora do git. Ainda não foi aberto.
+
+## Decisão do Sandro (25/12): primeiro o jogo NORMAL rodando, só depois modificar
+1. Recompiled no PC com os arquivos dele (vê se o PC aguenta). 2. Jogo normal no navegador. 3. Modificações.
 
 ## Falta para começar o port
 - Arquivos da cópia do usuário: Xbox 360 US ou EU (JP não serve) + title update. O código C++ é gerado do default.xex.

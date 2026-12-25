@@ -55,6 +55,7 @@ const SYS = SYSTEMS[(() => { try { return localStorage.getItem("kirbynet.sys"); 
 document.documentElement.dataset.sys = SYS.id;
 
 function pickSystem(id) {
+  if (id === "ps3") { location.href = "sonic/"; return; }   // aba separada: outro motor, outra página
   if (!SYSTEMS[id] || id === SYS.id) return;
   try { localStorage.setItem("kirbynet.sys", id); } catch (e) {}
   location.reload();

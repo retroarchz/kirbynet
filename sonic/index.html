@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sonic no navegador: teste do aparelho</title>
+<title>Retroarch: PS3</title>
 <style>
 :root{color-scheme:dark}
 body{margin:0;background:#10141f;color:#e8ecf5;font:16px/1.5 system-ui,sans-serif}
@@ -14,15 +14,31 @@ p{margin:8px 0;color:#b4bdd0}
 #v.sim{background:#14442f}#v.talvez{background:#54430f}#v.nao{background:#5a2027}
 li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #2a3347}
 ul{list-style:none;padding:0}li span:last-child{text-align:right;color:#b4bdd0;overflow-wrap:anywhere}
+h2{font-size:1.15rem;margin:32px 0 4px}
+select,.arq{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid #3a4560;background:#1b2233;color:#e8ecf5}
+.arq{display:inline-block;background:#3d6df2;border:0;cursor:pointer}.arq:focus-within{outline:3px solid #fff}
+.arq input{position:absolute;opacity:0;width:1px;height:1px}
+li span{min-width:0;overflow-wrap:anywhere}
 button{font:inherit;padding:12px 18px;border:0;border-radius:8px;background:#3d6df2;color:#fff;cursor:pointer}
 </style>
 </head>
 <body><main>
-<h1>Este aparelho aguenta?</h1>
-<p>Testa o que um jogo de Xbox 360 precisa para rodar no navegador. O jogo ainda não está aqui, e nada é enviado.</p>
+<label for="sys">Videogame</label>
+<select id="sys" autocomplete="off"><option value="gba">GBA</option><option value="snes">SNES</option><option value="ps3" selected>PS3 (em teste)</option></select>
+<h1 style="margin-top:20px">Sonic Unleashed</h1>
+<p>Ainda não dá para jogar aqui: o motor do jogo ainda vai ser feito. Por enquanto, esta aba confere se os seus arquivos e o seu aparelho servem.</p>
+<h2>Conferir os arquivos do jogo</h2>
+<p>A jogabilidade é a do PS3, mas os arquivos precisam ser os do Xbox 360, da sua cópia. Eles ficam no seu aparelho.</p>
+<label class="arq">Escolher arquivos<input id="arq" type="file" multiple></label>
+<ul id="r"></ul>
+<p id="falta" role="status"></p>
+<h2>Este aparelho aguenta?</h2>
+<p>Testa o que um jogo de Xbox 360 precisa para rodar no navegador. Nada é enviado.</p>
 <div id="v" role="status">Testando...</div>
 <ul id="l"></ul>
 <button id="c" hidden>Copiar resultado</button>
 </main>
-<script src="teste.js?v=2"></script>
+<script src="conferir.js?v=3"></script>
+<script src="aba.js?v=3"></script>
+<script src="teste.js?v=3"></script>
 </body></html>
