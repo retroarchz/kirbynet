@@ -17,7 +17,7 @@ const am = new Function(trecho('const AM_METAKNIGHT = [', '\nfunction amMetaKnig
   const dif = []; for (let a = 0; a < ROM.length;) { if (ROM[a] === MOD[a]) { a++; continue; } let z = a; while (z < ROM.length && (ROM[z] !== MOD[z] || ROM[z + 1] !== MOD[z + 1])) z++; dif.push([a, MOD.slice(a, z)]); a = z; }
   comMK = (W) => { for (const [a, b] of dif) W.s.romWrite(a, b); return W; };
 }
-const save = (n) => new Uint8Array(Buffer.from(require('C:/Users/Sandro/Downloads/saves-kirby-teste/' + n + '.json').d, 'base64'));
+const save = (n) => new Uint8Array(Buffer.from(require(n.startsWith('nuvem/') ? './' + n + '.json' : 'C:/Users/Sandro/Downloads/saves-kirby-teste/' + n + '.json').d, 'base64'));
 const KK = { ...K, MK: 0x1000 };
 const bits = (t) => (t || '').split('|').filter(Boolean).reduce((x, k) => x | KK[k], 0);
 const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * KSZ; return [m.r16(k + 0x60), s32(m, k + 0x40), s32(m, k + 0x44), m.r8(k + 0x103)]; }));
@@ -28,7 +28,7 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
   for (let i = 0; i < 2; i++) {
     const sv = save(nomes[i]), W = comMK(await abre(1, [sv])), s = W.s;
     const a = { W, s, sv, avisos: [] };
-    for (const [e, k] of [[400, 'START'], [200, 'A'], [200, 'A'], [200, 'A'], [200, 'A'], [300, 'A'], [300, 'A']]) { for (let j = 0; j < e + 6; j++) { const m = W.ram(0); if (m && process.env.MK) { m.w8(0x0203F9F0, 4); if (i === 0 || process.env.MK === '2') m.w16(0x0203ADE0, 7); } W.step([j < e ? '' : k]); } }
+    for (const [e, k] of [[400, 'START'], [200, 'A'], [200, 'A'], [200, 'A'], [200, 'A'], [300, 'A'], [300, 'A']]) { for (let j = 0; j < e + 6; j++) { const m = W.ram(0); if (m && process.env.TINTA_B && i === 1) { m.w16(0x0203ADE0, +process.env.TINTA_B); m.w8(0x0203AD1C, +process.env.TINTA_B); } if (m && process.env.MK) { m.w8(0x0203F9F0, 4); if (i === 0 || process.env.MK === '2') m.w16(0x0203ADE0, 7); } W.step([j < e ? '' : k]); } }
     W.play([[600 + i * 77, '']]);
     a.km = KM.create({ motor: s, me: i, saveInicial: sv, prio: () => [1, 8], novo: async (s0) => { const w = comMK(await abre(1, [s0])); a.mundo = w; return w.s; },
       send: (b) => fila.push({ em: tick + ATRASO + Math.floor(rnd() * (VAR + 1)), para: 1 - i, b: b.slice() }), aviso: (t) => { a.avisos.push(t); console.log('tick', tick, 'aparelho', 'AB'[i], ':', t); } });
@@ -91,6 +91,12 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
     process.exit(0);
   }
   if (ap[1].km.modo() !== 'convidado') throw new Error('não entrou');
+  if (process.env.CORES) {   // a cor de cada um (a que escolheu no save dele) nas duas telas
+    for (let t = 0; t < 120; t++) await roda(['', '']);
+    for (const [nome, m] of [['host', ap[0].s.ram(0)], ['convidado', motorB().ram(0)]]) console.log(nome, '| cor dos Kirbys', [0, 1].map(i => m.r8(K0 + i * KSZ + 0xDF)).join(','), '| tinta', [0, 1].map(i => m.r8(0x0203AD1C + i)).join(','));
+    console.log('tinta escolhida no jogo de cada um', ap.map(a => a.s.ram(0).r8(0x0203ADE0)).join(','));
+    ap[0].W.shot('corA.png'); ap[1].mundo.shot('corB.png'); process.exit(0);
+  }
   if (process.env.SAFIRA) {   // os dois de Sapphire: o host com Fire (1) e o convidado com Burning (3), atacando; as cores
     // novas das habilidades têm que sair nas duas telas, iguais
     const CH = 0x0203F8D0, w32 = (m, a, v) => { m.w16(a, v & 0xFFFF); m.w16(a + 2, v >>> 16); };

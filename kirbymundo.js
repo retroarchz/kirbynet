@@ -121,10 +121,11 @@
       for (const a of amigos.values()) {
         a.kirby = i++;
         m.w8(G.mkf + a.kirby, a.mk); m.w8(G.mkant + a.kirby, 0); m.w8(G.mkbtn + a.kirby, 0);
-        if (a.tinta !== 0xFF) {   // a tinta dele (Sapphire = Meta Knight) vale no mundo
-          m.w8(TINTA + a.kirby, a.tinta);
-          chama(m, PALETA_KIRBY, a.kirby);
-        }
+        // a cor que ELE escolheu vale no mundo (sem tinta = rosa, como no jogo dele), não a da vaga (amarelo, vermelho, verde).
+        // TINTA é o que o jogo usa quando o Kirby renasce; kirby->color (+0xDF) é a cor que ele pinta agora
+        const cor = a.tinta === 0xFF || a.tinta == null ? 0 : a.tinta;
+        m.w8(TINTA + a.kirby, cor); m.w8(KIRBYS + a.kirby * KSZ + 0xDF, cor);
+        chama(m, PALETA_KIRBY, a.kirby);
       }
       m.w8(NHUM, i);
       for (let k = i; k < 4; k++) m.w8(G.mkf + k, 0);
