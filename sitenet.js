@@ -368,9 +368,12 @@ const KcLog = {
 const SALA_FECHOU = "A sala fechou.", AUTO_SEM_RESPOSTA = 6000;
 // Kirby & The Amazing Mirror (USA): cada um no próprio jogo solo, o amigo assume um Kirby do computador (kirbycoop.js)
 const KIRBY_AM = "274b102b6d940f46861a92b4e65f89a51815c12c";
+// Kirby: Nightmare in Dream Land (USA): o mesmo jeito, um mundo só (nightmare.js)
+const KIRBY_ND = "37a476567d133c146fee6b5e2eb0b07a215da6b0";
+const kirbyMundo = (sha1) => sha1 === KIRBY_AM || sha1 === KIRBY_ND;
 function autoCoopServe(sha1) {
   return typeof SITE !== "undefined" && SITE && typeof Peer !== "undefined" && SYS.id === "gba" &&
-    (sha1 === KIRBY_AM || (typeof LinkHLE !== "undefined" && LinkHLE.supports(sha1)));
+    (kirbyMundo(sha1) || (typeof LinkHLE !== "undefined" && LinkHLE.supports(sha1)));
 }
 const AutoCoop = {
   run: null, nome: "", gen: 0, net: null, timer: 0, vigia: 0, motivo: "",
@@ -459,7 +462,7 @@ const AutoCoop = {
     if (!net || !run || !run.link) return "🔗 procurando no seu Wi-Fi…";
     const nomes = (run.names || []).filter((n, i) => n != null && i !== net.slot);
     if (!nomes.length) return "🔗 sozinho no Wi-Fi";
-    if (run.solokc) return c && c.amigos ? "🔗 jogando junto: " + nomes.join(", ") : "🔗 " + nomes.join(", ") + " no Wi-Fi: o coop liga quando os dois estiverem numa fase";
+    if (run.solokc) return c && c.amigos ? "🔗 jogando junto: " + nomes.join(", ") : "🔗 " + nomes.join(", ") + (run.romSha1 === KIRBY_ND ? " no Wi-Fi: o coop liga quando os dois estiverem jogando (no mapa ou numa fase)" : " no Wi-Fi: o coop liga quando os dois estiverem numa fase");
     if (!c) return "🔗 " + nomes.join(", ") + " no Wi-Fi";
     if (c.desligou) return "🔗 você desconectou: abra o COOP no menu para voltar" + (c.acel ? " · ⏩ acelerando" : "");
     if (c.acel && !c.ligados) return "🔗 ⏩ acelerando: o coop liga quando você parar";
@@ -592,7 +595,7 @@ const SiteRoom = {
   },
   // Mundo livre: cada um no seu jogo (dá para entrar e sair com a partida rolando). SNES: sempre.
   // GBA: nos jogos com cabo link pela internet (linkhle.js, ex.: Pokémon Quetzal)
-  isFree() { return !!SYS.freeRooms || (this.auto && this.sha1 === KIRBY_AM) || (SYS.id === "gba" && typeof LinkHLE !== "undefined" && LinkHLE.supports(this.sha1)); },
+  isFree() { return !!SYS.freeRooms || (this.auto && kirbyMundo(this.sha1)) || (SYS.id === "gba" && typeof LinkHLE !== "undefined" && LinkHLE.supports(this.sha1)); },
   // Kirby em mundos separados: daqui em diante quem cair não para a partida e volta para a vaga dele
   mundos() { if (this.running) this.free = this.kc = true; },
   // volta depois de cair: mesma vaga, achada pelo id (a conexão velha pode nem ter percebido que morreu)

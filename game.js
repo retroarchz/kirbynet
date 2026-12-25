@@ -716,7 +716,7 @@ function startRun(opts) {
   // Coop automático (Quetzal pelo site): é uma partida sozinho de verdade, com prontos e tudo. Só o cabo fica pronto, e
   // quem aparece no mesmo Wi-Fi é ligado em paralelo (AutoCoop, em sitenet.js), sem parar o jogo.
   opts = { ...opts, auto: !!opts.auto && autoCoopServe(opts.romSha1) };
-  if (opts.auto) { if (opts.romSha1 === KIRBY_AM) opts.solokc = true; else opts.cabo = opts.romSha1; }
+  if (opts.auto) { if (kirbyMundo(opts.romSha1)) opts.solokc = true; else opts.cabo = opts.romSha1; }
   // ?semrollback no endereço da página: sala sem rollback (só espera, como antes) — para comparar
   const worker = new Worker(`engine-worker.js?sys=${SYS.id}&v=${ASSET_V}${/[?&]semrollback\b/.test(location.search) ? "&rb=0" : ""}`);
   const run = { ...opts, worker, desync: null, raf: 0, lastKeys: "",
@@ -1875,7 +1875,7 @@ function onWorker(run, m) {
     drawDue(run, performance.now() + run.vsync * 0.5);   // já pronto? desenha agora (entra no próximo vsync)
   }
   else if (m.t === "net") { if (run.net) run.net.send(m.kind, m.bytes); }
-  else if (m.t === "km") {   // Kirby, um mundo só (kirbymundo.js)
+  else if (m.t === "km") {   // Kirby, um mundo só (kirbymundo.js, nightmare.js)
     if (m.texto === "entrou") toast("🌍 Você entrou no mundo do host. Seu jogo ficou guardado.");
     else if (m.texto === "voltou") toast("↩ Voltou para o seu jogo.");
     else console.warn("mundo do Kirby:", m.texto);

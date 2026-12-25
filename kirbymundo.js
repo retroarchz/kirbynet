@@ -275,12 +275,16 @@
       if (m.r32(G.conta) !== c) linhas.delete(chave);
       return true;
     }
+    // folga: quantos quadros atrás do host eu fico. Com a rede variando, ficar colado faz faltar a próxima linha a toda
+    // hora (engasga e depois corre). Cada falta aumenta a folga (até 12); 4 s sem faltar diminui (até 3)
+    let folga = 3, semFaltar = 0;
     function quadroConvidado(teclas) {
       mandaTeclas(teclas);
       if (agora() - chegada > 6000) { volta(); return false; }
-      if (!umQuadro()) return "espera";
-      // atrasado: corre até ficar perto do host
-      for (let i = 0; i < 4 && maior - mundo.ram(0).r32(G.conta) > 3; i++) if (!umQuadro()) break;
+      if (!umQuadro()) { if (folga < 12) folga++; semFaltar = 0; return "espera"; }
+      if (++semFaltar > 240 && folga > 3) { folga--; semFaltar = 0; }
+      // atrasado: corre até ficar a 'folga' quadros do host
+      for (let i = 0; i < 4 && maior - mundo.ram(0).r32(G.conta) > folga; i++) if (!umQuadro()) break;
       return true;
     }
 

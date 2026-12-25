@@ -4,7 +4,8 @@ const fs = require('fs');
 const { abre, K } = require('./base.js');
 const KM = require('../../../kirbymundo.js');
 const K0 = 0x02020EE0, KSZ = 0x1A8, s32 = (m, a) => m.r32(a) | 0;
-const ATRASO = +(process.env.ATRASO || 2);
+const ATRASO = +(process.env.ATRASO || 2), VAR = +(process.env.VAR || 0);   // VAR = variação da rede (quadros)
+let semente = 7; const rnd = () => (semente = (semente * 1103515245 + 12345) >>> 0) / 4294967296;
 let comMK = (W) => W;
 if (process.env.MK) {   // o host joga de Meta Knight (tinta Sapphire), com o hack que o site aplica (game.js)
   const SITE = 'C:/Users/Sandro/Downloads/kirbynet-site-retroarchz/';
@@ -29,13 +30,14 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
     for (const [e, k] of [[400, 'START'], [200, 'A'], [200, 'A'], [200, 'A'], [200, 'A'], [300, 'A'], [300, 'A']]) { for (let j = 0; j < e + 6; j++) { const m = W.ram(0); if (m && process.env.MK) { m.w8(0x0203F9F0, 4); if (i === 0 || process.env.MK === '2') m.w16(0x0203ADE0, 7); } W.step([j < e ? '' : k]); } }
     W.play([[600 + i * 77, '']]);
     a.km = KM.create({ motor: s, me: i, saveInicial: sv, prio: () => [1, 8], novo: async (s0) => { const w = comMK(await abre(1, [s0])); a.mundo = w; return w.s; },
-      send: (b) => fila.push({ em: tick + ATRASO, para: 1 - i, b: b.slice() }), aviso: (t) => { a.avisos.push(t); console.log('tick', tick, 'aparelho', 'AB'[i], ':', t); } });
+      send: (b) => fila.push({ em: tick + ATRASO + Math.floor(rnd() * (VAR + 1)), para: 1 - i, b: b.slice() }), aviso: (t) => { a.avisos.push(t); console.log('tick', tick, 'aparelho', 'AB'[i], ':', t); } });
     ap.push(a);
   }
   const antesB = Buffer.from(ap[1].s.save(0));
   const fotos = [new Map(), new Map()], salas = [new Set(), new Set()];
   let perguntas = 0, esperas = 0, separados = 0, entrou = -1, desencontros = 0, copias = 0;
   async function roda(teclas) {
+    fila.sort((x, y) => x.em - y.em);
     while (fila.length && fila[0].em <= tick) { const x = fila.shift(); ap[x.para].km.recv(x.b); }
     for (let i = 0; i < 2; i++) {
       const a = ap[i], r = a.km.quadro(bits(teclas[i]));

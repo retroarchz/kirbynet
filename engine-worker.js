@@ -9,7 +9,7 @@ const V = (location.search.match(/[?&]v=(\w+)/) || [])[1] || "";   // mesma vers
 const NO_RB = /[?&]rb=0\b/.test(location.search);   // página aberta com ?semrollback
 // SNES: também o Mundo livre (fantasma dos outros e inimigos compartilhados, do snesnet v1.6)
 // GBA: o cabo link pela internet (linkhle.js) para o coop do Pokémon Quetzal
-importScripts(...(SNES ? ["sncore.js", "ghost-core.js", "objlayout.js", "coop-sync.js"] : ["kncore.js", "linkhle.js", "dianoite.js", "clima.js", "kirbycoop.js", "kirbymundo.js", "editorqz.js"]).map(f => f + "?v=" + V));
+importScripts(...(SNES ? ["sncore.js", "ghost-core.js", "objlayout.js", "coop-sync.js"] : ["kncore.js", "linkhle.js", "dianoite.js", "clima.js", "kirbycoop.js", "kirbymundo.js", "nightmare.js", "editorqz.js"]).map(f => f + "?v=" + V));
 const Core = SNES ? SnCore : KnCore;
 
 const W = Core.W, H = Core.H, FRAME_BYTES = W * H * 4;
@@ -20,7 +20,7 @@ const SNAP_MS = 1000;   // de quanto em quanto tempo confere se o jogo gravou al
 // Save do jogo (o "cartucho"): em rede só o seu; no "Mesmo PC", o de todos.
 // Ler o save não mexe na emulação (testado: estado idêntico), então não dessincroniza.
 function grabSaves() {
-  // Kirby num mundo alheio (kirbymundo.js): o save que vale é o do MEU jogo, parado, nunca o do mundo do host
+  // Kirby num mundo alheio (kirbymundo.js, nightmare.js): o save que vale é o do MEU jogo, parado, nunca o do mundo do host
   const s = run.meu || run.s;
   return run.net ? [s.save(run.slot)] : [...Array(run.n).keys()].map(i => s.save(i));
 }
@@ -404,10 +404,11 @@ function tick() {
         }
         if (run.hle && run.meNovo != null && run.hle.troca(run.meNovo)) { run.me = run.meNovo; run.meNovo = null; }
         if (run.hle) { run.hle.pre(); k[0] = run.hle.teclas(k[0]); }
-        // Kirby: um mundo só, o do host (kirbymundo.js). Ele roda o quadro quando há alguém junto
+        // Kirby: um mundo só, o do host (kirbymundo.js no Amazing Mirror, nightmare.js no Nightmare in Dream Land). Ele roda
+        // o quadro quando há alguém junto
         if (run.solokc && !run.ks && run.s.ram(0)) {
           run.meu = run.s;
-          run.ks = KirbyMundo.create({ motor: run.s, me: run.me, saveInicial: run.kmSave, novo: run.kmNovo, prio: () => run.caboPrio,
+          run.ks = (run.solokc === "nd" ? KirbyNightmare : KirbyMundo).create({ motor: run.s, me: run.me, saveInicial: run.kmSave, novo: run.kmNovo, prio: () => run.caboPrio,
             send: (b, conf) => postMessage({ t: "kc", bytes: b, conf: !!conf }, [b.buffer]),
             aviso: (texto) => postMessage({ t: "km", texto }) });
         }
@@ -980,8 +981,9 @@ onmessage = async (ev) => {
               // Kirby AM em sala: pode trocar para mundos separados na fase (kirbycoop.js)
               kcPossivel: !!m.net && !SNES && m.n >= 2 && !!s.romWrite && typeof KirbyCoop !== "undefined" && KirbyCoop.supports(rom0),
               kc: null, kcPede: false, kcEarly: [],
-              // Kirby AM jogando sozinho com conexão automática: o amigo assume um Kirby do computador (createSolo)
-              solokc: !!m.solokc && !SNES && !!s.romWrite && typeof KirbyCoop !== "undefined" && KirbyCoop.supports(rom0), ks: null };
+              // Kirby jogando sozinho com conexão automática: o amigo entra no mundo do host ("am" Amazing Mirror, "nd" Nightmare)
+              solokc: !m.solokc || SNES || !s.romWrite ? false : typeof KirbyCoop !== "undefined" && KirbyCoop.supports(rom0) ? "am"
+                : typeof KirbyNightmare !== "undefined" && KirbyNightmare.supports(rom0) ? "nd" : false, ks: null };
       run.snapT = performance.now();
       try { run.snapSig = sigOf(grabSaves()); } catch (e) { run.snapSig = null; }
       if (run.net) for (let f = 0; f < run.delay; f++) run.book.set(f, new Array(run.n).fill(0));
