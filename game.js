@@ -980,6 +980,7 @@ const Cheats = {
 // Prontos com "rom" mudam a ROM (a cópia que vai para o motor) ao abrir o jogo, como um hack de ROM.
 const CHEAT_PRESETS = {
   B8KE: [{ id: "colecao", name: "Collection Room completa (tintas, músicas, mapas e vidas; o espelho não)", patch: amCollectionRoom },
+         { id: "tintas", name: "Todas as cores (as 14 tintas da Collection Room, sem mapas)", patch: amTintas },
          { id: "metaknight", name: "Jogar de Meta Knight (tinta Sapphire na Collection Room; Backspace guarda/saca a espada, segurar B solta a onda, C defende, 1 do teclado numérico = Cutter)", rom: amMetaKnight,
            especial: AM_MK_ESPECIAL, cutter: AM_MK_CUTTER },   // botão Especial (tecla C / LT) = defesa; o L continua sendo o L do jogo
          // a tinta escolhida (gUnk_0203ADE0) só existe na memória: o jogo zera ao abrir e copia para o jogador ao entrar
@@ -1063,16 +1064,23 @@ function amMetaKnight(rom) {
 // tintas, músicas/partituras, baús grandes e vidas.
 // Devolve quantas cópias mudaram (0 = já estava tudo liberado ou não é save desse jogo).
 function amCollectionRoom(save) {
+  return amColecao(save, [[2, 0xFFFF], [3, 0xFFFF], [4, 0xFFFF], [5, 0xFFFF], [6, 0xFFFF], [7, 0xFFFF], [8, 0xFFFF]]);
+}
+// só as 14 tintas (gTreasures.sprayPaintField, bits 0..13 = palavra 2): sem mapas, músicas nem vidas. Muda só o save ao
+// abrir o jogo, então não pesa nada no jogo
+function amTintas(save) { return amColecao(save, [[2, 0x3FFF]]); }
+// liga os bits [palavra da coleção (0..8), máscara] nas 2 cópias de cada arquivo e refaz as somas de conferência
+function amColecao(save, bits) {
   const dv = new DataView(save.buffer, save.byteOffset, save.byteLength);
   let changed = 0;
   for (let base = 0; base + 0x320 <= save.length; base += 4) {
     const c1 = dv.getUint16(base + 0x18, true);
     if (dv.getUint16(base + 0x1A, true) !== (~c1 & 0xFFFF) || dv.getUint16(base + 0x1C, true) !== (-c1 & 0xFFFF)) continue;
     let delta = 0;
-    for (let i = 2; i < 9; i++) {   // 0 e 1 = pedaços do espelho: não mexe
-      const at = base + 0x30E + 2 * i;
-      delta += 0xFFFF - dv.getUint16(at, true);
-      dv.setUint16(at, 0xFFFF, true);
+    for (const [i, mask] of bits) {   // 0 e 1 = pedaços do espelho: nenhum pronto mexe
+      const at = base + 0x30E + 2 * i, v = dv.getUint16(at, true), n = v | mask;
+      delta += n - v;
+      dv.setUint16(at, n, true);
     }
     if (!delta) continue;
     const s = (c1 + delta) & 0xFFFF;
