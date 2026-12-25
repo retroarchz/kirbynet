@@ -35,12 +35,13 @@ function loadMySave() {
 // rotate = true só na 1ª gravação da partida: o .bak fica sendo o save de antes da sessão.
 function storeMySave(bytes, rotate, w, rom) {
   if (!bytes || !bytes.length) return;
-  const k = saveKey(w, rom);
-  try {
-    const old = localStorage.getItem(k);
-    if (rotate && old) localStorage.setItem(k + ".bak", old);
-    localStorage.setItem(k, b64enc(bytes));
-  } catch (e) { return toast("Não consegui guardar o save neste navegador."); }
+  const k = saveKey(w, rom), d = b64enc(bytes);
+  const old = lsGet(k);
+  if (rotate && old) lsSet(k + ".bak", old);   // cópia de segurança: se não couber, tudo bem
+  if (!lsSet(k, d)) {   // nem abrindo espaço coube: ainda vai para a nuvem (com nome), só avisa sem nome
+    if (w) { Cloud.changed(w, rom, d); return; }
+    return toast("Não consegui guardar o save neste navegador.");
+  }
   Cloud.changed(w, rom);   // sobe para a nuvem (os outros aparelhos desta pessoa pegam de lá)
 }
 function guestSaveWriter() {

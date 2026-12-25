@@ -13,7 +13,29 @@ function normName(s) {
   return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+// O navegador dá só uns 5 MB ao site. Cheio (muitos nomes/jogos, cópias .bak/.antes), abre espaço e tenta de novo:
+// 1º as cópias de segurança, depois os saves que já estão iguais na nuvem (voltam de lá quando precisar), nunca a chave
+// que está sendo gravada
+function liberaEspaco(guarda) {
+  const chaves = [];
+  try { for (let i = 0; i < localStorage.length; i++) chaves.push(localStorage.key(i)); } catch (e) { return false; }
+  const tam = (k) => { try { return (localStorage.getItem(k) || "").length; } catch (e) { return 0; } };
+  const copias = chaves.filter(k => k !== guarda && /^kirbynet\.save\..*\.(bak|antes)$/.test(k)).sort((a, b) => tam(b) - tam(a));
+  const naNuvem = chaves.filter(k => {
+    const m = /^kirbynet\.save\.(.+)\.([0-9a-f]{40})$/.exec(k);
+    if (!m || k === guarda) return false;
+    try { const t = JSON.parse(localStorage.getItem(`kirbynet.savet.${m[1]}.${m[2]}`)) || {}; return t.t && t.synced === t.t; } catch (e) { return false; }
+  }).sort((a, b) => tam(b) - tam(a));
+  let tirou = false;
+  for (const k of [...copias, ...naNuvem]) { try { localStorage.removeItem(k); tirou = true; return true; } catch (e) {} }
+  return tirou;
+}
+const lsSet = (k, v) => {
+  for (let tenta = 0; tenta < 60; tenta++) {
+    try { localStorage.setItem(k, v); return true; } catch (e) { if (!liberaEspaco(k)) return false; }
+  }
+  return false;
+};
 const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) {} };
 // A edição de teste começa com uma cópia de outra edição. Cada edição continua
 // gravando na própria chave: jogar no teste nunca sobrescreve o progresso original.
@@ -46,8 +68,8 @@ const Cloud = {
     if (!r.ok) throw new Error("nuvem " + r.status);
     return r.json();   // null = ainda não tem
   },
-  async put(who, rom) {
-    const d = lsGet(`kirbynet.save.${who}.${rom}`);
+  async put(who, rom, direto) {
+    const d = direto || lsGet(`kirbynet.save.${who}.${rom}`);
     if (!d) return;
     const m = this.meta(who, rom), t = m.t || 0;
     const r = await fetch(`${CLOUD_DB}/saves/${this.key(who)}/${rom}.json`, {
@@ -57,11 +79,11 @@ const Cloud = {
     this.lastUp = new Date();
   },
   // o jogo gravou aqui: manda para a nuvem daqui a pouco (junta várias gravações seguidas)
-  changed(who, rom) {
+  changed(who, rom, direto) {
     if (!who) return;
     this.setMeta(who, rom, { ...this.meta(who, rom), t: Date.now() });
     clearTimeout(this.timers[rom]);
-    this.timers[rom] = setTimeout(() => this.put(who, rom).catch(() => {}), 1500);
+    this.timers[rom] = setTimeout(() => this.put(who, rom, direto).catch(() => {}), 1500);
   },
   // deixa este aparelho e a nuvem com o mesmo save (o mais novo). Devolve true se trouxe da nuvem.
   async sync(who, rom, deadline = Infinity) {
