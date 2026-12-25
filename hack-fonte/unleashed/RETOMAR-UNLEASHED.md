@@ -33,9 +33,19 @@ Pedido (25/12/2026): gameplay da versão PS3/360, dentro do site, 2 jogadores, o
   - `runtime/sonic_ligas.cpp` (no lugar das partes do F1), `sonic_hle.cpp` (funções do PS3 que faltavam), cellResc no fim de hle_gcm.cpp.
   - Compilar: `bash sonic-web/compila.sh` (motor.txt = lista do motor; saída em saida/compila.txt). Usar SEMPRE o caminho de amb.sh:
     outro jeito de escrever o caminho do emsdk faz o Emscripten apagar as bibliotecas.
-  - Faltam: SPURS com atributos (CreateTaskWithAttribute, JobChain, LFQueue), saves, troféus, AIO, syscall 330 (mmapper).
-- Próximo: ligar sem tela no node e ler até onde o jogo dá partida; depois a parte gráfica no navegador.
-- Ordem: 1. converter e rodar no Windows. 2. navegador (compilador e parte gráfica WebGPU por fazer). 3. dois jogadores e Tails Werehog.
+- **RODA NO NAVEGADOR (25/12, noite):** logos, Havok, tela de título e menu (NEW GAME), com teclado. Lento: 4 a 13 quadros/s no menu
+  (900 desenhos por quadro), 50+ nas telas leves, medido no Chrome sem janela. Som sai, com falhas.
+  - Testar: `node foto.js 30 60` (abre Chrome próprio, fotos em saida/webN.png, registro em saida/web.log). `TECLAS="54:Enter,64:Space"`,
+    `OPC="?F1CE_LOG_CONSOLE=1"`, `JS="..."`. Para jogar: `python pagina/serve.py` e abrir http://127.0.0.1:8097 (Enter = Start, Space = X).
+  - Recompilar motor: `bash web.sh arquivo...` (navegador) e `bash testa.sh 30 arquivo...` (sem tela, node; SONIC_DBG=1 = mais registro).
+    Mudou kernel.h: recompilar tudo (`xargs -P 8 -L 1 bash ../obj/um.sh < ../obj/tudo.txt` em sonic-web/src).
+  - Consertos que valem lembrar: viewport 0x0A20 = posição e 0x0A30 = tamanho (o motor do F1 lia trocado: tela preta);
+    sys_vm precisa dos 256 MB inteiros (USER 288 MB, RSX em 0x27000000, motor em 0x37000000); fila LFQueue sentido 3 = descompactar,
+    sentido 2 = entrega normal; cellSpursAttachLv2EventQueue liga porta a fila (física); a fila do som é esperada em
+    cellAudioSetNotifyEventQueue; tarefas dormem até receber sinal; EventFlag 0 = OU, 1 = E; texturas/arquivos com o nome real do disco.
+  - Falta: velocidade; saves (cellSaveDataFixedLoad2/Save2/ListAutoLoad/ListAutoSave); TaskExitCodeGet; sys_spu_image_import;
+    trocar o objeto de teste ppu_077 pelo limpo; compilar ppu_184 com otimização.
+- Ordem: 1. velocidade e saves. 2. hospedar trancado só para ele. 3. dois jogadores e Tails Werehog (só quando ele pedir).
 
 ## Caminho antigo (Xbox 360): o que faltava
 - Arquivos da cópia do usuário: Xbox 360 US ou EU (JP não serve) + title update. O código C++ é gerado do default.xex.
