@@ -26,7 +26,15 @@ Pedido (25/12/2026): gameplay da versão PS3/360, dentro do site, 2 jogadores, o
 - Em `pc/` (fora do git): `ps3recomp/`, `rpcs3/` (v0.0.44-20783, sha256 conferido com o do GitHub), `jogo/EBOOT.elf` (aberto pelo
   `rpcs3 --decrypt`), `disco/` (ISO em extração).
 - EBOOT.elf: ELF64 PPC, entrada 0x2628D28, código 0x10000 + 0x25669C8 (~39 MB), dados 0x2580000.
-- Próximo: medir seções, bibliotecas importadas, funções e programas SPU (elf_parser, find_functions, extract_spu_images).
+- **Andamento (25/12, noite), tudo em `pc/` (fora do git):**
+  - `disco/arquivos/` = disco aberto (abre_iso.py; o tar do Windows não abre essa ISO). `emsdk/` 7.0.5 e `venv/` (cmake, ninja).
+  - `sonic-web/src` = cópia do F1 com o conversor ajustado: seções (.text 2, stubs 5, .opd 26), várias TOCs, 3 instruções VMX novas.
+    `python tools/recomp.py` (PYTHONUTF8=1) -> 145.957 funções, 365 arquivos, 201 MB, nenhum salto perdido.
+  - `runtime/sonic_ligas.cpp` (no lugar das partes do F1), `sonic_hle.cpp` (funções do PS3 que faltavam), cellResc no fim de hle_gcm.cpp.
+  - Compilar: `bash sonic-web/compila.sh` (motor.txt = lista do motor; saída em saida/compila.txt). Usar SEMPRE o caminho de amb.sh:
+    outro jeito de escrever o caminho do emsdk faz o Emscripten apagar as bibliotecas.
+  - Faltam: SPURS com atributos (CreateTaskWithAttribute, JobChain, LFQueue), saves, troféus, AIO, syscall 330 (mmapper).
+- Próximo: ligar sem tela no node e ler até onde o jogo dá partida; depois a parte gráfica no navegador.
 - Ordem: 1. converter e rodar no Windows. 2. navegador (compilador e parte gráfica WebGPU por fazer). 3. dois jogadores e Tails Werehog.
 
 ## Caminho antigo (Xbox 360): o que faltava
