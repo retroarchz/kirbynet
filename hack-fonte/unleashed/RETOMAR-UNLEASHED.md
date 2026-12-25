@@ -16,6 +16,7 @@ Pedido (25/12/2026): gameplay da versão PS3/360, dentro do site, 2 jogadores, o
 
 ## Falta para começar o port
 - Arquivos da cópia do usuário: Xbox 360 US ou EU (JP não serve) + title update. O código C++ é gerado do default.xex.
+- 25/12: o `Sonic Unleashed.7z` da pasta Downloads NÃO serve: é a ISO de PS2 (SLUS_218.46, 4,68 GB, sem default.xex).
 - Emscripten, clang e cmake não estão instalados neste PC.
 
 ## Bases (lidas, não rodadas)
