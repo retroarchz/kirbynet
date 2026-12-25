@@ -3,6 +3,14 @@ document.getElementById("sys").onchange = e => {
   try { localStorage.setItem("kirbynet.sys", e.target.value); } catch {}
   location.href = "../";
 };
+const nome = document.getElementById("nome");
+try { nome.value = localStorage.getItem("kirbynet.name") || ""; } catch {}
+nome.oninput = () => { try { localStorage.setItem("kirbynet.name", nome.value.trim()); } catch {} };
+document.getElementById("jogar").onclick = () => {
+  document.getElementById("msg").textContent = !achado.jogo ? "Abra primeiro o arquivo do jogo."
+    : !achado.atualizacao ? "Falta abrir a atualização do jogo."
+    : "Seus arquivos estão certos, mas o motor do PS3 ainda não está pronto.";
+};
 const achado = { jogo: false, atualizacao: false };
 document.getElementById("arq").onchange = async e => {
   const saida = document.getElementById("r");

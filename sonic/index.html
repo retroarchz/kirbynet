@@ -1,44 +1,61 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-sys="ps3">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Retroarch: PS3</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Retroarch</title>
+<link rel="icon" href="../icon-192.png">
+<meta name="theme-color" content="#161629">
+<!-- mesma aparência das abas GBA e SNES: usa o style.css do site -->
+<link rel="stylesheet" href="../style.css?v=20261225151748">
 <style>
-:root{color-scheme:dark}
-body{margin:0;background:#10141f;color:#e8ecf5;font:16px/1.5 system-ui,sans-serif}
-main{max-width:640px;margin:auto;padding:24px 16px}
-h1{font-size:1.5rem;margin:0 0 4px}
-p{margin:8px 0;color:#b4bdd0}
-#v{margin:16px 0;padding:16px;border-radius:10px;background:#1b2233;color:#e8ecf5;font-size:1.1rem}
-#v.sim{background:#14442f}#v.talvez{background:#54430f}#v.nao{background:#5a2027}
-li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #2a3347}
-ul{list-style:none;padding:0}li span:last-child{text-align:right;color:#b4bdd0;overflow-wrap:anywhere}
-h2{font-size:1.15rem;margin:32px 0 4px}
-select,.arq{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid #3a4560;background:#1b2233;color:#e8ecf5}
-.arq{display:inline-block;background:#3d6df2;border:0;cursor:pointer}.arq:focus-within{outline:3px solid #fff}
-.arq input{position:absolute;opacity:0;width:1px;height:1px}
-li span{min-width:0;overflow-wrap:anywhere}
-button{font:inherit;padding:12px 18px;border:0;border-radius:8px;background:#3d6df2;color:#fff;cursor:pointer}
+.lista { list-style: none; margin: 0; padding: 0; }
+.lista li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.lista span { min-width: 0; overflow-wrap: anywhere; }
+.lista span:last-child { text-align: right; color: var(--sub); }
+.upload:focus-within { outline: 2px solid var(--p2); }
+.upload input { position: absolute; opacity: 0; width: 1px; height: 1px; min-width: 0; padding: 0; }
+summary { cursor: pointer; font-weight: 700; }
+#v.sim { color: var(--p4); } #v.talvez { color: var(--p2); } #v.nao { color: var(--p3); }
 </style>
 </head>
-<body><main>
-<label for="sys">Videogame</label>
-<select id="sys" autocomplete="off"><option value="gba">GBA</option><option value="snes">SNES</option><option value="ps3" selected>PS3</option></select>
-<h1 style="margin-top:20px">Sonic Unleashed</h1>
-<p>Ainda não dá para jogar aqui: o motor do jogo ainda vai ser feito. Por enquanto, esta aba confere se os seus arquivos e o seu aparelho servem.</p>
-<h2>Conferir os arquivos do jogo</h2>
-<p>A jogabilidade é a do PS3, mas os arquivos precisam ser os do Xbox 360, da sua cópia. Eles ficam no seu aparelho.</p>
-<label class="arq">Escolher arquivos<input id="arq" type="file" multiple></label>
-<ul id="r"></ul>
-<p id="falta" role="status"></p>
-<h2>Este aparelho aguenta?</h2>
-<p>Testa o que um jogo de Xbox 360 precisa para rodar no navegador. Nada é enviado.</p>
-<div id="v" role="status">Testando...</div>
-<ul id="l"></ul>
-<button id="c" hidden>Copiar resultado</button>
-</main>
-<script src="conferir.js?v=3"></script>
-<script src="aba.js?v=3"></script>
-<script src="teste.js?v=3"></script>
-</body></html>
+<body>
+<section class="page">
+  <div class="sys-pick">
+    <label for="sys">Videogame</label>
+    <select id="sys" autocomplete="off">
+      <option value="gba">GBA</option>
+      <option value="snes">SNES</option>
+      <option value="ps3" selected>PS3</option>
+    </select>
+  </div>
+  <header class="hero">
+    <div>
+      <h1>Retroarch <small class="ver">v0.9.2</small></h1>
+      <p class="sub">Escolha o jogo e abra os arquivos da sua cópia. Eles ficam só neste aparelho.</p>
+    </div>
+  </header>
+  <div class="panel">
+    <div class="row"><label for="nome">Nome</label><input id="nome" maxlength="16" placeholder="Seu nome"></div>
+    <div class="row"><label for="jogo">ROM</label>
+      <select id="jogo"><option>Sonic Unleashed</option></select>
+      <label class="upload ghost-btn">Abrir arquivos do jogo<input id="arq" type="file" multiple></label>
+    </div>
+    <p class="sub" id="falta" role="status">Precisa do jogo de Xbox 360 (.iso ou o pacote copiado do console) e da atualização (title update).</p>
+    <ul id="r" class="lista"></ul>
+  </div>
+  <div class="row">
+    <button id="jogar" class="ghost">▶ Jogar</button>
+    <span id="msg" class="sub" role="status"></span>
+  </div>
+  <details class="panel" style="margin-top:18px">
+    <summary>Este aparelho aguenta? <span id="v" role="status">Testando…</span></summary>
+    <ul id="l" class="lista"></ul>
+    <div class="row"><button id="c" class="ghost" hidden>Copiar resultado</button></div>
+  </details>
+</section>
+<script src="conferir.js?v=20261225151748"></script>
+<script src="aba.js?v=20261225151748"></script>
+<script src="teste.js?v=20261225151748"></script>
+</body>
+</html>
