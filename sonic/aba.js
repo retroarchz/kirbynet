@@ -1,33 +1,109 @@
 "use strict";
-document.getElementById("sys").onchange = e => {
+const $ = id => document.getElementById(id);
+const diga = t => { $("msg").textContent = t; };
+$("sys").onchange = e => {
   try { localStorage.setItem("kirbynet.sys", e.target.value); } catch {}
   location.href = "../";
 };
-const nome = document.getElementById("nome");
+const nome = $("nome");
 try { nome.value = localStorage.getItem("kirbynet.name") || ""; } catch {}
 nome.oninput = () => { try { localStorage.setItem("kirbynet.name", nome.value.trim()); } catch {} };
-const $ = id => document.getElementById(id);
-const achado = {};   // tipo -> arquivo aceito (jogo, atualizacao, extra)
-const falta = () => !achado.jogo ? "o jogo" : !achado.atualizacao ? "a atualização (title update)" : "";
-$("jogar").onclick = () => {
-  if (falta()) { $("msg").textContent = "Escolha " + falta() + "."; $("arq").click(); }
-  else $("msg").textContent = "Seus arquivos estão certos, mas o motor do PS3 ainda não está pronto.";
-};
-$("arq").onchange = async e => {
-  const erros = [], arquivos = [...e.target.files];
-  e.target.value = "";
-  $("msg").textContent = "Conferindo…";
-  for (const f of arquivos) {
-    let r;
-    try { r = await conferir(f); } catch (x) { r = { ok: false, texto: "Não consegui ler: " + (x.message || x) }; }
-    if (r.ok) achado[r.tipo] = f; else erros.push(r.texto);
-    const li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("span");
-    a.textContent = (r.ok ? "✅ " : "❌ ") + f.name; b.textContent = r.texto;
-    li.append(a, b); $("r").append(li);
+
+// ---- a pasta do jogo: escolhida uma vez, lembrada neste navegador
+const banco = () => new Promise((ok, erro) => {
+  const r = indexedDB.open("sonicPS3", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("k");
+  r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
+});
+const pede = q => new Promise((ok, erro) => { q.onsuccess = () => ok(q.result); q.onerror = () => erro(q.error); });
+async function lembra(p) { const b = await banco(); await pede(b.transaction("k", "readwrite").objectStore("k").put(p, "pasta")); b.close(); }
+async function lembrada() { const b = await banco(), p = await pede(b.transaction("k").objectStore("k").get("pasta")); b.close(); return p; }
+const desce = async (d, caminho) => { for (const p of caminho.split("/").filter(Boolean)) d = await d.getDirectoryHandle(p); return d; };
+// aceita a própria pasta "pc" ou uma das de cima
+async function achaPacote(d) {
+  for (const c of ["", "pc", "unleashed/pc", "hack-fonte/unleashed/pc", "kirbynet-site-retroarchz/hack-fonte/unleashed/pc"])
+    try {
+      const p = await desce(d, c);
+      await (await desce(p, "pagina")).getFileHandle("sonic.wasm");
+      await (await desce(p, "disco/arquivos/PS3_GAME/USRDIR")).getFileHandle("EBOOT.elf");
+      return p;
+    } catch {}
+  return null;
+}
+
+// ---- ajudante (sw.js): tem que ser a versão nova e a página precisa estar isolada
+const fala = (sw, t) => new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = e => ok(e.data); setTimeout(() => ok(null), 1500); sw.postMessage(t, [c.port2]); });
+const ajudante = (async () => {
+  if (!("serviceWorker" in navigator)) return "Este navegador não consegue rodar o PS3. Use o Chrome ou o Edge.";
+  const reg = await navigator.serviceWorker.register("sw.js");
+  reg.update().catch(() => {});
+  await navigator.serviceWorker.ready;
+  for (let i = 0; i < 10; i++) {
+    const c = navigator.serviceWorker.controller;
+    if (c && await fala(c, "versao") >= 2) {
+      if (window.crossOriginIsolated) { sessionStorage.removeItem("sonicIso2"); return ""; }
+      if (sessionStorage.getItem("sonicIso2")) return "O navegador bloqueou a memória que o jogo precisa. Use o Chrome ou o Edge atualizado.";
+      sessionStorage.setItem("sonicIso2", "1"); location.reload(); return new Promise(() => {});
+    }
+    await new Promise(r => setTimeout(r, 500));
   }
-  if (achado.jogo) $("rom").textContent = `${achado.jogo.name}  ·  ${(achado.jogo.size / 1073741824).toFixed(1)} GB`;
-  $("msg").textContent = [...erros, falta() ? "Falta " + falta() + ": toque em Jogar para escolher." : "Tudo certo com os arquivos. Falta o motor do PS3."].join(" ");
+  return "O ajudante da página não ligou. Recarregue e tente de novo.";
+})().catch(x => "O ajudante da página não ligou: " + (x.message || x));
+
+let rodando = false;
+async function comeca(p) {
+  if (rodando) return;
+  diga("Preparando…");
+  const erro = await ajudante;
+  if (erro) return diga(erro);
+  rodando = true;
+  await lembra(p);
+  await fala(navigator.serviceWorker.controller, "pasta");
+  const teste = await fetch("pacote/PS3_GAME/PARAM.SFO");
+  if (!teste.ok) { rodando = false; return diga(teste.status === 403 ? "O navegador não liberou a pasta. Toque em Jogar e permita." : "Não consegui ler a pasta do jogo."); }
+  const tela = $("tela"), x = $("video").getContext("bitmaprenderer"), linhas = window.linhas = [];
+  let n = 0, total = 0;
+  document.querySelector(".page").hidden = true; tela.hidden = false;
+  document.activeElement?.blur();
+  $("aviso").textContent = "Carregando o Sonic… leva perto de um minuto até a tela de título.";
+  const diz = t => { linhas.push(t); if (linhas.length > 3000) linhas.shift(); if (/FATAL|abort/i.test(t)) $("aviso").textContent = "O jogo parou: " + t; };
+  window.Module = {
+    print: diz, printErr: diz, discoUrl: "pacote/PS3_GAME/", listaUrl: "pacote/motor/lista.json",
+    mostra(b) {
+      const v = $("video");
+      if (v.width !== b.width || v.height !== b.height) { v.width = b.width; v.height = b.height; }
+      x.transferFromImageBitmap(b); n++; if (!total++) $("aviso").textContent = "";
+    }
+  };
+  setInterval(() => { $("fps").textContent = total ? n + " fps" : ""; window.fps = n; window.quadros = total; n = 0; }, 1000);
+  addEventListener("error", e => diz("FATAL " + e.message));
+  const s = document.createElement("script");
+  s.src = "pacote/motor/sonic.js"; s.onerror = () => diz("FATAL não achei o motor na pasta");
+  document.body.append(s);
+}
+
+$("jogar").onclick = async () => {
+  try {
+    let p = await lembrada().catch(() => null);
+    if (p && await p.requestPermission({ mode: "read" }) !== "granted") p = null;
+    if (p && !await achaPacote(p)) p = null;
+    if (!p) {
+      if (!window.showDirectoryPicker) return diga("Para o PS3, use o Chrome ou o Edge no computador.");
+      p = await achaPacote(await showDirectoryPicker({ id: "sonic", mode: "read", startIn: "downloads" }));
+      if (!p) return diga("Não achei o Sonic nessa pasta. Escolha a pasta kirbynet-site-retroarchz.");
+    }
+    await comeca(p);
+  } catch (x) { diga(x.name === "AbortError" ? "Escolha a pasta do jogo para começar." : "Não deu: " + (x.message || x)); }
 };
+// também dá para arrastar a pasta para a página
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", async e => {
+  e.preventDefault();
+  const h = await e.dataTransfer.items[0]?.getAsFileSystemHandle?.(), p = h?.kind === "directory" && await achaPacote(h);
+  p ? comeca(p).catch(x => diga("Não deu: " + (x.message || x))) : diga("Não achei o Sonic nisso. Arraste a pasta kirbynet-site-retroarchz.");
+});
+$("cheia").onclick = () => { $("cheia").blur(); document.fullscreenElement ? document.exitFullscreen() : $("tela").requestFullscreen(); };
+
 let testado = false;
 $("ajuda").onclick = () => { $("dlg-ajuda").showModal(); if (!testado) { testado = true; testar(); } };
 $("controles").onclick = () => $("dlg-controles").showModal();

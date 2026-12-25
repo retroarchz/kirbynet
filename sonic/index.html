@@ -7,7 +7,7 @@
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#161629">
 <!-- mesma aparência das abas GBA e SNES: usa o style.css do site -->
-<link rel="stylesheet" href="../style.css?v=20261225152143">
+<link rel="stylesheet" href="../style.css?v=20261225205026">
 <style>
 .lista { list-style: none; margin: 0; padding: 0; }
 .lista li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -15,6 +15,12 @@
 .lista span:last-child { text-align: right; color: var(--sub); }
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 18px; width: min(640px, calc(100vw - 32px)); }
 dialog::backdrop { background: #000a; }
+#tela { position: fixed; inset: 0; background: #000; z-index: 50; }
+#tela[hidden], .page[hidden] { display: none; }
+#video { position: absolute; inset: 0; margin: auto; width: 100vw; max-width: calc(100vh * 16 / 9); aspect-ratio: 16/9; }
+#aviso { position: absolute; left: 12px; bottom: 10px; color: #cde; white-space: pre-wrap; }
+#fps { position: absolute; right: 12px; top: 8px; color: #cde; }
+#cheia { position: absolute; left: 12px; top: 8px; opacity: .6; }
 #v.sim { color: var(--p4); } #v.talvez { color: var(--p2); } #v.nao { color: var(--p3); }
 </style>
 </head>
@@ -40,9 +46,8 @@ dialog::backdrop { background: #000a; }
     <div class="row"><label for="jogo">ROM</label>
       <span id="rom" class="sub grow">Sonic Unleashed</span>
       <select id="jogo"><option>Sonic Unleashed</option></select>
-      <input id="arq" type="file" multiple hidden>
     </div>
-    <p class="sub">Escolha um jogo da lista. Na primeira vez, o Jogar pede os arquivos da sua cópia.</p>
+    <p class="sub">Escolha um jogo da lista. Na primeira vez, o Jogar pede a pasta do jogo (kirbynet-site-retroarchz, em Downloads).</p>
   </div>
   <div class="row">
     <button id="jogar" class="ghost">▶ Jogar</button>
@@ -51,9 +56,8 @@ dialog::backdrop { background: #000a; }
   <button id="ajuda" class="corner-link" title="Quais arquivos servem e teste do aparelho" aria-label="Ajuda">?</button>
 </section>
 <dialog id="dlg-ajuda" aria-label="Ajuda">
-  <h2>Quais arquivos servem</h2>
-  <p class="sub">O jogo de Xbox 360, americano ou europeu (.iso ou o pacote copiado do console), e a atualização dele (title update). Eles ficam só neste aparelho.</p>
-  <ul id="r" class="lista"></ul>
+  <h2>Como abrir</h2>
+  <p class="sub">Toque em Jogar e escolha a pasta kirbynet-site-retroarchz, em Downloads. É só na primeira vez; depois o navegador pede só a permissão. Os arquivos são lidos deste computador e não são enviados para lugar nenhum. Use o Chrome ou o Edge.</p>
   <h2 style="margin-top:18px">Este aparelho aguenta?</h2>
   <p id="v" role="status">Testando…</p>
   <ul id="l" class="lista"></ul>
@@ -61,11 +65,27 @@ dialog::backdrop { background: #000a; }
 </dialog>
 <dialog id="dlg-controles" aria-label="Controles">
   <h2>🎮 Controles</h2>
-  <p class="sub">A escolha dos botões entra junto com o motor do PS3, que ainda não está pronto.</p>
+  <ul class="lista">
+    <li><span>Andar</span><span>W A S D</span></li>
+    <li><span>Câmera</span><span>I J K L</span></li>
+    <li><span>Escolher no menu</span><span>Setas</span></li>
+    <li><span>✕ (confirmar, pular)</span><span>Espaço ou Z</span></li>
+    <li><span>○ (voltar)</span><span>X ou Esc</span></li>
+    <li><span>□</span><span>F</span></li>
+    <li><span>△</span><span>C</span></li>
+    <li><span>L1 / R1</span><span>Q / E</span></li>
+    <li><span>L2 / R2</span><span>Ctrl / Shift</span></li>
+    <li><span>Start</span><span>Enter</span></li>
+    <li><span>Select</span><span>Tab</span></li>
+  </ul>
   <button class="ghost fechar">Fechar</button>
 </dialog>
-<script src="conferir.js?v=20261225152143"></script>
-<script src="aba.js?v=20261225152143"></script>
-<script src="teste.js?v=20261225152143"></script>
+<div id="tela" hidden>
+  <canvas id="video" width="1280" height="720"></canvas>
+  <button id="cheia" class="ghost">⛶ Tela cheia</button>
+  <span id="fps"></span><span id="aviso" role="status"></span>
+</div>
+<script src="aba.js?v=20261225205026"></script>
+<script src="teste.js?v=20261225205026"></script>
 </body>
 </html>

@@ -36,7 +36,7 @@ Pedido (25/12/2026): gameplay da versão PS3/360, dentro do site, 2 jogadores, o
 - **RODA NO NAVEGADOR (25/12, noite):** logos, Havok, tela de título e menu (NEW GAME), com teclado. Lento: 4 a 13 quadros/s no menu
   (900 desenhos por quadro), 50+ nas telas leves, medido no Chrome sem janela. Som sai, com falhas.
   - Testar: `node foto.js 30 60` (abre Chrome próprio, fotos em saida/webN.png, registro em saida/web.log). `TECLAS="54:Enter,64:Space"`,
-    `OPC="?F1CE_LOG_CONSOLE=1"`, `JS="..."`. Para jogar: `python pagina/serve.py` e abrir http://127.0.0.1:8097 (Enter = Start, Space = X).
+    `OPC="?F1CE_LOG_CONSOLE=1"`, `JS="..."`. Para jogar: `python pagina/serve.py` e abrir http://127.0.0.1:8097 (Enter = Start, Espaço = ✕).
   - Recompilar motor: `bash web.sh arquivo...` (navegador) e `bash testa.sh 30 arquivo...` (sem tela, node; SONIC_DBG=1 = mais registro).
     Mudou kernel.h: recompilar tudo (`xargs -P 8 -L 1 bash ../obj/um.sh < ../obj/tudo.txt` em sonic-web/src).
   - Consertos que valem lembrar: viewport 0x0A20 = posição e 0x0A30 = tamanho (o motor do F1 lia trocado: tela preta);
@@ -45,6 +45,10 @@ Pedido (25/12/2026): gameplay da versão PS3/360, dentro do site, 2 jogadores, o
     cellAudioSetNotifyEventQueue; tarefas dormem até receber sinal; EventFlag 0 = OU, 1 = E; texturas/arquivos com o nome real do disco.
   - Falta: velocidade; saves (cellSaveDataFixedLoad2/Save2/ListAutoLoad/ListAutoSave); TaskExitCodeGet; sys_spu_image_import;
     trocar o objeto de teste ppu_077 pelo limpo; compilar ppu_184 com otimização.
+- **No site (aba PS3, sonic/):** Jogar pede a pasta (kirbynet-site-retroarchz) uma vez; sonic/sw.js entrega ao jogo os arquivos de
+  hack-fonte/unleashed/pc em `pacote/...` (motor = pagina/, disco = disco/arquivos/). Nada do jogo nem do motor vai para o GitHub.
+  Para a nuvem: trocar só a origem em doPacote(). Escolher a pasta e a permissão ficam para o Sandro testar.
+  Teclas: WASD andar, IJKL câmera, setas menu, Espaço/Z ✕, X ○, F □, C △, Enter Start.
 - Ordem: 1. velocidade e saves. 2. hospedar trancado só para ele. 3. dois jogadores e Tails Werehog (só quando ele pedir).
 
 ## Caminho antigo (Xbox 360): o que faltava
