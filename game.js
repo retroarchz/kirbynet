@@ -968,7 +968,18 @@ const AM_MK_CUTTER = 0x0203FFD0;     // Meta Knight: 1 byte por jogador = botão
 const Cheats = {
   game: "",   // código do cartucho da partida atual
   key() { return "kirbynet.cheats." + this.game; },
-  load() { try { const v = JSON.parse(localStorage.getItem(this.key())); return Array.isArray(v) ? v : []; } catch (e) { return []; } },
+  load() {
+    let v; try { v = JSON.parse(localStorage.getItem(this.key())); } catch (e) {}
+    if (!Array.isArray(v)) return [];
+    // Amazing Mirror: código da coleção (CodeBreaker "42038970 FFFF / 00000009 0002" e parecidos, que escrevem em
+    // gTreasures 0x02038970..0x02038983) forçava TUDO a cada quadro, mapas inclusive, por cima do pronto "Todas as
+    // cores". A coleção agora é só pelos prontos: o código sai da lista (pedido do usuário)
+    if (this.game === "B8KE") {
+      const limpa = v.filter(c => !/\b[0-9A-F]203(897[0-9A-F]|898[0-3])\b/i.test(String(c && c.code || "").replace(/\s+/g, " ")));
+      if (limpa.length !== v.length) { v = limpa; this.save(v); }
+    }
+    return v;
+  },
   save(list) { try { localStorage.setItem(this.key(), JSON.stringify(list)); } catch (e) {} },
   usable(run) { return SYS.id === "gba" && !run.net; },
   // o que vai para o motor: só os ligados e com algo escrito
