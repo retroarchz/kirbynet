@@ -19,8 +19,21 @@ const SNAP_MS = 1000;   // de quanto em quanto tempo confere se o jogo gravou al
 
 // Save do jogo (o "cartucho"): em rede só o seu; no "Mesmo PC", o de todos.
 // Ler o save não mexe na emulação (testado: estado idêntico), então não dessincroniza.
+// save sem progresso: nome novo (vazio) ou só o arquivo recém-criado (o AM grava ~8 bytes ao começar)
+function semProgresso(b) {
+  let n = 0;
+  for (let i = 0; i < b.length; i++) if (b[i] !== 0 && b[i] !== 0xFF && ++n > 16) return false;
+  return true;
+}
 function grabSaves() {
-  // Kirby num mundo alheio (kirbymundo.js, nightmare.js): o save que vale é o do MEU jogo, parado, nunca o do mundo do host
+  // Kirby num mundo alheio (kirbymundo.js, nightmare.js): o save que vale é o do MEU jogo, parado, nunca o do mundo do host.
+  // Amigo novo (meu save sem progresso): fica com o save do mundo em que jogou, senão ele jogava e não guardava nada
+  if (run.meu && run.s !== run.meu && !run.net) {
+    const meu = run.meu.save(0);
+    if (semProgresso(meu)) { run.adotado = run.s.save(0); return [run.adotado.slice()]; }
+    return [meu];
+  }
+  if (run.adotado && run.meu && run.s === run.meu && !run.net && semProgresso(run.meu.save(0))) return [run.adotado.slice()];
   const s = run.meu || run.s;
   return run.net ? [s.save(run.slot)] : [...Array(run.n).keys()].map(i => s.save(i));
 }
@@ -41,6 +54,19 @@ function snapshot() {
   postMessage({ t: "snap", saves }, saves.map(b => b.buffer));
 }
 
+// o amigo novo saiu do mundo do host: o jogo dele recomeça (tela título) já com o save que ganhou lá, para continuar de
+// onde o mundo estava, sozinho ou como host. O motor parado (sem progresso) sai
+async function adota() {
+  const r = run;
+  if (!r || !r.adotado || !r.kmNovo || !r.meu || !semProgresso(r.meu.save(0))) return;
+  const save = r.adotado.slice(), novo = await r.kmNovo(save);
+  if (run !== r || r.s !== r.meu) { try { novo.destroy(); } catch (e) {} return; }
+  try { r.ks.solta(); } catch (e) {}
+  try { r.meu.destroy(); } catch (e) {}
+  r.s = r.meu = novo; r.ks = null; r.kmSave = save; r.adotado = null;
+  try { r.snapSig = null; } catch (e) {}
+  snapshot();
+}
 let run = null, iv = null;
 let audioPort = null;   // canal direto para a linha de áudio do navegador (AudioWorklet), se houver
 let keys = [0, 0, 0, 0];
@@ -410,7 +436,7 @@ function tick() {
           run.meu = run.s;
           run.ks = (run.solokc === "nd" ? KirbyNightmare : KirbyMundo).create({ motor: run.s, me: run.me, saveInicial: run.kmSave, novo: run.kmNovo, prio: () => run.caboPrio,
             send: (b, conf) => postMessage({ t: "kc", bytes: b, conf: !!conf }, [b.buffer]),
-            aviso: (texto) => postMessage({ t: "km", texto }) });
+            aviso: (texto) => { postMessage({ t: "km", texto }); if (texto === "voltou") adota(); } });
         }
         let junto = false;
         if (run.ks) {

@@ -739,7 +739,7 @@ function startRun(opts) {
   const cheats = Cheats.usable(run) ? Cheats.codes(run.cheatList).concat(CheatPresets.codes()) : [];
   // prontos que mudam o save (ex.: Collection Room): entram já no save e ele é guardado na hora
   const patched = Cheats.usable(run) ? CheatPresets.apply(opts.saves) : null;
-  if (patched) { run.saves = opts.saves = patched; persistSaves(run, patched, false); toast("❓ Pronto! Já está no seu save."); }
+  if (patched) { run.saves = opts.saves = patched; persistSaves(run, patched, false); }   // sem aviso: acontece sozinho
   // prontos que mudam a ROM (ex.: Meta Knight): só na cópia desta partida, sozinho ou "Mesmo PC"
   if (Cheats.usable(run)) CheatPresets.applyRom(roms);
   // Amazing Mirror em sala: o Meta Knight vale para TODOS os aparelhos (a ROM tem que ser igual em todos; sem a tinta
