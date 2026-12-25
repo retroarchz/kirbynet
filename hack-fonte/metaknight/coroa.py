@@ -84,7 +84,7 @@ DESENHOS = {
 171...........1.
 11..............''',
 }
-DES = 0x08F47E00          # onde ficam (os blocos são contados a partir de TILES4)
+DES = 0x08F47A00          # onde ficam (os blocos são contados a partir de TILES4)
 # (animação do corpo, quadro) -> (coroa, dx, dy)
 POS = {
     # aspirar: o rosto sobe para o topo da cabeça e a coroa escorrega para trás, sem tapar olhos nem boca
@@ -112,14 +112,14 @@ POS = {
 ESCADA = {0: 4, 1: 6, 2: 8, 3: 10, 4: 3, 5: 5, 6: 7, 7: 9, 8: 11, 9: 2, 10: 12, 11: 13, 12: 14}
 TOMBO = (0, 1, 2, 1, 5, 6, 5, 0, 1, 2, 1, 0, 5, 6, 5)       # cambalhota do dano (animação 0xB) = quadro da 0x2C/0x167
 POR_QUADRO = (26, 27, 28, 29, 30, 31, 36, 37, 38, 43, 45, 46, 55, 103, 106, 107, 122)        # poses de boca vazia com variante nova
-SEM_COROA = (52, 53, 54, 104, 105) + tuple(range(56, 74)) + tuple(range(108, 122))   # golpes de habilidade e óculos
+SEM_COROA = (54, 104, 105) + tuple(range(56, 74)) + tuple(range(108, 122))   # golpes de habilidade e óculos
 # poses do Kirby de boca cheia (sub_0806E4EC, flags & 0x80): pose -> posição na lista CHEIA
 MAPA_CHEIA = [(0, 0), (2, 1), (4, 2), (6, 3), (8, 4), (10, 5), (48, 6), (49, 6), (50, 6), (51, 7), (11, 8), (12, 9), (25, 10),
               (15, 11), (16, 12), (17, 13), (18, 14), (19, 15), (20, 16), (41, 17), (39, 18), (47, 19)]
 
 
 def patches():
-    import am
+    import am, aponta
     from am import R, ROM, u16, u32, script, ANIMS, ATTRS, OAMDATA
     tab = lambda p: [(u16(R(p) + 4 * i), ROM[R(p) + 4 * i + 2]) for i in range(185)]
     normal, burning = tab(NORMAL), tab(u32(R(0x08D60FDC) + 4 * BURNING))
@@ -141,6 +141,7 @@ def patches():
     des = (DES - am.TILES4 + 31) // 32
     desenhos = b''.join(bytes(int(l[y][x + 1].replace('.', '0') + l[y][x].replace('.', '0'), 16) for y in range(by, by + 8) for x in range(bx, bx + 8, 2))
                         for l in (d.split() for d in DESENHOS.values()) for by in (0, 8) for bx in (0, 8))
+    nossos = len(desenhos) // 32; desenhos += aponta.desenhos()
 
     def blocos(anim, f):
         for v in range(len(am.variants(anim))):
@@ -185,11 +186,20 @@ def patches():
         feitas[corpo] = nvar + len(variantes); variantes.append(bytes(b))
         return feitas[corpo]
 
+    def novo(oams, w, h, ox, oy):             # quadro com desenho nosso (Kirby apontando e o raio)
+        attrs.extend(struct.pack('<HHHHhh', len(oam) // 6, len(oams), w, h, ox, oy))
+        for o in oams: oam.extend(struct.pack('<HHH', *o))
+        return len(attrs) // 12 - 1
+
     vazia = [(0, 0) if i in SEM_COROA or i > 122 else burning[i] for i in range(185)]
     for p in POR_QUADRO: vazia[p] = (ANIM, variante(normal[p]))
     cheia = list(vazia)
     for p, k in MAPA_CHEIA: cheia[p] = (ANIM, variante(lista(k)))
     for p in range(74, 90): cheia[p] = (ANIM, variante((0x2C, {76: 17, 81: 17, 82: 17, 83: 17, 88: 18, 85: 19, 89: 20}.get(p, 16))))
+
+    dedo = nvar + len(variantes); variantes.extend(aponta.variantes(des + nossos, novo))
+    vazia[52] = vazia[53] = burning[0]        # apontando: a coroa de parado
+    cheia[52] = cheia[53] = (0, 0)
 
     # dados: listas da animação 0x157 (as originais + as novas) no fim da ROM
     n = nvar + len(variantes)
@@ -199,7 +209,7 @@ def patches():
     dados = struct.pack('<%dI' % n, *pont) + bytes(corpo_v)
     at_attrs = DADOS + len(dados); dados += bytes(attrs)
     at_oam = DADOS + len(dados); dados += bytes(oam)
-    assert at_attrs % 4 == 0 and at_oam % 2 == 0 and DADOS + len(dados) <= DES and am.TILES4 + 32 * des + len(desenhos) <= LIMITE
+    assert at_attrs % 4 == 0 and at_oam % 2 == 0 and DADOS + len(dados) <= aponta.CODIGO and am.TILES4 + 32 * des + len(desenhos) <= LIMITE
     for p in VENTO:
         for a, v in (vazia[p], cheia[p]):
             cs = script(a, v) if v < nvar else None
@@ -212,7 +222,7 @@ def patches():
     sitio = struct.pack('<HHHI', 0x4900 | 1, 0x4708, 0x46C0, CODIGO | 1)      # ldr r1, =CODIGO; bx r1
     return [(z(SITIO), sitio), (z(PALS), struct.pack('<HH', ANIM, ANIM)), (z(CODIGO), cod), (z(PALETA), struct.pack('<16H', *cores)), (z(TABS), tabs + dados), (z(am.TILES4) + 32 * des, desenhos),
             (z(ANIMS) + 4 * ANIM, struct.pack('<I', DADOS)), (z(ATTRS) + 4 * ANIM, struct.pack('<I', at_attrs)),
-            (z(OAMDATA) + 4 * ANIM, struct.pack('<I', at_oam))]
+            (z(OAMDATA) + 4 * ANIM, struct.pack('<I', at_oam))] + aponta.patches(dedo, dedo + 1)
 
 
 def lugar_normal(a):

@@ -18,7 +18,7 @@ const am = new Function(trecho('const AM_METAKNIGHT = [', '\nfunction amMetaKnig
   comMK = (W) => { for (const [a, b] of dif) W.s.romWrite(a, b); return W; };
 }
 const save = (n) => new Uint8Array(Buffer.from(require(n.startsWith('nuvem/') ? './' + n + '.json' : 'C:/Users/Sandro/Downloads/saves-kirby-teste/' + n + '.json').d, 'base64'));
-const KK = { ...K, MK: 0x1000 };
+const KK = { ...K, MK: 0x1000, ESP: 0x400 };
 const bits = (t) => (t || '').split('|').filter(Boolean).reduce((x, k) => x | KK[k], 0);
 const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * KSZ; return [m.r16(k + 0x60), s32(m, k + 0x40), s32(m, k + 0x44), m.r8(k + 0x103)]; }));
 (async () => {
@@ -113,6 +113,18 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
     let comuns = 0, dif = 0;
     for (const [q, a] of fotos[0]) { const b = fotos[1].get(q); if (b === undefined || q >= Math.max(...fotos[1].keys())) continue; comuns++; if (a !== b) { dif++; console.log('diferente no quadro', q); } }
     console.log('quadros comparados', comuns, 'diferentes', dif, '| pedidos de nova cópia', ap.map(z => z.km.medidas().desencontros));
+    process.exit(0);
+  }
+  if (process.env.DEDO) {   // tecla C: o convidado de tinta preta (TINTA_B=5) aponta e solta o raio; as duas cópias têm de concordar
+    const KB = K0 + KSZ, tiro = (m) => { const n = m.r8(0x03002E7C); for (let k = 0; k < n; k++) { const T = m.r32(0x03002560 + 4 * k), o = m.r16(T + 6), a = m.r16(T + 0x12) & 0x10 ? 0x02000000 + o * 4 : 0x03000000 + o; if (o && m.r8(a) === 2 && m.r32(a + 0x70) === KB && m.r8(a + 0x63) === 100) return 1; } return 0; };
+    const c = [[0, 0], [0, 0]]; let hostApontou = 0;
+    for (let t = 0; t < 500; t++) {
+      await roda([t >= 300 && t < 306 ? 'ESP' : '', (t >= 100 && t < 106) || (t >= 200 && t < 206) ? 'ESP' : '']);
+      [ap[0].s.ram(0), motorB().ram(0)].forEach((m, i) => { if (m.r16(KB + 0xD4) === 52) c[i][0]++; c[i][1] += tiro(m); if (m.r16(K0 + 0xD4) === 52) hostApontou++; });
+      if (t === 118) { ap[0].W.shot('dedoA.png'); ap[1].mundo.shot('dedoB.png'); }
+    }
+    let comuns = 0, dif = 0; for (const [q, a] of fotos[0]) { const b = fotos[1].get(q); if (b === undefined || q >= Math.max(...fotos[1].keys()) || q >= Math.max(...fotos[0].keys())) continue; comuns++; if (a !== b) { dif++; if (dif < 4) console.log('diferente no quadro', q, a, b, '| comparados de', Math.min(...fotos[1].keys()), 'a', Math.max(...fotos[1].keys())); } }
+    console.log('convidado preto: quadros apontando / com raio | tela do host', c[0].join('/'), '| tela dele', c[1].join('/'), '| host de outra cor apontou', hostApontou, '| quadros comparados', comuns, 'diferentes', dif, '| cores', [K0, KB].map(k => ap[0].s.ram(0).r8(k + 0xDF)).join());
     process.exit(0);
   }
   if (process.env.SHIFT) {   // Shift = Meta Knight: o host aperta, depois o convidado, depois o host de novo (volta a Kirby)
