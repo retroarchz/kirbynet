@@ -45,9 +45,10 @@ Pedido (25/12/2026): gameplay da versão PS3/360, dentro do site, 2 jogadores, o
     cellAudioSetNotifyEventQueue; tarefas dormem até receber sinal; EventFlag 0 = OU, 1 = E; texturas/arquivos com o nome real do disco.
   - Falta: velocidade; saves (cellSaveDataFixedLoad2/Save2/ListAutoLoad/ListAutoSave); TaskExitCodeGet; sys_spu_image_import;
     trocar o objeto de teste ppu_077 pelo limpo; compilar ppu_184 com otimização.
-- **No site (aba PS3, sonic/):** Jogar pede a pasta (kirbynet-site-retroarchz) uma vez; sonic/sw.js entrega ao jogo os arquivos de
-  hack-fonte/unleashed/pc em `pacote/...` (motor = pagina/, disco = disco/arquivos/). Nada do jogo nem do motor vai para o GitHub.
-  Para a nuvem: trocar só a origem em doPacote(). Escolher a pasta e a permissão ficam para o Sandro testar.
+- **No site (aba PS3, sonic/):** Sandro usa FIREFOX. Jogar pede a pasta JOGO-SONIC (raiz do projeto, fora do git, feita por
+  pc/pasta_jogo.py com ligações, sem gastar espaço; web.sh refaz). sonic/sw.js pede cada arquivo à página (aba.js) e entrega ao jogo em
+  `pacote/...`. Nada do jogo nem do motor vai para o GitHub. Teste no Firefox: fotoff.js (URL=http://127.0.0.1:8098/sonic/ PASTA=...).
+  Para a nuvem: trocar só a origem em pergunta() do sw.js. Escolher a pasta na janela fica para o Sandro.
   Teclas: WASD andar, IJKL câmera, setas menu, Espaço/Z ✕, X ○, F □, C △, Enter Start.
 - Ordem: 1. velocidade e saves. 2. hospedar trancado só para ele. 3. dois jogadores e Tails Werehog (só quando ele pedir).
 

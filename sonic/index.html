@@ -7,7 +7,7 @@
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#161629">
 <!-- mesma aparência das abas GBA e SNES: usa o style.css do site -->
-<link rel="stylesheet" href="../style.css?v=20261225205026">
+<link rel="stylesheet" href="../style.css?v=20261225205409">
 <style>
 .lista { list-style: none; margin: 0; padding: 0; }
 .lista li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -45,9 +45,10 @@ dialog::backdrop { background: #000a; }
     <div class="row"><label for="nome">Nome</label><input id="nome" maxlength="16" placeholder="Seu nome"></div>
     <div class="row"><label for="jogo">ROM</label>
       <span id="rom" class="sub grow">Sonic Unleashed</span>
+      <input id="pasta" type="file" webkitdirectory hidden>
       <select id="jogo"><option>Sonic Unleashed</option></select>
     </div>
-    <p class="sub">Escolha um jogo da lista. Na primeira vez, o Jogar pede a pasta do jogo (kirbynet-site-retroarchz, em Downloads).</p>
+    <p class="sub">Escolha um jogo da lista. O Jogar pede a pasta do jogo: Downloads, kirbynet-site-retroarchz, JOGO-SONIC.</p>
   </div>
   <div class="row">
     <button id="jogar" class="ghost">▶ Jogar</button>
@@ -57,7 +58,7 @@ dialog::backdrop { background: #000a; }
 </section>
 <dialog id="dlg-ajuda" aria-label="Ajuda">
   <h2>Como abrir</h2>
-  <p class="sub">Toque em Jogar e escolha a pasta kirbynet-site-retroarchz, em Downloads. É só na primeira vez; depois o navegador pede só a permissão. Os arquivos são lidos deste computador e não são enviados para lugar nenhum. Use o Chrome ou o Edge.</p>
+  <p class="sub">Toque em Jogar e escolha a pasta JOGO-SONIC, dentro de Downloads e kirbynet-site-retroarchz. O Firefox pergunta se quer enviar os arquivos: pode aceitar, eles são lidos deste computador e não saem dele. O Firefox pede a pasta toda vez; o Chrome e o Edge lembram.</p>
   <h2 style="margin-top:18px">Este aparelho aguenta?</h2>
   <p id="v" role="status">Testando…</p>
   <ul id="l" class="lista"></ul>
@@ -85,7 +86,7 @@ dialog::backdrop { background: #000a; }
   <button id="cheia" class="ghost">⛶ Tela cheia</button>
   <span id="fps"></span><span id="aviso" role="status"></span>
 </div>
-<script src="aba.js?v=20261225205026"></script>
-<script src="teste.js?v=20261225205026"></script>
+<script src="aba.js?v=20261225205409"></script>
+<script src="teste.js?v=20261225205409"></script>
 </body>
 </html>

@@ -21,7 +21,7 @@ async function lembrada() { const b = await banco(), p = await pede(b.transactio
 const desce = async (d, caminho) => { for (const p of caminho.split("/").filter(Boolean)) d = await d.getDirectoryHandle(p); return d; };
 // aceita a própria pasta "pc" ou uma das de cima
 async function achaPacote(d) {
-  for (const c of ["", "pc", "unleashed/pc", "hack-fonte/unleashed/pc", "kirbynet-site-retroarchz/hack-fonte/unleashed/pc"])
+  for (const c of ["", "JOGO-SONIC", "kirbynet-site-retroarchz/JOGO-SONIC", "pc", "unleashed/pc", "hack-fonte/unleashed/pc", "kirbynet-site-retroarchz/hack-fonte/unleashed/pc"])
     try {
       const p = await desce(d, c);
       await (await desce(p, "pagina")).getFileHandle("sonic.wasm");
@@ -31,18 +31,37 @@ async function achaPacote(d) {
   return null;
 }
 
+// o ajudante pede os arquivos por aqui; "fonte" sabe achar cada um na pasta escolhida
+let fonte = null;
+navigator.serviceWorker?.addEventListener("message", async e => {
+  if (!e.data?.quer) return;
+  let f = null;
+  try { f = fonte && await fonte(e.data.quer) || null; } catch {}
+  e.ports[0].postMessage(f);
+});
+navigator.serviceWorker?.startMessages();
+const daPasta = p => async caminho => {   // Chrome e Edge
+  const partes = caminho.split("/"), arq = partes.pop();
+  return (await (await desce(p, partes.join("/"))).getFileHandle(arq)).getFile();
+};
+function daLista(arquivos) {   // Firefox: a escolha de pasta entrega a lista de todos os arquivos
+  const m = new Map();
+  for (const f of arquivos) { const c = /(?:^|\/)((?:pagina|disco\/arquivos\/PS3_GAME)\/.*)$/.exec(f.webkitRelativePath); if (c) m.set(c[1], f); }
+  return m.has("pagina/sonic.wasm") && m.has("disco/arquivos/PS3_GAME/USRDIR/EBOOT.elf") ? async c => m.get(c) : null;
+}
+
 // ---- ajudante (sw.js): tem que ser a versão nova e a página precisa estar isolada
 const fala = (sw, t) => new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = e => ok(e.data); setTimeout(() => ok(null), 1500); sw.postMessage(t, [c.port2]); });
 const ajudante = (async () => {
-  if (!("serviceWorker" in navigator)) return "Este navegador não consegue rodar o PS3. Use o Chrome ou o Edge.";
+  if (!("serviceWorker" in navigator)) return "Este navegador não consegue rodar o PS3.";
   const reg = await navigator.serviceWorker.register("sw.js");
   reg.update().catch(() => {});
   await navigator.serviceWorker.ready;
   for (let i = 0; i < 10; i++) {
     const c = navigator.serviceWorker.controller;
-    if (c && await fala(c, "versao") >= 2) {
+    if (c && await fala(c, "versao") >= 3) {
       if (window.crossOriginIsolated) { sessionStorage.removeItem("sonicIso2"); return ""; }
-      if (sessionStorage.getItem("sonicIso2")) return "O navegador bloqueou a memória que o jogo precisa. Use o Chrome ou o Edge atualizado.";
+      if (sessionStorage.getItem("sonicIso2")) return "O navegador bloqueou a memória que o jogo precisa. Atualize o navegador.";
       sessionStorage.setItem("sonicIso2", "1"); location.reload(); return new Promise(() => {});
     }
     await new Promise(r => setTimeout(r, 500));
@@ -51,16 +70,17 @@ const ajudante = (async () => {
 })().catch(x => "O ajudante da página não ligou: " + (x.message || x));
 
 let rodando = false;
-async function comeca(p) {
+async function comeca(daqui, p) {
   if (rodando) return;
   diga("Preparando…");
   const erro = await ajudante;
   if (erro) return diga(erro);
   rodando = true;
-  await lembra(p);
+  fonte = daqui;
+  if (p) await lembra(p).catch(() => {});
   await fala(navigator.serviceWorker.controller, "pasta");
   const teste = await fetch("pacote/PS3_GAME/PARAM.SFO");
-  if (!teste.ok) { rodando = false; return diga(teste.status === 403 ? "O navegador não liberou a pasta. Toque em Jogar e permita." : "Não consegui ler a pasta do jogo."); }
+  if (!teste.ok) { rodando = false; return diga("Não consegui ler a pasta do jogo. Toque em Jogar e escolha de novo."); }
   const tela = $("tela"), x = $("video").getContext("bitmaprenderer"), linhas = window.linhas = [];
   let n = 0, total = 0;
   document.querySelector(".page").hidden = true; tela.hidden = false;
@@ -82,26 +102,25 @@ async function comeca(p) {
   document.body.append(s);
 }
 
+const NAO_ACHEI = "Não achei o Sonic nessa pasta. Escolha a JOGO-SONIC, dentro de kirbynet-site-retroarchz.";
+$("pasta").onchange = async e => {
+  const f = daLista(e.target.files); e.target.value = "";
+  if (!f) return diga(NAO_ACHEI);
+  comeca(f).catch(x => diga("Não deu: " + (x.message || x)));
+};
 $("jogar").onclick = async () => {
+  if (!window.showDirectoryPicker) return $("pasta").click();
   try {
     let p = await lembrada().catch(() => null);
     if (p && await p.requestPermission({ mode: "read" }) !== "granted") p = null;
     if (p && !await achaPacote(p)) p = null;
     if (!p) {
-      if (!window.showDirectoryPicker) return diga("Para o PS3, use o Chrome ou o Edge no computador.");
       p = await achaPacote(await showDirectoryPicker({ id: "sonic", mode: "read", startIn: "downloads" }));
-      if (!p) return diga("Não achei o Sonic nessa pasta. Escolha a pasta kirbynet-site-retroarchz.");
+      if (!p) return diga(NAO_ACHEI);
     }
-    await comeca(p);
+    await comeca(daPasta(p), p);
   } catch (x) { diga(x.name === "AbortError" ? "Escolha a pasta do jogo para começar." : "Não deu: " + (x.message || x)); }
 };
-// também dá para arrastar a pasta para a página
-addEventListener("dragover", e => e.preventDefault());
-addEventListener("drop", async e => {
-  e.preventDefault();
-  const h = await e.dataTransfer.items[0]?.getAsFileSystemHandle?.(), p = h?.kind === "directory" && await achaPacote(h);
-  p ? comeca(p).catch(x => diga("Não deu: " + (x.message || x))) : diga("Não achei o Sonic nisso. Arraste a pasta kirbynet-site-retroarchz.");
-});
 $("cheia").onclick = () => { $("cheia").blur(); document.fullscreenElement ? document.exitFullscreen() : $("tela").requestFullscreen(); };
 
 let testado = false;

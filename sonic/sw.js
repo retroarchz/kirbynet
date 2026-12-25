@@ -1,36 +1,33 @@
 // Ajudante da aba PS3. Faz duas coisas, só dentro de /sonic/:
 // 1. põe os cabeçalhos que liberam memória dividida entre threads (o GitHub Pages não deixa mandar);
 // 2. entrega em pacote/... os arquivos da pasta que o dono escolheu neste aparelho. Nada sai daqui para a internet.
-const VERSAO = 2, PREFIXO = new URL("pacote/", self.registration.scope).pathname;
+const VERSAO = 3, PREFIXO = new URL("pacote/", self.registration.scope).pathname;
 const CAB = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp", "Cross-Origin-Resource-Policy": "same-origin" };
 const TIPO = { js: "text/javascript", wasm: "application/wasm", json: "application/json" };
-let raiz = null, cache = new Map();
+let cache = new Map();   // caminho -> arquivo
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("message", e => {
   if (e.data === "versao") e.ports[0].postMessage(VERSAO);
-  if (e.data === "pasta") { raiz = null; cache = new Map(); e.ports[0].postMessage(true); }
+  if (e.data === "pasta") { cache = new Map(); e.ports[0].postMessage(true); }
 });
 
-const pasta = () => raiz ||= new Promise((ok, erro) => {   // a pasta escolhida fica no banco do navegador (aba.js)
-  const r = indexedDB.open("sonicPS3", 1);
-  r.onupgradeneeded = () => r.result.createObjectStore("k");
-  r.onerror = () => erro(r.error);
-  r.onsuccess = () => {
-    const q = r.result.transaction("k").objectStore("k").get("pasta");
-    q.onsuccess = () => { r.result.close(); q.result ? ok(q.result) : erro(new Error("sem pasta")); };
-    q.onerror = () => erro(q.error);
-  };
-}).catch(x => { raiz = null; throw x; });
-
+// quem tem a pasta é a página (aba.js): pede a ela cada arquivo uma vez. Assim funciona igual no Firefox, no Chrome e no Edge.
+async function pergunta(caminho) {
+  const paginas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const p of paginas) {
+    const r = await new Promise(ok => {
+      const c = new MessageChannel(), t = setTimeout(() => ok(null), 20000);
+      c.port1.onmessage = e => { clearTimeout(t); ok(e.data); };
+      p.postMessage({ quer: caminho }, [c.port2]);
+    });
+    if (r) return r;
+  }
+  throw new Error("arquivo não encontrado na pasta: " + caminho);
+}
 function acha(caminho) {
-  if (!cache.has(caminho)) cache.set(caminho, (async () => {
-    const partes = caminho.split("/"), nome = partes.pop();
-    let d = await pasta();
-    for (const p of partes) d = await d.getDirectoryHandle(p);
-    return d.getFileHandle(nome);
-  })().catch(x => { cache.delete(caminho); throw x; }));
+  if (!cache.has(caminho)) cache.set(caminho, pergunta(caminho).catch(x => { cache.delete(caminho); throw x; }));
   return cache.get(caminho);
 }
 
@@ -38,8 +35,8 @@ async function doPacote(req, resto) {
   // motor/x -> pagina/x;  PS3_GAME/x -> disco/arquivos/PS3_GAME/x
   const real = resto.startsWith("motor/") ? "pagina/" + resto.slice(6) : "disco/arquivos/" + resto;
   let f;
-  try { f = await (await acha(real)).getFile(); }
-  catch (x) { return new Response(String(x), { status: x.name === "NotAllowedError" ? 403 : 404, headers: CAB }); }
+  try { f = await acha(real); }
+  catch (x) { return new Response(String(x), { status: 404, headers: CAB }); }
   const h = { ...CAB, "Content-Type": TIPO[real.split(".").pop()] || "application/octet-stream", "Accept-Ranges": "bytes", "Cache-Control": "no-store" };
   const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get("Range") || "");
   if (!m) return new Response(f, { headers: { ...h, "Content-Length": String(f.size) } });
