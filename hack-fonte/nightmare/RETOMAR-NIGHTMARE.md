@@ -23,7 +23,13 @@ só os botões viajam. Módulo do site: `nightmare.js` (raiz). Gancho na ROM: `m
   1 = porta de fase/mapa, 5 = pausa (quem pausou em 0x02004B60), 6 = morte. Destino: sala 0x03002468, mundo 0x0300238C,
   fase 0x030023EC; entrada x/y 0x020055E0/0x0200AEF0.
 - Multiplayer original: cada GBA lê os 4 controles direto do cabo a cada quadro (sem a fila de 5 quadros do AM).
-  As telas seguem cada uma o seu Kirby, mas o jogo NÃO deixa os jogadores se afastarem mais que ~1 tela.
+  As telas seguem cada uma o seu Kirby, mas o jogo original NÃO deixa os jogadores se afastarem mais que ~1 tela: a
+  câmera do multiplayer (0x08028B8C) põe todos numa caixa em volta do meio deles (0x08029E24, caixa 0x030055F8) e cada um
+  fica preso nela (0x03005640[i], 0x0802A42C). Sozinho a caixa é a sala inteira (0x03005628/0x0300562C).
+- LIVRE (pedido do usuário, 25/12): mundo.py troca 0x08029E24 por "caixa = sala inteira", igual ao jogo sozinho. Cada um
+  anda livre pela sala com a própria câmera; a conta só depende da sala, então continua igual nos aparelhos (teste
+  `LONGE=1 node site.js`: 990 px de distância, 2848 quadros iguais). Portas continuam levando todos juntos (o jogo só
+  carrega uma sala por vez; salas diferentes ao mesmo tempo seria reescrever o jogo).
 
 ## O que o site faz
 
@@ -50,4 +56,5 @@ só os botões viajam. Módulo do site: `nightmare.js` (raiz). Gancho na ROM: `m
 ## Não conferido
 
 - Aparelhos reais. Entrar durante luta de chefe (a sala recarrega = chefe recomeça). Sub-jogos. Saves com progresso.
+- Fases com tela que anda sozinha (0x0200B078 == 2 limitava o fundo da caixa pelo jogador mais baixo): agora vale a sala.
 - O Kirby de cada um tem a cor da vaga (P2 amarelo, P3 vermelho, P4 verde): saindo o do meio, a cor do seguinte muda.

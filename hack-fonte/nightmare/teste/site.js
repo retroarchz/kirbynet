@@ -55,7 +55,9 @@ const estado = (m) => { const v = []; for (let i = 0; i < 4; i++) v.push(m.r16(O
       a = t >= 290 && t < 700 ? '' : a; b = t >= 290 && t < 700 ? ((t >= 300 && t < 303) || (t >= 600 && t < 603) ? 'START' : (t >= 450 && t < 453 ? 'D' : '')) : b;
       if (t === 320 || t === 460 || t === 640) { ap[0].W.shot('pA' + t + '.png'); ap[1].mundo.shot('pB' + t + '.png'); const h = ap[0].s.ram(0); console.log(t, 'sai', h.r8(0x03002438), 'quem pausou', h.r16(0x02004B60), 'modo', h.r16(0x030023D8)); }
     }
+    if (process.env.LONGE) { a = t % 50 < 8 ? 'R|A' : 'R'; b = t < 1500 ? (t % 60 < 6 ? 'L|A' : '') : (t % 50 < 8 ? 'R|A' : 'R'); }   // o host vai embora; o convidado fica e depois vai atrás
     await roda([process.env.PORTA && t % 400 < 30 ? 'U' : a, b]);
+    if (process.env.LONGE && t % 300 === 299) { const h = ap[0].s.ram(0); console.log(t, 'x host', h.r16(OBJ + 0x48), 'x convidado', h.r16(OBJ + 0x90 + 0x48), 'sala', h.r8(0x03002468)); }
     { const h = ap[0].s.ram(0); salas.add(h.r16(0x030023D8) + ':' + h.r8(0x0300238c) + '-' + h.r8(0x030023ec) + '-' + h.r8(0x03002468)); }
     if (t % 600 === 599) { const md = ap.map(z => z.kn.medidas()); desencontros += md[0].desencontros + md[1].desencontros; copias += md[0].copias; ap[0].W.shot('sA' + (t + 1) + '.png'); ap[1].mundo.shot('sB' + (t + 1) + '.png'); }
   }

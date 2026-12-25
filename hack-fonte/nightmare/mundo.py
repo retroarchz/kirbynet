@@ -59,7 +59,18 @@ a.pool()
 codigo = a.build()
 salto = struct.pack('<HHI', 0x4B00, 0x4718, BASE | 1)   # ldr r3,[pc,#0]; bx r3; .word gancho
 assert ENTRADA % 4 == 0
+# LIVRE: no multiplayer o jogo junta todos numa caixa em volta do ponto do meio deles (0x08029E24: meio +-0x50/0x78,
+# dentro da sala) e ninguém sai dela (cada um fica preso a ~1 tela dos outros; a câmera de cada um também). Sozinho, a caixa
+# é a sala inteira. A função passa a fazer igual ao jogo sozinho: caixa = limites da sala (0x03005628 x, 0x0300562C y).
+# A conta continua igual em todos os aparelhos (só depende da sala): cada um anda livre pela sala com a própria câmera
+LIVRE, SALA_LIM, CAIXA = 0x08029E24, 0x03005628, 0x030055F8
+l = Asm(LIVRE)
+l.ldr_lit('r0', SALA_LIM); l.ldr_i('r1', 'r0', 0); l.ldr_i('r2', 'r0', 4)
+l.ldr_lit('r0', CAIXA); l.str_i('r1', 'r0', 0); l.str_i('r2', 'r0', 4); l.bx('lr')
+l.pool()
+livre = l.build()
+assert len(livre) <= 0xC0
 saida = {'fila': FILA, 'nfila': NFILA, 'conta': CONTA, 'ligada': LIGADA, 'sorteio': SORTEIO,
-         'patches': [[BASE - B, list(codigo)], [ENTRADA - B, list(salto)]]}
+         'patches': [[BASE - B, list(codigo)], [ENTRADA - B, list(salto)], [LIVRE - B, list(livre)]]}
 (AQUI / 'mundo.json').write_text(json.dumps(saida, separators=(',', ':')))
 print(len(codigo), 'bytes em', hex(BASE))
