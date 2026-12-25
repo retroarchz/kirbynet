@@ -221,7 +221,7 @@ def patches():
     dados = struct.pack('<%dI' % n, *pont) + bytes(corpo_v)
     at_attrs = DADOS + len(dados); dados += bytes(attrs)
     at_oam = DADOS + len(dados); dados += bytes(oam)
-    assert at_attrs % 4 == 0 and at_oam % 2 == 0 and DADOS + len(dados) <= aponta.CODIGO and am.TILES4 + 32 * des + len(desenhos) <= LIMITE
+    assert at_attrs % 4 == 0 and at_oam % 2 == 0 and DADOS + len(dados) <= DES and am.TILES4 + 32 * des + len(desenhos) <= LIMITE
     for p in VENTO:
         for a, v in (vazia[p], cheia[p]):
             cs = script(a, v) if v < nvar else None
@@ -254,6 +254,8 @@ def codigo(cores, nvar):
     a.mov('r0', COR); a.ldrb_r('r0', 'r2', 'r0'); a.cmpi('r0', PRETO); a.bc('ne', 'grava')
     a.mov('r0', 0x56); a.ldrb_r('r0', 'r2', 'r0'); a.ldr_lit('r1', MKF); a.ldrb_r('r0', 'r1', 'r0')
     a.cmpi('r0', 0); a.bc('ne', 'grava')                       # Meta Knight
+    a.mov('r0', 0x56); a.ldrb_r('r0', 'r2', 'r0'); a.ldr_lit('r1', 0x0203FFEC); a.ldrb_r('r0', 'r1', 'r0')
+    a.cmpi('r0', 0); a.bc('eq', 'grava')                       # tecla 1 (aponta.COROA) desligada
     a.mov('r3', 4 * nvar); a.ldr_i('r0', 'r2', 8); a.mov('r1', 0x80); a.alu('tst', 'r0', 'r1'); a.bc('eq', 'grava')
     a.mov('r3', 4 * nvar + 1)
     a.label('grava')

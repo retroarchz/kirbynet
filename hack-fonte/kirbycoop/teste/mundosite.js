@@ -18,7 +18,7 @@ const am = new Function(trecho('const AM_METAKNIGHT = [', '\nfunction amMetaKnig
   comMK = (W) => { for (const [a, b] of dif) W.s.romWrite(a, b); return W; };
 }
 const save = (n) => new Uint8Array(Buffer.from(require(n.startsWith('nuvem/') ? './' + n + '.json' : 'C:/Users/Sandro/Downloads/saves-kirby-teste/' + n + '.json').d, 'base64'));
-const KK = { ...K, MK: 0x1000, ESP: 0x400 };
+const KK = { ...K, MK: 0x1000, ESP: 0x400, COR: 0x2000 };
 const bits = (t) => (t || '').split('|').filter(Boolean).reduce((x, k) => x | KK[k], 0);
 const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * KSZ; return [m.r16(k + 0x60), s32(m, k + 0x40), s32(m, k + 0x44), m.r8(k + 0x103)]; }));
 (async () => {
@@ -61,6 +61,7 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
     for (let t = 0; t < 400; t++) ap[0].s.runFrame([t < +process.env.LONGE ? bits('R') : 0]);
     console.log('antes de entrar, salas dos 4 Kirbys no A:', [0, 1, 2, 3].map(i => m.r16(K0 + i * KSZ + 0x60) + ' (' + (s32(m, K0 + i * KSZ + 0x40) >> 8) + ',' + (s32(m, K0 + i * KSZ + 0x44) >> 8) + ')').join('  '));
   }
+  if (process.env.DEDO === '2') { for (let t = 0; t < 12; t++) await roda(['', t > 2 && t < 8 ? 'COR' : '']); console.log('coroa no jogo do convidado antes de entrar', ap[1].s.ram(0).r8(0x0203FFEC)); }   // já entra de coroa
   for (let t = 0; t < 2000 && ap[1].km.modo() !== 'convidado'; t++) { await roda(['', '']); await new Promise((ok) => setTimeout(ok, 2)); }
   console.log('modos:', ap.map(a => a.km.modo()));
   if (process.env.LONGE) {
@@ -118,13 +119,27 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
   if (process.env.DEDO) {   // tecla C: o convidado de tinta preta (TINTA_B=5) aponta e solta o raio; as duas cópias têm de concordar
     const KB = K0 + KSZ, tiro = (m) => { const n = m.r8(0x03002E7C); for (let k = 0; k < n; k++) { const T = m.r32(0x03002560 + 4 * k), o = m.r16(T + 6), a = m.r16(T + 0x12) & 0x10 ? 0x02000000 + o * 4 : 0x03000000 + o; if (o && m.r8(a) === 2 && m.r32(a + 0x70) === KB && m.r8(a + 0x63) === 100) return 1; } return 0; };
     const c = [[0, 0], [0, 0]]; let hostApontou = 0;
+    const CO = 0x0203FFEC, N1 = 0x02023530 + 0x668, W32 = (m, a, v) => { m.w16(a, v & 0xFFFF); m.w16(a + 2, v >>> 16); }, motores = () => [ap[0].s, motorB()];
+    const coroas = (r) => console.log(r, '| coroa na tela do host', motores()[0].ram(0).r8(CO), motores()[0].ram(0).r8(CO + 1), '| na do convidado', motores()[1].ram(0).r8(CO), motores()[1].ram(0).r8(CO + 1), '| desenho', motores().map(s => s.ram(0).r16(KB + 0xE0)).join());
+    let onde = null; const mapa = (m, x) => 0x02024ED0 + 1950 * m.r8(N1 + 0x65E) + onde[1] * (m.r16(N1 + 0xBC) >> 4) + x, blocos = () => motores().map(s => Array.from({ length: 5 }, (_, k) => s.ram(0).r8(mapa(s.ram(0), onde[0] + onde[2] * (2 + k))).toString(16)).join(' ')).join('  /  ');
+    coroas('começo');
     for (let t = 0; t < 500; t++) {
-      await roda([t >= 300 && t < 306 ? 'ESP' : '', (t >= 100 && t < 106) || (t >= 200 && t < 206) ? 'ESP' : '']);
+      if (t === 60) for (const s of motores()) {   // blocos na frente do convidado, nas duas cópias: os cinco tipos mais duros
+        const m = s.ram(0), lado = m.r32(KB + 8) & 1 ? -1 : 1, L = []; onde = [s32(m, KB + 0x40) >> 12, s32(m, KB + 0x44) >> 12, lado];
+        [0xF7, 0xF4, 0xF5, 0xF6, 0xF7].forEach((b, k) => { const x = onde[0] + lado * (2 + k); m.w8(mapa(m, x), b); L.push(1, b, x, onde[1], 18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); });
+        s.romWrite(0xFF0000, new Uint8Array([...L, 0, 0])); W32(m, N1 + 0x1E0, 0x08FF0000); }
+      if (t === 90) { coroas('antes do tiro'); console.log('blocos antes (host / convidado)', blocos()); }
+      if (t === 190) console.log('blocos depois', blocos());
+      if (t === 440) coroas('apertou 1 de novo');
+      await roda([t >= 300 && t < 306 ? 'ESP' : '', (process.env.DEDO !== '2' && t >= 20 && t < 26) || (t >= 400 && t < 406) ? 'COR' : (t >= 100 && t < 106) || (t >= 200 && t < 206) ? 'ESP' : '']);
       [ap[0].s.ram(0), motorB().ram(0)].forEach((m, i) => { if (m.r16(KB + 0xD4) === 52) c[i][0]++; c[i][1] += tiro(m); if (m.r16(K0 + 0xD4) === 52) hostApontou++; });
       if (t === 118) { ap[0].W.shot('dedoA.png'); ap[1].mundo.shot('dedoB.png'); }
     }
     let comuns = 0, dif = 0; for (const [q, a] of fotos[0]) { const b = fotos[1].get(q); if (b === undefined || q >= Math.max(...fotos[1].keys()) || q >= Math.max(...fotos[0].keys())) continue; comuns++; if (a !== b) { dif++; if (dif < 4) console.log('diferente no quadro', q, a, b, '| comparados de', Math.min(...fotos[1].keys()), 'a', Math.max(...fotos[1].keys())); } }
     console.log('convidado preto: quadros apontando / com raio | tela do host', c[0].join('/'), '| tela dele', c[1].join('/'), '| host de outra cor apontou', hostApontou, '| quadros comparados', comuns, 'diferentes', dif, '| cores', [K0, KB].map(k => ap[0].s.ram(0).r8(k + 0xDF)).join());
+    if (process.env.DEDO === '2') { for (let t = 0; t < 20; t++) await roda(['', t > 5 && t < 10 ? 'COR' : '']); coroas('ligou outra vez'); ap[0].km.saiu(1); ap[1].km.saiu(0);
+      for (let t = 0; t < 60; t++) { fila.length = 0; for (const a of ap) if (a.km.quadro(0) === false) a.s.runFrame([0]); tick++; }
+      console.log('depois de sair: coroa no jogo do convidado', ap[1].s.ram(0).r8(CO), '| no host (vagas 0,1)', ap[0].s.ram(0).r8(CO), ap[0].s.ram(0).r8(CO + 1)); }
     process.exit(0);
   }
   if (process.env.SHIFT) {   // Shift = Meta Knight: o host aperta, depois o convidado, depois o host de novo (volta a Kirby)

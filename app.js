@@ -119,6 +119,8 @@ function maskFor(p) {
   if (p === 0 && typeof Touch !== "undefined") m |= Touch.mask;   // botões de toque = Jogador 1 deste aparelho
   // Amazing Mirror: Shift vira Meta Knight / volta a Kirby (bit 0x1000; viaja no multiplayer, o jogo troca na hora)
   if (p === 0 && (down.has("ShiftLeft") || down.has("ShiftRight")) && typeof Cheats !== "undefined" && Cheats.game === "B8KE") m |= 0x1000;
+  // idem: 1 liga/desliga a coroa do Kirby preto (bit 0x2000), se ninguém pôs a tecla em outro botão do Jogador 1
+  if (p === 0 && down.has("Digit1") && !Object.values(prof.kb).includes("Digit1") && typeof Cheats !== "undefined" && Cheats.game === "B8KE") m |= 0x2000;
   if (pad && prof.stick) {
     const x = pad.axes[0] || 0, y = pad.axes[1] || 0;
     if (x < -0.5) m |= BIT.Esquerda; if (x > 0.5) m |= BIT.Direita;

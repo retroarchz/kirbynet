@@ -6,6 +6,7 @@ const mk = new Function(g.slice(i, g.indexOf('];', i) + 2) + g.slice(f, g.indexO
 const orig = new Uint8Array(fs.readFileSync(R + 'roms/Kirby & The Amazing Mirror (USA).gba')), rom = orig.slice(); if (!mk(rom)) throw new Error('hack não aplicou');
 const sv = new Uint8Array(Buffer.from(require('C:/Users/Sandro/Downloads/saves-kirby-teste/' + (process.env.SAVE || 'sandro') + '.json').d, 'base64'));
 const K0 = 0x02020EE0, KSZ = 0x1A8, C = 0x0203FFB8, w32 = (m, a, v) => { m.w16(a, v & 0xFFFF); m.w16(a + 2, v >>> 16); }, s32 = (m, a) => m.r32(a) | 0;
+if (process.env.FORCA) for (let o = 0xF4A000; o < 0xF4A800; o += 4) if (rom[o] === 7 && rom[o + 1] === 4 && rom[o + 2] === 0 && rom[o + 3] === 0x20) { rom[o] = +process.env.FORCA; console.log('força', rom[o]); }
 (async () => {
   const W = await abre(1, [sv]), s = W.s, P = KC.patches, m = W.ram(0), Q = P.chamadas;
   for (const l of [P.patches, P.entra.patches]) for (const [o, b] of l) s.romWrite(o, new Uint8Array(b));
@@ -16,7 +17,7 @@ const K0 = 0x02020EE0, KSZ = 0x1A8, C = 0x0203FFB8, w32 = (m, a, v) => { m.w16(a
   W.play([[400, ''], [6, 'START'], [200, ''], [6, 'A'], [200, ''], [6, 'A'], [200, ''], [6, 'A'], [200, ''], [6, 'A'], [300, ''], [6, 'A'], [300, ''], [6, 'A'], [600, '']]);
   const chama = (fn, a) => { const n = m.r8(Q); w32(m, Q + 4 + 8 * n, fn | 1); w32(m, Q + 8 + 8 * n, a); m.w8(Q, n + 1); };
   const cor = CASO === 'cor' ? 0 : 5, hab = CASO === 'habilidade' ? 1 : 0;
-  m.w8(K0 + 0x103, hab); m.w8(0x0203AD1C, cor); m.w8(K0 + 0xDF, cor); chama(0x0806F260, K0); chama(0x0806EFF8, K0); chama(0x0803E558, 0);
+  m.w8(0x0203FFEC, process.env.SEMCOROA ? 0 : 1); m.w8(K0 + 0x103, hab); m.w8(0x0203AD1C, cor); m.w8(K0 + 0xDF, cor); chama(0x0806F260, K0); chama(0x0806EFF8, K0); chama(0x0803E558, 0);
   for (let q = 0; q < 60; q++) W.step(['']);
   if (CASO === 'esquerda') { for (let q = 0; q < 14; q++) W.step(['L']); for (let q = 0; q < 30; q++) W.step(['']); }
   if (CASO === 'ar') { W.step(['A']); for (let q = 0; q < 14; q++) W.step(['A']); }

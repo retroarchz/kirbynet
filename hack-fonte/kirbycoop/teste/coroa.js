@@ -17,7 +17,7 @@ async function jogo(semCoroa) {
   for (let o = 0; o < rom.length; o += 2) if (rom[o] !== orig[o] || rom[o + 1] !== orig[o + 1]) { if (semCoroa && o >= 0x3FA46 && o < 0x3FA50) continue; s.romWrite(o, rom.slice(o, o + 2)); }
   W.play([[400, ''], [6, 'START'], [200, ''], [6, 'A'], [200, ''], [6, 'A'], [200, ''], [6, 'A'], [200, ''], [6, 'A'], [300, ''], [6, 'A'], [300, ''], [6, 'A'], [600, '']]);
   const m = W.ram(0), C = P.chamadas, chama = (fn, a) => { const n = m.r8(C); w32(m, C + 4 + 8 * n, fn | 1); w32(m, C + 8 + 8 * n, a); m.w8(C, n + 1); };
-  m.w8(K0 + 0x103, 0); m.w8(0x0203AD1C, COR); m.w8(K0 + 0xDF, COR); chama(0x0806F260, K0); chama(0x0806EFF8, K0); chama(0x0803E558, 0);
+  m.w8(0x0203FFEC, process.env.SEMCOROA ? 0 : 1); m.w8(K0 + 0x103, 0); m.w8(0x0203AD1C, COR); m.w8(K0 + 0xDF, COR); chama(0x0806F260, K0); chama(0x0806EFF8, K0); chama(0x0803E558, 0);
   for (let q = 0; q < 60; q++) W.step(['']);
   return { W, m, chama };
 }
