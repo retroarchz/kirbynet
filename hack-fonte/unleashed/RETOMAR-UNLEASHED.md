@@ -16,7 +16,12 @@ Pedido (25/12/2026): gameplay da versão PS3/360, dentro do site, 2 jogadores, o
 
 ## MUDANÇA (25/12, noite): usar a cópia de PS3, a pedido do Sandro (não pedir mais a de 360)
 - Existe conversor: github.com/sp00nznet/ps3recomp (MIT; PPU e SPU -> C). O README diz que roda jogo só no Windows (D3D12);
-  Linux/macOS ainda não com jogo comercial. Não achei versão para navegador nem projeto de Sonic Unleashed de PS3.
+  Linux/macOS ainda não com jogo comercial. Não achei versão dele para navegador nem projeto de Sonic Unleashed de PS3.
+- **MELHOR BASE para o navegador: github.com/Caliko06/f1-championship-edition-browser** (F1 Championship Edition, PS3 -> WASM; site
+  f1champs.cc). Traz conversor PPU/SPU, gráficos RSX -> WebGL2 (rsx_gl.cpp), som, leitura do disco aos poucos e multiplayer.
+  Só li, não rodei. MIT, mas a base dele (mauricristiano95-hub/F1_CE_PS3) não tem licença: resolver antes de publicar código dela.
+- aw514844-star/UnleashedRecomp-Web-Browser: a árvore do código só tem páginas de teste para navegador (webtest/), nenhum arquivo WASM/WebGPU.
+- itzzace/gta4-web segue ativo (112 estrelas, 22/12).
 - Referência de navegador: snuri00/ps2-web-recomp (PS2 -> WASM + WebGPU). Só vi na busca, não li o código.
 - Em `pc/` (fora do git): `ps3recomp/`, `rpcs3/` (v0.0.44-20783, sha256 conferido com o do GitHub), `jogo/EBOOT.elf` (aberto pelo
   `rpcs3 --decrypt`), `disco/` (ISO em extração).
