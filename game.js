@@ -991,7 +991,7 @@ const Cheats = {
 // Prontos com "rom" mudam a ROM (a cópia que vai para o motor) ao abrir o jogo, como um hack de ROM.
 const CHEAT_PRESETS = {
   B8KE: [{ id: "colecao", name: "Collection Room completa (tintas, músicas, mapas e vidas; o espelho não)", patch: amCollectionRoom, exclui: ["tintas"] },
-         { id: "tintas", name: "Todas as cores (as 14 tintas; mapas, músicas e vidas ficam só os que você achou)", patch: amTintas, rom: amTintasRom, exclui: ["colecao"] },
+         { id: "tintas", name: "Todas as cores (as 14 tintas; mapas, músicas e vidas ficam só os que você achou)", patch: amTintas, rom: amTintasRom, exclui: ["colecao"], padrao: true },
          { id: "metaknight", name: "Jogar de Meta Knight (tinta Sapphire na Collection Room; Backspace guarda/saca a espada, segurar B solta a onda, C defende, 1 do teclado numérico = Cutter)", rom: amMetaKnight,
            especial: AM_MK_ESPECIAL, cutter: AM_MK_CUTTER },   // botão Especial (tecla C / LT) = defesa; o L continua sendo o L do jogo
          // a tinta escolhida (gUnk_0203ADE0) só existe na memória: o jogo zera ao abrir e copia para o jogador ao entrar
@@ -1140,7 +1140,17 @@ function amColecao(save, bits) {
 const CheatPresets = {
   key() { return "kirbynet.cheatp." + Cheats.game; },
   list() { return CHEAT_PRESETS[Cheats.game] || []; },
-  on() { try { return JSON.parse(localStorage.getItem(this.key())) || {}; } catch (e) { return {}; } },
+  // ligados neste navegador. Pronto com "padrao" vale sem ninguém marcar (até a pessoa desmarcar), e desliga os que
+  // ele exclui: o usuário quer as cores do Amazing Mirror sempre, em qualquer aparelho, e nunca a coleção inteira
+  on() {
+    let o; try { o = JSON.parse(localStorage.getItem(this.key())) || {}; } catch (e) { o = {}; }
+    for (const p of this.list()) if (p.padrao && !((p.id + ".visto") in o)) {
+      o[p.id] = true; o[p.id + ".visto"] = 1;
+      for (const e of p.exclui || []) o[e] = false;
+      try { localStorage.setItem(this.key(), JSON.stringify(o)); } catch (e) {}
+    }
+    return o;
+  },
   // dois que não combinam ligados (marcados antes do exclui existir): vale o de baixo na lista
   vencido(p, on) {
     const l = this.list(), i = l.indexOf(p);
@@ -1187,7 +1197,7 @@ const CheatPresets = {
   applyRom(rom) {
     const on = this.on();
     let changed = 0;
-    for (const p of this.list()) if (on[p.id] && p.rom) changed += p.rom(rom);
+    for (const p of this.list()) if (on[p.id] && p.rom && !this.vencido(p, on)) changed += p.rom(rom);
     return changed;
   },
 };
