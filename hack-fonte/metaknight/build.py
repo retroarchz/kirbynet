@@ -949,6 +949,14 @@ def anim_patches():
     return out, bytes(t for _, t in body)
 
 
+def preto_shadow():
+    """Tinta preta (cor 5) com as cores do Shadow Kirby do jogo (paleta 417) e o UFO dela sem o laranja."""
+    from am import PALETTE, palette
+    base, sk = PALETTE - 0x08000000, palette(417)
+    return [(base + 0x20 * 10, struct.pack('<16H', *sk)), (base + 0x20 * 128 + 18, struct.pack('<4H', *sk[9:12], 0x0842)),
+            (0x34BBC8, bytes.fromhex('2925'))]   # ícone de vidas: pés
+
+
 def patches():
     a = hook()
     code = a.build()
@@ -984,7 +992,7 @@ def patches():
             (HOOK11A - 0x08000000, hook11(HOOK11A, PALCMD_TABS[0][1])), (HOOK11B - 0x08000000, hook11(HOOK11B, PALCMD_TABS[1][1])),
             (PALCMD_TABS[0][0] - 0x08000000, struct.pack('<I', HOOK11A | 1)), (PALCMD_TABS[1][0] - 0x08000000, struct.pack('<I', HOOK11B | 1)),
             (BLUEPAL - 0x08000000, blue_pal() + silver_pal())] + [
-            (SAPPH_PALS - 0x08000000, sapphire()[0]), (SAPPH_CODE - 0x08000000, sapphire()[1])]
+            (SAPPH_PALS - 0x08000000, sapphire()[0]), (SAPPH_CODE - 0x08000000, sapphire()[1])] + preto_shadow()
 
 
 if __name__ == '__main__':
