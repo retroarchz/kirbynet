@@ -1,7 +1,7 @@
 """Coroa do Burning de enfeite no Kirby preto (tinta 5): só o desenho, a habilidade continua NORMAL (aspira, enche a
 boca, estufa). O jogo escolhe o chapéu em sub_0803F790; o ramo "habilidade NORMAL" (0x0803FA46) desvia para CODIGO,
 que põe a animação da coroa pela pose e liga kirby->unkE0 (+0xE0, "chapéu sem habilidade": recurso do jogo que nunca é
-usado), que faz sub_0803F46C e as trocas de sala desenharem o chapéu. unkE0: 4 = boca vazia, 5 = boca cheia.
+usado), que faz sub_0803F46C e as trocas de sala desenharem o chapéu. unkE0: 4 * nvar = boca vazia, + 1 = boca cheia.
 As poses que o Burning nunca faz (engolir, cuspir, aspirar forte, cansado, boca cheia, cambalhota do dano) usam
 variantes novas da animação 0x157, com a coroa posta quadro a quadro (POS)."""
 import struct
@@ -9,7 +9,8 @@ from thumb import Asm
 
 SITIO, VOLTA = 0x0803FA46, 0x0803FA88
 CODIGO = 0x08F44100
-TABS = CODIGO + 0x140         # 2 x 185 x {u16 animação, u8 variante, u8 0}
+PALETA = CODIGO + 0x1CC       # cores da coroa preta ((endereço - PALETTE) múltiplo de 0x20)
+TABS = CODIGO + 0x200         # 2 x 185 x {u16 animação, u8 variante, u8 0}
 DADOS = TABS + 2 * 185 * 4
 LIMITE = 0x08F48000
 ANIM_STEP, SALVA_PAL = 0x08155128, 0x0803D280      # passo da animação (carrega a paleta); copia a paleta para a reserva
@@ -17,6 +18,13 @@ MAINFLAGS, RESERVA = 0x03002440, 0x02022320        # 0x20000 = paleta de objetos
 MKF, COR, PRETO = 0x0203F9F4, 0xDF, 5
 ANIM, BURNING, NORMAL, CHEIA = 0x157, 3, 0x0834C5D4, 0x0834C8B8
 PALS = 0x0834C5D0             # gUnk_0834C5D0: animação de onde sai a paleta do chapéu sem habilidade (nunca usada)
+
+# prata com chama roxa (as cores do Burning, 107, não combinavam com o preto); a habilidade Burning continua dourada
+CORES = {4: '402858', 5: 'F8F8FF', 6: 'C8C8F0', 7: '8888C8', 8: 'F8F8FF', 9: 'F8F8FF', 10: 'E0E0FF', 11: 'C0C0F0', 12: '9090D0',
+         13: 'D868FF', 14: '9828F0'}
+# Poses de aspirar: o vento (animação 0x14, sub_08088AC8) carrega 11 blocos em VRAM +0x200, onde fica o chapéu. Nelas a
+# coroa (no máximo 4 blocos) vai para +0x380; nas outras fica em +0x200
+VENTO = (26, 27, 29, 106, 107)
 
 # coroas: (animação, quadro) do Burning. p frente, t inclinada, c vista de baixo, b costas
 COROAS = {'p': (0x157, 0), 't': (0x15A, 7), 'c': (0x144, 3), 'b': (0x141, 3)}
@@ -61,7 +69,13 @@ def patches():
     attrs = bytearray(ROM[aba:aba + 12 * usados])
     noam = max(am.frame_attr(ANIM, f)['oam'] + am.frame_attr(ANIM, f)['n'] for f in range(usados))
     oam = bytearray(ROM[oba:oba + 6 * noam])
-    quadros, variantes, feitas = {}, [], {}
+    quadros, feitas = {}, {}
+    cores = list(am.palette(107))
+    for i, h in CORES.items(): cores[i] = sum((int(h[k:k + 2], 16) >> 3) << d for k, d in ((0, 0), (2, 5), (4, 10)))
+    pal = (PALETA - am.PALETTE) // 0x20
+    assert (PALETA - am.PALETTE) % 0x20 == 0 and PALETA + 0x20 <= TABS
+    # a 1ª variante nova (nvar) só carrega a paleta: usada por codigo() e, como unkE0 / 4, pela troca de sala do jogo
+    variantes = [struct.pack('<iiHH', -2, pal, 16, 0) + struct.pack('<iiIiii', -1, 20321, 4, 4, 0, -4)]
 
     def blocos(anim, f):
         for v in range(len(am.variants(anim))):
@@ -84,7 +98,7 @@ def patches():
 
     def variante(corpo):                      # mesma linha do tempo do corpo -> variante nova da 0x157
         if corpo in feitas: return feitas[corpo]
-        b, ult = bytearray(struct.pack('<iiHH', -2, 107, 16, 0)), None
+        b, ult = bytearray(struct.pack('<iiHH', -2, pal, 16, 0)), None
         for c in script(*corpo):
             if c[0] != 'show': continue
             if corpo[0] == 9:                 # escada: a chama segue mexendo enquanto o corpo fica no mesmo quadro
@@ -121,28 +135,44 @@ def patches():
     at_attrs = DADOS + len(dados); dados += bytes(attrs)
     at_oam = DADOS + len(dados); dados += bytes(oam)
     assert at_attrs % 4 == 0 and at_oam % 2 == 0 and DADOS + len(dados) <= LIMITE
+    for p in VENTO:
+        for a, v in (vazia[p], cheia[p]):
+            cs = script(a, v) if v < nvar else None
+            b = variantes[v - nvar] if cs is None else None
+            n = max(c[2] for c in cs if c[0] == 'tiles') if cs else max(struct.unpack_from('<I', b, k + 8)[0] for k in range(0, len(b) - 8, 4) if b[k:k + 4] == b'\xff' * 4)
+            assert n <= 4, (p, n)
     tabs = b''.join(struct.pack('<HBB', a, v, 0) for t in (vazia, cheia) for a, v in t)
-    cod, z = codigo(am.palette(107)), lambda p: p - 0x08000000
-    assert len(cod) <= TABS - CODIGO, hex(len(cod))
+    cod, z = codigo(cores, nvar), lambda p: p - 0x08000000
+    assert len(cod) <= PALETA - CODIGO, hex(len(cod))
     sitio = struct.pack('<HHHI', 0x4900 | 1, 0x4708, 0x46C0, CODIGO | 1)      # ldr r1, =CODIGO; bx r1
-    return [(z(SITIO), sitio), (z(PALS), struct.pack('<HH', ANIM, ANIM)), (z(CODIGO), cod), (z(TABS), tabs + dados),
+    return [(z(SITIO), sitio), (z(PALS), struct.pack('<HH', ANIM, ANIM)), (z(CODIGO), cod), (z(PALETA), struct.pack('<16H', *cores)), (z(TABS), tabs + dados),
             (z(ANIMS) + 4 * ANIM, struct.pack('<I', DADOS)), (z(ATTRS) + 4 * ANIM, struct.pack('<I', at_attrs)),
             (z(OAMDATA) + 4 * ANIM, struct.pack('<I', at_oam))]
 
 
-def codigo(cores):
+def lugar_normal(a):
+    # em build.hook (todo quadro, depois do desenho; r4 = kirby, r5 = jogador): fora das poses de aspirar o chapéu volta
+    # para +0x200, mesmo se o ramo NORMAL não rodou (caiu na água aspirando, copiou habilidade)
+    a.mov('r0', 0xD4); a.ldrh_r('r0', 'r4', 'r0')
+    for p in VENTO: a.cmpi('r0', p); a.bc('eq', 'lugarok')
+    a.lsl('r1', 'r5', 11); a.ldr_lit('r0', 0x06010200); a.add_r('r1', 'r1', 'r0'); a.mov('r0', 0xA4); a.add_r('r0', 'r0', 'r4')
+    a.str_i('r1', 'r0', 0)
+    a.label('lugarok')
+
+
+def codigo(cores, nvar):
     # r4 = &animationIndex, r6 = sprite do chapéu, ip = kirby; volta em VOLTA com r0 = variante (r0..r3 e r5 livres)
     a = Asm(CODIGO)
     a.movh('r2', 'r12'); a.mov('r3', 0)
     a.mov('r0', COR); a.ldrb_r('r0', 'r2', 'r0'); a.cmpi('r0', PRETO); a.bc('ne', 'grava')
     a.mov('r0', 0x56); a.ldrb_r('r0', 'r2', 'r0'); a.ldr_lit('r1', MKF); a.ldrb_r('r0', 'r1', 'r0')
     a.cmpi('r0', 0); a.bc('ne', 'grava')                       # Meta Knight
-    a.mov('r3', 4); a.ldr_i('r0', 'r2', 8); a.mov('r1', 0x80); a.alu('tst', 'r0', 'r1'); a.bc('eq', 'grava')
-    a.mov('r3', 5)
+    a.mov('r3', 4 * nvar); a.ldr_i('r0', 'r2', 8); a.mov('r1', 0x80); a.alu('tst', 'r0', 'r1'); a.bc('eq', 'grava')
+    a.mov('r3', 4 * nvar + 1)
     a.label('grava')
     a.mov('r0', 0xE0); a.strb_r('r3', 'r2', 'r0')
     a.mov('r0', 0); a.cmpi('r3', 0); a.bc('eq', 'fim')
-    a.ldr_lit('r1', TABS); a.cmpi('r3', 4); a.bc('eq', 'tab')
+    a.ldr_lit('r1', TABS); a.cmpi('r3', 4 * nvar); a.bc('eq', 'tab')
     a.ldr_lit('r1', TABS + 185 * 4)
     a.label('tab')
     a.ldrh_i('r0', 'r4', 0); a.lsl('r0', 'r0', 2); a.add_r('r1', 'r1', 'r0')
@@ -161,7 +191,7 @@ def codigo(cores):
     a.movh('r2', 'r12'); a.push(['r2', 'r3', 'r4'], lr=True); a.h(0xB080 | 0x28 // 4)      # sub sp, #0x28: struct Sprite
     a.movh('r4', 'r13'); a.mov('r0', 0x56); a.ldrb_r('r0', 'r2', 'r0'); a.addi('r0', 4); a.strb_i('r0', 'r4', 0x1F)
     a.mov('r0', 6); a.lsl('r0', 'r0', 24); a.str_i('r0', 'r4', 0)
-    a.mov('r0', 0); a.str_i('r0', 'r4', 0x10); a.str_i('r0', 'r4', 0x14); a.strb_i('r0', 'r4', 0x1A)
+    a.mov('r0', 0); a.str_i('r0', 'r4', 0x10); a.str_i('r0', 'r4', 0x14); a.mov('r0', nvar); a.strb_i('r0', 'r4', 0x1A)
     a.mov('r0', 0xFF); a.strb_i('r0', 'r4', 0x1B); a.mov('r0', 0x10); a.strb_i('r0', 'r4', 0x1C)
     a.ldr_lit('r0', ANIM); a.strh_i('r0', 'r4', 0xC); a.mov('r0', 8); a.lsl('r0', 'r0', 16); a.str_i('r0', 'r4', 8)
     a.movh('r0', 'r4'); a.ldr_lit('r3', ANIM_STEP | 1); a.bl('callr3')
@@ -170,7 +200,15 @@ def codigo(cores):
     a.label('pronto')
     a.movh('r0', 'r5')
     a.label('fim')
-    a.strh_i('r3', 'r6', 0xC)
+    a.strh_i('r3', 'r6', 0xC); a.movh('r5', 'r0')
+    a.movh('r2', 'r12'); a.mov('r0', 0x56); a.ldrb_r('r0', 'r2', 'r0'); a.lsl('r0', 'r0', 11)
+    a.ldr_lit('r1', 0x06010200); a.add_r('r1', 'r1', 'r0')
+    a.cmpi('r3', 0); a.bc('eq', 'lugar'); a.ldrh_i('r0', 'r4', 0)
+    for p in VENTO: a.cmpi('r0', p); a.bc('eq', 'vento')
+    a.b('lugar')
+    a.label('vento'); a.addi('r1', 0xC0); a.addi('r1', 0xC0)
+    a.label('lugar')
+    a.str_i('r1', 'r6', 0); a.movh('r0', 'r5')
     a.ldr_lit('r1', VOLTA | 1); a.bx('r1')
     a.label('callr3'); a.bx('r3')
     a.pool()

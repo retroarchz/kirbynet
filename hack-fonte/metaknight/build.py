@@ -481,6 +481,7 @@ def hook():
     a.pool()
     # --- Kirby normal ---
     a.label('notmk')
+    __import__('coroa').lugar_normal(a)        # chapéu no lugar dele na VRAM (ver coroa.py)
     # Kirby (não Meta Knight) com a Master fora da luta final: foi o hack que deu (ex.: salvou como Meta Knight
     # e abriu de novo sem a tinta). Tira a espada e volta a ser o Kirby normal.
     a.ldr_lit('r0', 0x103); a.ldrb_r('r0', 'r4', 'r0'); a.cmpi('r0', SWORD); a.bc('ne', 'nomaster')
