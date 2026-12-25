@@ -16,7 +16,7 @@ function zera(save) {
   }
   return save;
 }
-const save = (n) => zera( new Uint8Array(Buffer.from(require('C:/Users/Sandro/Downloads/saves-kirby-teste/' + n + '.json').d, 'base64')));
+const save = (n) => (process.env.ZERA ? zera : (x) => x)( new Uint8Array(Buffer.from(require('C:/Users/Sandro/Downloads/saves-kirby-teste/' + n + '.json').d, 'base64')));
 (async () => {
   for (const nome of (process.env.SAVES || 'sandro').split(',')) {
     for (const liga of [false, true]) {

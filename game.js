@@ -979,8 +979,8 @@ const Cheats = {
 // jogo grava sozinho. O save mudado é guardado na hora, então fica valendo também na sala.
 // Prontos com "rom" mudam a ROM (a cópia que vai para o motor) ao abrir o jogo, como um hack de ROM.
 const CHEAT_PRESETS = {
-  B8KE: [{ id: "colecao", name: "Collection Room completa (tintas, músicas, mapas e vidas; o espelho não)", patch: amCollectionRoom },
-         { id: "tintas", name: "Todas as cores (as 14 tintas da Collection Room, sem mapas)", patch: amTintas },
+  B8KE: [{ id: "colecao", name: "Collection Room completa (tintas, músicas, mapas e vidas; o espelho não)", patch: amCollectionRoom, exclui: ["tintas"] },
+         { id: "tintas", name: "Todas as cores (as 14 tintas; mapas, músicas e vidas ficam só os que você achou)", patch: amTintas, exclui: ["colecao"] },
          { id: "metaknight", name: "Jogar de Meta Knight (tinta Sapphire na Collection Room; Backspace guarda/saca a espada, segurar B solta a onda, C defende, 1 do teclado numérico = Cutter)", rom: amMetaKnight,
            especial: AM_MK_ESPECIAL, cutter: AM_MK_CUTTER },   // botão Especial (tecla C / LT) = defesa; o L continua sendo o L do jogo
          // a tinta escolhida (gUnk_0203ADE0) só existe na memória: o jogo zera ao abrir e copia para o jogador ao entrar
@@ -1066,9 +1066,37 @@ function amMetaKnight(rom) {
 function amCollectionRoom(save) {
   return amColecao(save, [[2, 0xFFFF], [3, 0xFFFF], [4, 0xFFFF], [5, 0xFFFF], [6, 0xFFFF], [7, 0xFFFF], [8, 0xFFFF]]);
 }
-// só as 14 tintas (gTreasures.sprayPaintField, bits 0..13 = palavra 2): sem mapas, músicas nem vidas. Muda só o save ao
-// abrir o jogo, então não pesa nada no jogo
-function amTintas(save) { return amColecao(save, [[2, 0x3FFF]]); }
+// "Todas as cores": as 14 tintas liberadas e o RESTO da coleção igual ao que a pessoa achou jogando. O pronto antigo
+// (Collection Room completa) gravava tudo no save e não voltava atrás; aqui mapas, músicas e vidas são refeitos pelos
+// baús que ela abriu de verdade (gTreasures.chestFields, save +0x2FE: 1 bit por baú). O que cada baú guarda vem das
+// listas de objetos da ROM (tipos 0x80/0x81, conteúdo em subtype1, nº do baú em unk11): 6 = vida, 0x0A..0x13 = mapa
+// (baú grande), 0x14..0x21 = tinta, 0x28..0x32 = música. Muda só o save ao abrir o jogo: não pesa nada no jogo
+const AM_BAUS = [   // gerado das listas de objetos da ROM (84 baús)
+  10,41,3,0,0,11,2,23,1,4,0,48,2,33,0,12,30,3,99,0,3,45,17,0,4,24,3,42,2,0,0,3,28,0,4,4,0,20,2,14,4,0,0,32,0,25,6,40,5,47,2,19,22,0,43,49,0,31,27,13,3,26,0,6,5,99,50,4,16,6,29,4,0,18,99,5,44,99,5,15,21,46,0,6];
+function amTintas(save) {
+  const dv = new DataView(save.buffer, save.byteOffset, save.byteLength);
+  let changed = 0;
+  for (let base = 0; base + 0x320 <= save.length; base += 4) {
+    const c1 = dv.getUint16(base + 0x18, true);
+    if (dv.getUint16(base + 0x1A, true) !== (~c1 & 0xFFFF) || dv.getUint16(base + 0x1C, true) !== (-c1 & 0xFFFF)) continue;
+    let musicas = 0, mapas = 0, vidas = 0;
+    AM_BAUS.forEach((item, n) => {
+      if (!((save[base + 0x2FE + (n >> 3)] >> (n & 7)) & 1)) return;
+      if (item === 6) vidas++;
+      else if (item >= 0x0A && item <= 0x13) mapas |= 1 << (item - 0x0A);
+      else if (item >= 0x28 && item <= 0x32) musicas |= 1 << (item - 0x28);
+    });
+    // palavras 2..8: tintas (u32), músicas (u32), mapas (u32), vidas (u16). 0 e 1 = pedaços do espelho: não mexe
+    const quer = [0x3FFF, 0, musicas, 0, mapas, 0, vidas];
+    let delta = 0;
+    quer.forEach((v, j) => { const at = base + 0x30E + 2 * (j + 2); delta += v - dv.getUint16(at, true); dv.setUint16(at, v, true); });
+    if (!delta) continue;
+    const s = (c1 + delta) & 0xFFFF;
+    dv.setUint16(base + 0x18, s, true); dv.setUint16(base + 0x1A, ~s & 0xFFFF, true); dv.setUint16(base + 0x1C, -s & 0xFFFF, true);
+    changed++;
+  }
+  return changed;
+}
 // liga os bits [palavra da coleção (0..8), máscara] nas 2 cópias de cada arquivo e refaz as somas de conferência
 function amColecao(save, bits) {
   const dv = new DataView(save.buffer, save.byteOffset, save.byteLength);
@@ -1093,7 +1121,18 @@ const CheatPresets = {
   key() { return "kirbynet.cheatp." + Cheats.game; },
   list() { return CHEAT_PRESETS[Cheats.game] || []; },
   on() { try { return JSON.parse(localStorage.getItem(this.key())) || {}; } catch (e) { return {}; } },
-  set(id, v) { const o = this.on(); o[id] = v; try { localStorage.setItem(this.key(), JSON.stringify(o)); } catch (e) {} },
+  // dois que não combinam ligados (marcados antes do exclui existir): vale o de baixo na lista
+  vencido(p, on) {
+    const l = this.list(), i = l.indexOf(p);
+    return l.some((x, j) => j > i && on[x.id] && x.exclui && x.exclui.includes(p.id));
+  },
+  // marcar um pronto desmarca os que não combinam com ele (exclui), ex.: "Todas as cores" x "Collection Room completa"
+  set(id, v) {
+    const o = this.on(); o[id] = v;
+    const p = this.list().find(x => x.id === id);
+    if (v && p && p.exclui) for (const e of p.exclui) o[e] = false;
+    try { localStorage.setItem(this.key(), JSON.stringify(o)); } catch (e) {}
+  },
   // ao abrir o jogo: aplica os ligados nos saves (cópias). Devolve os saves novos ou null se nada mudou.
   apply(saves) {
     const on = this.on();
@@ -1101,7 +1140,7 @@ const CheatPresets = {
     const out = saves.map(s => {
       if (!s || !s.length) return s;
       const c = s.slice();
-      for (const p of this.list()) if (on[p.id] && p.patch) changed += p.patch(c);
+      for (const p of this.list()) if (on[p.id] && p.patch && !this.vencido(p, on)) changed += p.patch(c);
       return c;
     });
     return changed ? out : null;
@@ -1145,6 +1184,7 @@ function cheatPresetsRender() {
     cb.checked = !!on[p.id];
     cb.onchange = () => {
       CheatPresets.set(p.id, cb.checked);
+      if (cb.checked && p.exclui) cheatPresetsRender();
       $("cheats-msg").textContent = cb.checked ? "Toque em Sair e abra o jogo de novo para valer." : "";
     };
     box.appendChild(el);
