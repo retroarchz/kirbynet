@@ -125,6 +125,27 @@ def corpo(agacha=False):
     return g
 
 
+# soltar o ar do voo: no jogo é o quadro de boca escancarada do aspirar; no Kirby preto são dois quadros soprando (boca em
+# "o"): ainda cheio (animação 7, quadro 0) e já caindo (4, 7). VSOPRO = variante da 0x157 (conferida em coroa.py)
+TEMPO_SOPRO, VSOPRO = (4, 4), 52
+
+
+def sopro():
+    import am
+    r = []
+    for a, v, q, bx, by, boca in ((7, 1, 0, 52, 69, ('.11.', '1881', '1881', '.11.')), (4, 2, 7, 47, 72, ('.11.', '1881', '.11.'))):
+        vr = bytearray(0x800)
+        for c in am.script(a, v):
+            if c[0] == 'tiles': o = am.R(am.TILES4) + 32 * c[1]; vr[:32 * c[2]] = am.ROM[o:o + 32 * c[2]]
+            elif c[0] == 'show' and c[2] == q: im = am.render_frame(a, q, bytes(vr), list(range(16)), 96); break
+        g = [[im.getpixel((32 + x, 54 + y))[0] // 8 if im.getpixel((32 + x, 54 + y))[3] else 0 for x in range(32)] for y in range(32)]
+        for y, l in enumerate(boca):
+            for x, c in enumerate(l):
+                if c != '.': g[by - 54 + y][bx - 32 + x] = int(c, 16)
+        r.append(g)
+    return r
+
+
 def maos():
     """CENAS: desenhos de 32x32 com a coroa e a luva (cores da coroa). Canto = (40, 48) no desenho de am.py; o corpo parado
     vai de (38, 63) a (58, 81)"""
@@ -175,7 +196,7 @@ def blocos(g):
 def desenhos():
     # raio em duas metades de 32x8: os blocos de cada uma ficam seguidos
     return blocos(corpo()) + blocos(corpo(True)) + b''.join(blocos([l[:32] for l in r]) + blocos([l[32:] for l in r]) for r in (raio(0), raio(1))) + \
-        b''.join(blocos(g) for g in maos())
+        b''.join(blocos(g) for g in maos() + sopro())
 
 
 def variantes(bloco, quadro, pal):
@@ -197,11 +218,22 @@ def variantes(bloco, quadro, pal):
             r += struct.pack('<ii', n, mao[d])
         return r + fim
     dois = ti(32, 8) + struct.pack('<iiii', 2, ponta, 5, curto) + b''.join(ti(32 + 8 * (k & 1), 8) + struct.pack('<ii', 3, longo) for k in range(20)) + fim
-    return [corpos(0, DISPARO), dois, coroas(PREPARO), coroas(DISPARO), corpos(16, PREPARO)]
+    s, n = quadro([(0, 0x8000, 0)], 32, 32, 16, 18), 48 + 16 * len(CENAS)
+    solta = b''.join(ti(n + 16 * k, 16) + struct.pack('<ii', q, s) for k, q in enumerate(TEMPO_SOPRO)) + fim
+    return [corpos(0, DISPARO), dois, coroas(PREPARO), coroas(DISPARO), corpos(16, PREPARO), solta]
 
 
 def gatilho(a):
     # r4 = kirby, r5 = jogador (0..3); r0..r3 livres
+    # corpo de soltar o ar: preto sem habilidade usa o nosso; se deixou de ser, volta ao do jogo
+    a.ldr_lit('r0', PASSO); a.alu('mul', 'r0', 'r5'); a.ldr_lit('r1', POSES + 4 * 36); a.add_r('r1', 'r1', 'r0')
+    a.ldr_lit('r2', ANIM | VSOPRO << 16)
+    a.mov('r0', COR); a.ldrb_r('r0', 'r4', 'r0'); a.cmpi('r0', PRETO); a.bc('ne', 'sopro0')
+    a.ldr_lit('r0', 0x103); a.ldrb_r('r0', 'r4', 'r0'); a.cmpi('r0', 0); a.bc('ne', 'sopro0')
+    a.str_i('r2', 'r1', 0); a.b('soprook')
+    a.label('sopro0'); a.ldr_i('r0', 'r1', 0); a.alu('cmp', 'r0', 'r2'); a.bc('ne', 'soprook')
+    a.ldr_lit('r0', 6 | 7 << 16); a.str_i('r0', 'r1', 0)
+    a.label('soprook')
     a.ldr_lit('r1', DEFKEY); a.ldrb_r('r0', 'r1', 'r5')
     a.ldr_lit('r1', ANTES); a.ldrb_r('r2', 'r1', 'r5'); a.strb_r('r0', 'r1', 'r5')
     a.cmpi('r0', 0); a.bc('eq', 'semdedo'); a.cmpi('r2', 0); a.bc('ne', 'semdedo')
