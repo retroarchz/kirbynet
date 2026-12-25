@@ -62,8 +62,9 @@ async function placa() {
   return { nome, bc, ms, soft: !!(i.isFallbackAdapter || /swiftshader|llvmpipe|basic render/i.test(nome)) };
 }
 
-(async () => {
-  const iso = await isola();
+const isolado = isola();   // já na abertura, para não recarregar com arquivos escolhidos
+async function testar() {   // só roda quando alguém abre o "?"
+  const iso = await isolado;
   if (iso === null) return;
   mostra("Várias threads com memória dividida", iso, iso ? "liberado" : "bloqueado");
   const simd = valida([1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
@@ -100,4 +101,4 @@ async function placa() {
     try { await navigator.clipboard.writeText(t); c.textContent = "Copiado!"; } catch { prompt("Copie:", t); }
   };
   document.documentElement.dataset.pronto = "1";
-})();
+}

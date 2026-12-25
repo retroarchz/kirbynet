@@ -7,15 +7,14 @@
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#161629">
 <!-- mesma aparência das abas GBA e SNES: usa o style.css do site -->
-<link rel="stylesheet" href="../style.css?v=20261225151748">
+<link rel="stylesheet" href="../style.css?v=20261225152143">
 <style>
 .lista { list-style: none; margin: 0; padding: 0; }
 .lista li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .lista span { min-width: 0; overflow-wrap: anywhere; }
 .lista span:last-child { text-align: right; color: var(--sub); }
-.upload:focus-within { outline: 2px solid var(--p2); }
-.upload input { position: absolute; opacity: 0; width: 1px; height: 1px; min-width: 0; padding: 0; }
-summary { cursor: pointer; font-weight: 700; }
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 18px; width: min(640px, calc(100vw - 32px)); }
+dialog::backdrop { background: #000a; }
 #v.sim { color: var(--p4); } #v.talvez { color: var(--p2); } #v.nao { color: var(--p3); }
 </style>
 </head>
@@ -32,30 +31,41 @@ summary { cursor: pointer; font-weight: 700; }
   <header class="hero">
     <div>
       <h1>Retroarch <small class="ver">v0.9.2</small></h1>
-      <p class="sub">Escolha o jogo e abra os arquivos da sua cópia. Eles ficam só neste aparelho.</p>
+      <p class="sub">Escolha um jogo da lista. O save fica guardado neste navegador. É só tocar em Jogar.</p>
     </div>
+    <button id="controles" class="ghost">🎮 Controles</button>
   </header>
   <div class="panel">
     <div class="row"><label for="nome">Nome</label><input id="nome" maxlength="16" placeholder="Seu nome"></div>
     <div class="row"><label for="jogo">ROM</label>
+      <span id="rom" class="sub grow">Sonic Unleashed</span>
       <select id="jogo"><option>Sonic Unleashed</option></select>
-      <label class="upload ghost-btn">Abrir arquivos do jogo<input id="arq" type="file" multiple></label>
+      <input id="arq" type="file" multiple hidden>
     </div>
-    <p class="sub" id="falta" role="status">Precisa do jogo de Xbox 360 (.iso ou o pacote copiado do console) e da atualização (title update).</p>
-    <ul id="r" class="lista"></ul>
+    <p class="sub">Escolha um jogo da lista. Na primeira vez, o Jogar pede os arquivos da sua cópia.</p>
   </div>
   <div class="row">
     <button id="jogar" class="ghost">▶ Jogar</button>
     <span id="msg" class="sub" role="status"></span>
   </div>
-  <details class="panel" style="margin-top:18px">
-    <summary>Este aparelho aguenta? <span id="v" role="status">Testando…</span></summary>
-    <ul id="l" class="lista"></ul>
-    <div class="row"><button id="c" class="ghost" hidden>Copiar resultado</button></div>
-  </details>
+  <button id="ajuda" class="corner-link" title="Quais arquivos servem e teste do aparelho" aria-label="Ajuda">?</button>
 </section>
-<script src="conferir.js?v=20261225151748"></script>
-<script src="aba.js?v=20261225151748"></script>
-<script src="teste.js?v=20261225151748"></script>
+<dialog id="dlg-ajuda" aria-label="Ajuda">
+  <h2>Quais arquivos servem</h2>
+  <p class="sub">O jogo de Xbox 360, americano ou europeu (.iso ou o pacote copiado do console), e a atualização dele (title update). Eles ficam só neste aparelho.</p>
+  <ul id="r" class="lista"></ul>
+  <h2 style="margin-top:18px">Este aparelho aguenta?</h2>
+  <p id="v" role="status">Testando…</p>
+  <ul id="l" class="lista"></ul>
+  <div class="row"><button id="c" class="ghost" hidden>Copiar resultado</button><button class="ghost fechar">Fechar</button></div>
+</dialog>
+<dialog id="dlg-controles" aria-label="Controles">
+  <h2>🎮 Controles</h2>
+  <p class="sub">A escolha dos botões entra junto com o motor do PS3, que ainda não está pronto.</p>
+  <button class="ghost fechar">Fechar</button>
+</dialog>
+<script src="conferir.js?v=20261225152143"></script>
+<script src="aba.js?v=20261225152143"></script>
+<script src="teste.js?v=20261225152143"></script>
 </body>
 </html>
