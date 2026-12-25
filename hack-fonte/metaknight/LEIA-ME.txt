@@ -2,6 +2,9 @@ Hack "Jogar de Meta Knight" - Kirby & The Amazing Mirror (USA, codigo B8KE)
 =========================================================================
 
 O que faz
+- 25/12: NAO depende mais da tinta. Shift no site liga/desliga o Meta Knight de cada jogador (MKF 0x0203F9F4 + jogador;
+  bit 0x1000 viaja no multiplayer; a troca acontece no gancho de cada quadro do hack-fonte/kirbycoop/mundo.py). A
+  Sapphire e so cor; a previa da Collection Room saiu. Teste: kirbycoop/teste mundosite.js (MK=3 SHIFT=1) e mksolo.js.
 - Jogador humano com a tinta Sapphire (escolhida na Collection Room) vira o Meta Knight. Sem tinta (a
   carinha) ou com outra tinta e o Kirby. Os ajudantes do computador continuam Kirby.
 - Desenhos do proprio Amazing Mirror: corpo = animacao 0x390, espada Galaxia = 0x391 (mesma variante,

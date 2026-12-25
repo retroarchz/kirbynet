@@ -12,7 +12,7 @@
   "use strict";
   const KC = typeof require !== "undefined" ? require("./kirbycoop.js") : root.KirbyCoop;
   // gerado por hack-fonte/kirbycoop/embute.py a partir de mundo.json (não editar à mão)
-  const G = /*MUNDO*/{"redesenha":150472597,"painel":150472677,"fila":33811968,"conta":33815008,"ligada":33815012,"sorteio":33815016,"patches":[[16254720,[119,180,26,76,37,104,1,53,37,96,25,72,0,104,25,73,8,96,25,72,0,104,0,40,37,208,63,32,40,64,0,1,22,73,68,24,32,104,168,66,29,209,0,38,112,0,4,48,0,25,2,136,144,5,128,13,1,33,201,7,8,67,16,73,9,120,142,66,0,211,0,32,177,0,14,77,73,25,8,96,80,5,192,15,12,73,136,85,16,5,192,15,11,73,136,85,1,54,4,46,226,219,119,188,9,75,24,71,224,249,3,2,216,104,0,3,232,249,3,2,228,249,3,2,0,238,3,2,48,173,3,2,0,249,3,2,184,255,3,2,208,255,3,2,69,4,248,8,16,181,130,176,4,28,0,169,1,170,11,75,0,240,19,248,0,168,1,169,9,75,0,240,14,248,9,75,0,240,11,248,8,72,96,67,8,73,64,24,8,75,0,240,4,248,2,176,16,188,1,188,0,71,24,71,173,8,0,8,81,210,3,8,57,52,0,8,104,6,0,0,48,53,2,2,249,25,0,8,0,181,5,72,0,104,5,75,0,240,5,248,4,75,0,240,2,248,1,188,0,71,24,71,16,0,0,3,61,44,21,8,181,56,3,8]],[1386132,[0,75,24,71,1,7,248,8]]]}/*FIM*/;
+  const G = /*MUNDO*/{"mkf":33815028,"mkbtn":33815032,"mkant":33815036,"redesenha":150472685,"painel":150472765,"fila":33811968,"conta":33815008,"ligada":33815012,"sorteio":33815016,"patches":[[16254720,[119,180,43,76,37,104,1,53,37,96,42,72,0,104,42,73,8,96,42,72,0,104,0,40,41,208,63,32,40,64,0,1,39,73,68,24,32,104,168,66,33,209,0,38,112,0,4,48,0,25,2,136,144,5,128,13,1,33,201,7,8,67,33,73,9,120,142,66,0,211,0,32,177,0,31,77,73,25,8,96,80,5,192,15,29,73,136,85,16,5,192,15,28,73,136,85,208,4,192,15,27,73,136,85,1,54,4,46,222,219,240,181,0,38,25,76,160,93,25,77,169,93,168,85,0,40,12,208,0,41,10,209,22,76,160,93,1,33,72,64,160,85,0,40,3,209,48,28,19,75,0,240,9,248,1,54,4,46,232,219,240,188,8,188,158,70,119,188,15,75,24,71,24,71,192,70,224,249,3,2,216,104,0,3,232,249,3,2,228,249,3,2,0,238,3,2,48,173,3,2,0,249,3,2,184,255,3,2,208,255,3,2,248,249,3,2,248,249,3,2,252,249,3,2,244,249,3,2,89,229,3,8,69,4,248,8,16,181,130,176,4,28,0,169,1,170,11,75,0,240,19,248,0,168,1,169,9,75,0,240,14,248,9,75,0,240,11,248,8,72,96,67,8,73,64,24,8,75,0,240,4,248,2,176,16,188,1,188,0,71,24,71,173,8,0,8,81,210,3,8,57,52,0,8,104,6,0,0,48,53,2,2,249,25,0,8,0,181,5,72,0,104,5,75,0,240,5,248,4,75,0,240,2,248,1,188,0,71,24,71,16,0,0,3,61,44,21,8,181,56,3,8]],[1386132,[0,75,24,71,1,7,248,8]]]}/*FIM*/;
 
   const KIRBYS = 0x02020EE0, KSZ = 0x1A8, MULTI = 0x03002558, NKIRBYS = 0x0203AD44, NHUM = 0x0203AD30, LOCAL = 0x0203AD3C;
   const MAIN_FLAGS = 0x03002440, D10 = 0x0203AD10, TELA = 0x02023354, TINTA = 0x0203AD1C, PALETA_KIRBY = 0x0803E558;
@@ -97,6 +97,7 @@
     const est = { mandados: 0, recebidos: 0, copias: 0, desencontros: 0 };
 
     const minhaTinta = () => { const m = meu.ram(0); return m ? m.r8(TINTA) : 0xFF; };
+    const meuMK = () => { const m = meu.ram(0); return m ? m.r8(G.mkf) & 1 : 0; };
     const prioDe = (vaga) => { const v = o.prio && o.prio(); return v && v[vaga] != null ? v[vaga] : 5; };
     const melhor = (a, b) => prioDe(a) < prioDe(b) || (prioDe(a) === prioDe(b) && a < b);
     const manda = (b, conf) => o.send(b, conf);
@@ -115,15 +116,18 @@
     }
     // os humanos são os Kirbys 0..n-1: quem entra ou sai muda a conta, e todos recebem uma cópia nova
     function arruma(m) {
+      for (const a of amigos.values()) if (a.kirby) a.mk = m.r8(G.mkf + a.kirby) & 1;   // trocou de Meta Knight aqui dentro
       let i = 1;
       for (const a of amigos.values()) {
         a.kirby = i++;
+        m.w8(G.mkf + a.kirby, a.mk); m.w8(G.mkant + a.kirby, 0); m.w8(G.mkbtn + a.kirby, 0);
         if (a.tinta !== 0xFF) {   // a tinta dele (Sapphire = Meta Knight) vale no mundo
           m.w8(TINTA + a.kirby, a.tinta);
           chama(m, PALETA_KIRBY, a.kirby);
         }
       }
       m.w8(NHUM, i);
+      for (let k = i; k < 4; k++) m.w8(G.mkf + k, 0);
       for (let k = i; k < 4; k++) { w32(m, KC.patches.entra.remoto + 4 * k, 0); m.w8(MK_ESPECIAL + k, 0); m.w8(MK_CUTTER + k, 0); }
       mudou = true;
     }
@@ -131,6 +135,7 @@
       if (m) {
         w32(m, G.ligada, 0);
         m.w8(NHUM, 1);
+        for (let k = 1; k < 4; k++) { m.w8(G.mkf + k, 0); m.w8(G.mkbtn + k, 0); }
         for (let k = 0; k < 4; k++) { w32(m, KC.patches.entra.remoto + 4 * k, 0); m.w8(MK_ESPECIAL + k, 0); m.w8(MK_CUTTER + k, 0); }
       }
       amigos.clear(); modo = "solo"; linhaFeita = -1; ultima = null; mudou = false; fora = 0;
@@ -138,7 +143,7 @@
     function entra(vaga, a) {
       const m = meu.ram(0);
       if (modo === "solo") { modo = "host"; linhaFeita = -1; ultima = null; w32(m, G.ligada, 1); }
-      amigos.set(vaga, { kirby: 0, teclas: 0, ouvi: agora(), pronto: false, tinta: a.tinta, chegando: 1 });
+      amigos.set(vaga, { kirby: 0, teclas: 0, ouvi: agora(), pronto: false, tinta: a.tinta, mk: a.mk, chegando: 1 });
       arruma(m);
     }
     function tira(vaga) {
@@ -193,7 +198,7 @@
       const c = m.r32(G.conta);
       if (c !== linhaFeita) {
         linhaFeita = c;
-        const k = [teclas & 0xFFF, 0, 0, 0];
+        const k = [teclas & 0x1FFF, 0, 0, 0];
         for (const a of amigos.values()) k[a.kirby] = a.teclas;
         ultima = { n: c + 1, sorteio: m.r32(G.sorteio), k };
         escreveFila(m, ultima.n, k);
@@ -207,6 +212,8 @@
     // ---------- convidado ----------
     function volta() {
       if (modo !== "convidado") return;
+      const mm = mundo && mundo.ram(0), eu = meu.ram(0);
+      if (mm && eu) { eu.w8(G.mkf, mm.r8(G.mkf + kirbyMeu) & 1); eu.w8(G.mkant, 1); }
       modo = "solo"; mundo = null; dono = NINGUEM; linhas = new Map(); saiuEm = agora();
       if (o.aviso) o.aviso("voltou");
     }
@@ -241,7 +248,7 @@
       if (teclas === teclasMandadas && q % 10 !== 0) return;
       teclasMandadas = teclas;
       const b = new Uint8Array(6), v = new DataView(b.buffer);
-      b[0] = TECLAS; b[1] = me; v.setUint16(2, teclas & 0xFFF, true); v.setUint16(4, cinza, true);
+      b[0] = TECLAS; b[1] = me; v.setUint16(2, teclas & 0x1FFF, true); v.setUint16(4, cinza, true);
       manda(b, true);
     }
     function umQuadro() {
@@ -285,7 +292,9 @@
       if (modo === "host") return quadroHost(teclas, m);
       const pronto = naFase(m) && m.r8(NHUM) === 1;
       m.w8(MK_JOGADORES, pronto ? 4 : m.r8(NHUM));   // nunca 0 em jogo: o meu Meta Knight some
-      if (q % 30 === 0) manda(Uint8Array.of(AVISO, me, pronto ? 1 : 0, 0, minhaTinta()), true);
+      if (q % 30 === 0) manda(Uint8Array.of(AVISO, me, pronto ? 1 : 0, 0, minhaTinta(), meuMK()), true);
+      // Shift (Meta Knight) sozinho: o gancho de cada quadro (mundo.py) troca na hora de apertar
+      m.w8(G.mkbtn, teclas & 0x1000 ? 1 : 0);
       if (pronto && agora() - saiuEm > 3000)
         for (const [vaga, a] of vistos) if (a.pronto && !a.host && agora() - a.quando < 2000 && melhor(me, vaga)) { entra(vaga, a); break; }
       return false;
@@ -294,7 +303,7 @@
       if (!b || b.length < 2 || b[1] === me) return;
       const t = b[0], de = b[1], v = new DataView(b.buffer, b.byteOffset, b.byteLength);
       if (t === AVISO) {
-        const a = { pronto: !!b[2], host: !!b[3], tinta: b[4], quando: agora() };
+        const a = { pronto: !!b[2], host: !!b[3], tinta: b[4], mk: b.length > 5 ? b[5] & 1 : 0, quando: agora() };
         vistos.set(de, a);
         // o mundo já existe: quem mais estiver numa fase entra nele
         if (modo === "host" && a.pronto && !amigos.has(de) && amigos.size < 3) entra(de, a);

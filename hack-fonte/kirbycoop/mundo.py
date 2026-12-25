@@ -18,6 +18,10 @@ assert all(x == 0xFF for x in d[BASE - B:BASE - B + 0x100]), 'área não está l
 FILA = 0x0203EE00            # 64 x 16 bytes: {u32 quadro, u16 botões[4]}  (botões: 10 do GBA, 0x400 Especial, 0x800 Cutter)
 CONTA, LIGADA, SORTEIO = 0x0203F9E0, 0x0203F9E4, 0x0203F9E8
 RNG, REMOTO, ESPECIAL, CUTTER = 0x030068D8, 0x0203F900, 0x0203FFB8, 0x0203FFD0
+# Meta Knight por botão (Shift no site, bit 0x1000): MKF[i] = 1 é Meta Knight (o hack do metaknight/build.py lê dali),
+# MKBTN[i] = botão apertado neste quadro (da fila quando junto; sozinho o kirbymundo.js escreve o do jogador 0),
+# MKANT[i] = como estava no quadro anterior. Troca na hora de apertar, igual em todos os aparelhos
+MKF, MKBTN, MKANT, PALETA_KIRBY = 0x0203F9F4, 0x0203F9F8, 0x0203F9FC, 0x0803E558
 
 a = Asm(BASE)
 a.push(['r0', 'r1', 'r2', 'r4', 'r5', 'r6'])
@@ -36,10 +40,24 @@ a.label('humano')
 a.lsl('r1', 'r6', 2); a.ldr_lit('r5', REMOTO); a.add_r('r1', 'r1', 'r5'); a.str_i('r0', 'r1', 0)
 a.lsl('r0', 'r2', 21); a.lsr('r0', 'r0', 31); a.ldr_lit('r1', ESPECIAL); a.strb_r('r0', 'r1', 'r6')
 a.lsl('r0', 'r2', 20); a.lsr('r0', 'r0', 31); a.ldr_lit('r1', CUTTER); a.strb_r('r0', 'r1', 'r6')
+a.lsl('r0', 'r2', 19); a.lsr('r0', 'r0', 31); a.ldr_lit('r1', MKBTN); a.strb_r('r0', 'r1', 'r6')
 a.addi('r6', 1); a.cmpi('r6', 4); a.bc('lt', 'cada')
 a.label('fim')
+# Shift: troca Meta Knight <-> Kirby de quem apertou agora; voltando a Kirby, o jogo recarrega a cor da tinta dele
+a.push(['r4', 'r5', 'r6', 'r7'], lr=True)
+a.mov('r6', 0)
+a.label('mkcada')
+a.ldr_lit('r4', MKBTN); a.ldrb_r('r0', 'r4', 'r6'); a.ldr_lit('r5', MKANT); a.ldrb_r('r1', 'r5', 'r6'); a.strb_r('r0', 'r5', 'r6')
+a.cmpi('r0', 0); a.bc('eq', 'mkprox'); a.cmpi('r1', 0); a.bc('ne', 'mkprox')
+a.ldr_lit('r4', MKF); a.ldrb_r('r0', 'r4', 'r6'); a.mov('r1', 1); a.alu('eor', 'r0', 'r1'); a.strb_r('r0', 'r4', 'r6')
+a.cmpi('r0', 0); a.bc('ne', 'mkprox')
+a.movh('r0', 'r6'); a.ldr_lit('r3', PALETA_KIRBY | 1); a.bl('mkvia')
+a.label('mkprox')
+a.addi('r6', 1); a.cmpi('r6', 4); a.bc('lt', 'mkcada')
+a.pop(['r4', 'r5', 'r6', 'r7']); a.pop(['r3']); a.movh('lr', 'r3')
 a.pop(['r0', 'r1', 'r2', 'r4', 'r5', 'r6'])
 a.ldr_lit('r3', ANTES); a.bx('r3')
+a.label('mkvia'); a.bx('r3')
 a.pool()
 # redesenha(r0 = jogador): cenário e cores da sala em que ELE está, como a troca de sala do jogo faz (kirby.c). Quem
 # recebe a cópia do mundo tem na tela o cenário da sala do host; estando em outra sala, ficava tudo embaralhado
@@ -65,7 +83,7 @@ a.label('via2'); a.bx('r3')
 a.pool()
 codigo = a.build()
 salto = struct.pack('<HHI', 0x4B00, 0x4718, BASE | 1)
-saida = {'redesenha': a.labels['redesenha'] | 1, 'painel': a.labels['painel'] | 1, 'fila': FILA, 'conta': CONTA, 'ligada': LIGADA, 'sorteio': SORTEIO,
+saida = {'mkf': MKF, 'mkbtn': MKBTN, 'mkant': MKANT, 'redesenha': a.labels['redesenha'] | 1, 'painel': a.labels['painel'] | 1, 'fila': FILA, 'conta': CONTA, 'ligada': LIGADA, 'sorteio': SORTEIO,
          'patches': [[BASE - B, list(codigo)], [ENTRADA - B, list(salto)]]}
 (AQUI / 'mundo.json').write_text(json.dumps(saida, separators=(',', ':')))
 print(len(codigo), 'bytes em', hex(BASE))

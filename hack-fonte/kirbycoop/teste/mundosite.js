@@ -18,7 +18,8 @@ const am = new Function(trecho('const AM_METAKNIGHT = [', '\nfunction amMetaKnig
   comMK = (W) => { for (const [a, b] of dif) W.s.romWrite(a, b); return W; };
 }
 const save = (n) => new Uint8Array(Buffer.from(require('C:/Users/Sandro/Downloads/saves-kirby-teste/' + n + '.json').d, 'base64'));
-const bits = (t) => (t || '').split('|').filter(Boolean).reduce((x, k) => x | K[k], 0);
+const KK = { ...K, MK: 0x1000 };
+const bits = (t) => (t || '').split('|').filter(Boolean).reduce((x, k) => x | KK[k], 0);
 const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * KSZ; return [m.r16(k + 0x60), s32(m, k + 0x40), s32(m, k + 0x44), m.r8(k + 0x103)]; }));
 (async () => {
   const nomes = (process.env.SAVES || 'sandro,sandro').split(',');
@@ -90,6 +91,29 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
     process.exit(0);
   }
   if (ap[1].km.modo() !== 'convidado') throw new Error('não entrou');
+  if (process.env.SHIFT) {   // Shift = Meta Knight: o host aperta, depois o convidado, depois o host de novo (volta a Kirby)
+    const MKF = 0x0203F9F4;
+    const ve = (t) => { const h = ap[0].s.ram(0), g = motorB().ram(0);
+      console.log(t, '| MK no host', [h.r8(MKF), h.r8(MKF + 1)].join(','), 'no convidado', [g.r8(MKF), g.r8(MKF + 1)].join(','), '| habilidades host', h.r8(K0 + 0x103), h.r8(K0 + KSZ + 0x103), 'convidado', g.r8(K0 + 0x103), g.r8(K0 + KSZ + 0x103), '| tinta host', h.r8(0x0203AD1C)); };
+    ve('antes');
+    let n = 0;
+    for (let t = 0; t < 1500; t++) {
+      const a = (t >= 100 && t < 106) || (t >= 900 && t < 906) ? 'MK' : (t > 200 && t < 400 ? (t % 40 < 8 ? 'B' : 'R') : '');
+      const b = t >= 500 && t < 506 ? 'MK' : (t > 600 && t < 800 ? (t % 40 < 8 ? 'B' : 'L') : '');
+      await roda([a, b]);
+      if ([150, 450, 650, 850, 1000, 1490].includes(t)) { ve(t); ap[0].W.shot('kA' + n + '.png'); ap[1].mundo.shot('kB' + n + '.png'); n++; }
+    }
+    let comuns = 0, dif = 0;
+    for (const [q, a] of fotos[0]) { const b = fotos[1].get(q); if (b === undefined || q >= Math.max(...fotos[1].keys())) continue; comuns++; if (a !== b) { dif++; if (dif === 1) console.log('primeiro diferente: quadro', q, 'primeiro comparado', Math.min(...fotos[1].keys()), a, b); } }
+    const md = ap.map(z => z.km.medidas());
+    console.log('quadros comparados', comuns, 'diferentes', dif, '| pedidos de nova cópia', md[0].desencontros + md[1].desencontros);
+    // o convidado sai: volta para o jogo dele Meta Knight, como estava no mundo do host
+    ap[0].km.saiu(1); ap[1].km.saiu(0);
+    for (let t = 0; t < 60; t++) { while (fila.length) fila.shift(); for (const a of ap) if (a.km.quadro(0) === false) a.s.runFrame([0]); tick++; }
+    console.log('depois de sair: MK no jogo do convidado', ap[1].s.ram(0).r8(MKF), '| no host (vagas 0,1)', ap[0].s.ram(0).r8(MKF), ap[0].s.ram(0).r8(MKF + 1));
+    ap[1].W.shot('kBsolo.png');
+    process.exit(0);
+  }
   const SEQ = ['R', 'R', 'B', 'L', 'A', 'R', 'B', 'L', 'U', '', 'D', 'A'];
   const Q = +(process.env.Q || 3600);
   for (let t = 0; t < Q; t++) {

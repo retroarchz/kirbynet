@@ -414,7 +414,7 @@ function tick() {
         }
         let junto = false;
         if (run.ks) {
-          junto = run.ks.quadro(keys[0] & 0xFFF);   // 0x400 Especial e 0x800 Cutter viajam junto (Meta Knight)
+          junto = run.ks.quadro(keys[0] & 0x1FFF);   // 0x400 Especial, 0x800 Cutter e 0x1000 Meta Knight (Shift) viajam junto
           run.s = run.ks.motor();
           if (junto === "espera") break;
         }

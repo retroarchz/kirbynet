@@ -117,6 +117,8 @@ function maskFor(p) {
     if ((prof.kb[name] && down.has(prof.kb[name])) || padActive(pad, prof.padMap[name])) m |= BIT[name];
   }
   if (p === 0 && typeof Touch !== "undefined") m |= Touch.mask;   // botões de toque = Jogador 1 deste aparelho
+  // Amazing Mirror: Shift vira Meta Knight / volta a Kirby (bit 0x1000; viaja no multiplayer, o jogo troca na hora)
+  if (p === 0 && (down.has("ShiftLeft") || down.has("ShiftRight")) && typeof Cheats !== "undefined" && Cheats.game === "B8KE") m |= 0x1000;
   if (pad && prof.stick) {
     const x = pad.axes[0] || 0, y = pad.axes[1] || 0;
     if (x < -0.5) m |= BIT.Esquerda; if (x > 0.5) m |= BIT.Direita;

@@ -134,6 +134,10 @@ HUDMAP = 0x0600E000 + (18 * 32 + 7) * 2   # entrada do mapa do HUD onde fica o r
 HUDTILE = 0x06004000 + 0x18F * 0x20
 HUDTILE2 = 0x06004000 + 0x19F * 0x20
 SAPPHIRE = 7               # tinta Sapphire (item 0x108 da Collection Room -> cor 0x108 - 0x101)
+# 25/12 (pedido do usuário): o Meta Knight NÃO depende mais da tinta. Cada jogador liga/desliga com Shift no site:
+# MKF[jogador] = 1 é Meta Knight. O gancho de cada quadro do kirbymundo (hack-fonte/kirbycoop/mundo.py) troca MKF na
+# hora em que o botão (bit 0x1000, que viaja no multiplayer como os outros) é apertado. A tinta volta a ser só cor
+MKF, MKON = 0x0203F9F4, 1
 PREVIEW = 0x08386AF0       # gUnk_08386AF0[cor]: prévia "trocar cor" da Collection Room ({u16 anim, u8 variante, s8})
 SITE = 0x0803F77C          # bl DisplaySprite(r7) + epílogo de sub_0803F46C
 SITE2 = 0x081459C6         # sub_08145974: "DisplaySprite(&a1->unk40[0x2B])" (o Kirby "depois" da prévia)
@@ -231,8 +235,8 @@ def hook():
     a.mov('r0', 0x56); a.ldrb_r('r5', 'r4', 'r0')     # r5 = jogador (base.unk56)
     a.ldr_lit('r1', NUM_HUMANS); a.ldrb_i('r1', 'r1', 0)
     a.alu('cmp', 'r5', 'r1'); a.bfar('hs', 'notmk')  # só jogador humano (os ajudantes do computador não)
-    a.ldr_lit('r1', PAINT); a.ldrb_r('r0', 'r1', 'r5')
-    a.cmpi('r0', SAPPHIRE); a.bfar('ne', 'notmk')    # tinta escolhida na Collection Room: Sapphire
+    a.ldr_lit('r1', MKF); a.ldrb_r('r0', 'r1', 'r5')
+    a.cmpi('r0', MKON); a.bfar('ne', 'notmk')    # tinta escolhida na Collection Room: Sapphire
     # --- Meta Knight: esconde o Kirby e o chapéu ---
     a.ldr_lit('r1', 0x80000)
     a.ldr_i('r0', 'r7', 8); a.alu('orr', 'r0', 'r1'); a.str_i('r0', 'r7', 8)
@@ -480,6 +484,9 @@ def hook():
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_ANIMS | 1); a.bl('callr3')
     a.movh('r0', 'r4'); a.ldr_lit('r3', SET_PAL | 1); a.bl('callr3')
     a.movh('r0', 'r5'); a.ldr_lit('r3', KIRBY_PAL | 1); a.bl('callr3')
+    # voltou a Kirby (Shift): o nome da habilidade no painel deste aparelho volta a ser "NORMAL"
+    a.ldr_lit('r0', LOCAL); a.ldrb_i('r0', 'r0', 0); a.alu('cmp', 'r0', 'r5'); a.bc('ne', 'nomaster')
+    a.mov('r0', 0); a.ldr_lit('r3', HUD_NAME | 1); a.bl('callr3')
     a.label('nomaster')
     a.ldr_lit('r1', MARK); a.ldrb_r('r0', 'r1', 'r5'); a.cmpi('r0', 0); a.bc('eq', 'show')
     a.mov('r0', 0); a.strb_r('r0', 'r1', 'r5')
@@ -551,7 +558,7 @@ def hook3():
     a.push(['r4', 'r5'])
     a.mov('r2', 0x56); a.ldrb_r('r2', 'r0', 'r2')
     a.ldr_lit('r3', NUM_HUMANS); a.ldrb_i('r3', 'r3', 0); a.alu('cmp', 'r2', 'r3'); a.bc('hs', 'normal')
-    a.ldr_lit('r3', PAINT); a.ldrb_r('r3', 'r3', 'r2'); a.cmpi('r3', SAPPHIRE); a.bc('ne', 'normal')
+    a.ldr_lit('r3', MKF); a.ldrb_r('r3', 'r3', 'r2'); a.cmpi('r3', MKON); a.bc('ne', 'normal')
     a.ldr_lit('r3', 0x103); a.ldrb_r('r3', 'r0', 'r3'); a.cmpi('r3', SWORD); a.bc('eq', 'semestrela')
     a.cmpi('r3', CUTTER); a.bc('ne', 'normal')                       # a Cutter da tecla 1 também some sem estrela
     a.label('semestrela')
@@ -574,7 +581,7 @@ def hide_obj(base, site, spr):
     a.ldr_i('r0', 'r6', 8); a.ldr_lit('r2', 0x2405); a.alu('and_', 'r0', 'r2'); a.alu('orr', 'r1', 'r0')  # original
     a.mov('r0', 0x56); a.ldrb_r('r0', 'r6', 'r0')
     a.ldr_lit('r2', NUM_HUMANS); a.ldrb_i('r2', 'r2', 0); a.alu('cmp', 'r0', 'r2'); a.bc('hs', 'done')
-    a.ldr_lit('r2', PAINT); a.ldrb_r('r2', 'r2', 'r0'); a.cmpi('r2', SAPPHIRE); a.bc('ne', 'done')
+    a.ldr_lit('r2', MKF); a.ldrb_r('r2', 'r2', 'r0'); a.cmpi('r2', MKON); a.bc('ne', 'done')
     a.mov('r0', 0x80); a.lsl('r0', 'r0', 3); a.alu('orr', 'r1', 'r0')
     a.movh('r3', spr)
     a.ldr_i('r0', 'r3', 8); a.ldr_lit('r2', 0x80000); a.alu('orr', 'r0', 'r2'); a.str_i('r0', 'r3', 8)
@@ -624,7 +631,7 @@ def hook7():
     a.mov('r0', 0); a.strh_i('r0', 'r4', 4)                                   # original: contador = 0
     a.mov('r0', 0x56); a.ldrb_r('r0', 'r4', 'r0')
     a.ldr_lit('r1', NUM_HUMANS); a.ldrb_i('r1', 'r1', 0); a.alu('cmp', 'r0', 'r1'); a.bc('hs', 'spin')
-    a.ldr_lit('r1', PAINT); a.ldrb_r('r1', 'r1', 'r0'); a.cmpi('r1', SAPPHIRE); a.bc('ne', 'spin')
+    a.ldr_lit('r1', MKF); a.ldrb_r('r1', 'r1', 'r0'); a.cmpi('r1', MKON); a.bc('ne', 'spin')
     a.ldr_lit('r1', AGAIN); a.ldrb_r('r1', 'r1', 'r0'); a.cmpi('r1', 0); a.bc('ne', 'spin')
     a.ldr_lit('r1', AGAIN); a.mov('r2', 2); a.strb_r('r2', 'r1', 'r0')        # corte único
     a.mov('r0', SLASH_SHAKE); a.movh('r1', 'r4'); a.ldr_lit('r3', SHAKE | 1); a.bl('callr3')   # peso: tranco na tela
@@ -652,7 +659,7 @@ def hook8():
     a.lsl('r1', 'r0', 4); a.alu('cmp', 'r1', 'r4'); a.bc('ne', 'done')
     a.cmpi('r0', 4); a.bc('hs', 'done')
     a.ldr_lit('r1', NUM_HUMANS); a.ldrb_i('r1', 'r1', 0); a.alu('cmp', 'r0', 'r1'); a.bc('hs', 'done')
-    a.ldr_lit('r1', PAINT); a.ldrb_r('r1', 'r1', 'r0'); a.cmpi('r1', SAPPHIRE); a.bc('ne', 'done')
+    a.ldr_lit('r1', MKF); a.ldrb_r('r1', 'r1', 'r0'); a.cmpi('r1', MKON); a.bc('ne', 'done')
     a.ldr_lit('r1', MARK); a.ldrb_r('r1', 'r1', 'r0'); a.cmpi('r1', 0); a.bc('eq', 'done')
     a.lsl('r4', 'r0', 5)
     a.ldr_lit('r0', OBJPAL); a.add_r('r0', 'r0', 'r4'); a.ldr_lit('r1', MKPAL_ROM); a.mov('r2', 16); a.bl('copy')
@@ -674,7 +681,7 @@ def hook9():
     a.ldrb_i('r0', 'r3', 0); a.cmpi('r0', 0); a.bc('ne', 'done')                 # dono é um Kirby
     a.mov('r0', 0x56); a.ldrb_r('r0', 'r3', 'r0')                               # jogador
     a.ldr_lit('r2', NUM_HUMANS); a.ldrb_i('r2', 'r2', 0); a.alu('cmp', 'r0', 'r2'); a.bc('hs', 'done')
-    a.ldr_lit('r2', PAINT); a.ldrb_r('r0', 'r2', 'r0'); a.cmpi('r0', SAPPHIRE); a.bc('ne', 'done')
+    a.ldr_lit('r2', MKF); a.ldrb_r('r0', 'r2', 'r0'); a.cmpi('r0', MKON); a.bc('ne', 'done')
     a.mov('r0', 0x80); a.lsl('r0', 'r0', 3); a.alu('orr', 'r1', 'r0')           # Meta Knight: flags |= 0x400 (escondida)
     a.label('done')
     a.strh_i('r1', 'r4', 6)
@@ -688,7 +695,7 @@ def hook10():
     a.lsl('r1', 'r1', 8); a.ldr_i('r0', 'r3', 0x38); a.add_r('r0', 'r0', 'r1'); a.str_i('r0', 'r3', 0x38)   # original: y += r1 << 8
     a.mov('r0', 0x56); a.ldrb_r('r0', 'r4', 'r0')                               # jogador
     a.ldr_lit('r2', NUM_HUMANS); a.ldrb_i('r2', 'r2', 0); a.alu('cmp', 'r0', 'r2'); a.bc('hs', 'done')
-    a.ldr_lit('r2', PAINT); a.ldrb_r('r0', 'r2', 'r0'); a.cmpi('r0', SAPPHIRE); a.bc('ne', 'done')
+    a.ldr_lit('r2', MKF); a.ldrb_r('r0', 'r2', 'r0'); a.cmpi('r0', MKON); a.bc('ne', 'done')
     a.ldr_lit('r1', BRILHO_DX * 0x100)
     a.ldr_i('r0', 'r4', 8); a.mov('r2', 1); a.alu('tst', 'r0', 'r2'); a.bc('eq', 'dir')
     a.ldr_lit('r1', -BRILHO_DX * 0x100 & 0xFFFFFFFF)                             # virado para a esquerda
@@ -721,7 +728,7 @@ def hook11(base, orig):
     a.ldr_i('r2', 'r4', 4); a.cmpi('r2', CUTTER_PAL); a.bc('ne', 'naocut')
     a.ldrb_i('r3', 'r5', 0x1F); a.subi('r3', 4); a.cmpi('r3', 3); a.bc('hi', 'call')   # fileira 4..7
     a.ldr_lit('r2', NUM_HUMANS); a.ldrb_i('r2', 'r2', 0); a.alu('cmp', 'r3', 'r2'); a.bc('hs', 'call')
-    a.ldr_lit('r2', PAINT); a.ldrb_r('r2', 'r2', 'r3'); a.cmpi('r2', SAPPHIRE); a.bc('ne', 'call')
+    a.ldr_lit('r2', MKF); a.ldrb_r('r2', 'r2', 'r3'); a.cmpi('r2', MKON); a.bc('ne', 'call')
     a.ldr_lit('r0', blue_idx); a.b('fake')
     a.label('naocut')
     # espada do hack (SWSH + 0x28 * jogador) de quem está com a Sword copiada: paleta prateada
@@ -919,9 +926,8 @@ def patches():
     data[0x200 + 41:0x200 + 44] = new_tiles                    # BODYT das variantes da dança (41..43)
     data[0x240:0x240 + 96] = b''.join(icon_tiles())
     data[0x2A0:0x2AC] = struct.pack('<6H', *[MKPAL[i] for i in range(1, 7)])
-    return [(SITE - 0x08000000, st), (SITE2 - 0x08000000, s2), (SITE3 - 0x08000000, s3), (SITE4 - 0x08000000, s4), (SITE5 - 0x08000000, s5), (SITE6 - 0x08000000, s6), (SITE7 - 0x08000000, s7), (SITE8 - 0x08000000, s8), (SITE9 - 0x08000000, s9), (SITE10 - 0x08000000, s10),
-            (prev, struct.pack('<HBb', MK_ANIM, 0, 0)), (PREV_TILES - 0x08000000, struct.pack('<H', 20)),
-            (HOOK - 0x08000000, code), (HOOK2 - 0x08000000, h2), (HOOK3 - 0x08000000, h3), (HOOK4 - 0x08000000, h4), (HOOK5 - 0x08000000, h5), (HOOK6 - 0x08000000, h6), (HOOK7 - 0x08000000, h7), (HOOK8 - 0x08000000, h8), (HOOK9 - 0x08000000, h9), (HOOK10 - 0x08000000, h10),
+    return [(SITE - 0x08000000, st), (SITE3 - 0x08000000, s3), (SITE4 - 0x08000000, s4), (SITE5 - 0x08000000, s5), (SITE6 - 0x08000000, s6), (SITE7 - 0x08000000, s7), (SITE8 - 0x08000000, s8), (SITE9 - 0x08000000, s9), (SITE10 - 0x08000000, s10),
+            (HOOK - 0x08000000, code), (HOOK3 - 0x08000000, h3), (HOOK4 - 0x08000000, h4), (HOOK5 - 0x08000000, h5), (HOOK6 - 0x08000000, h6), (HOOK7 - 0x08000000, h7), (HOOK8 - 0x08000000, h8), (HOOK9 - 0x08000000, h9), (HOOK10 - 0x08000000, h10),
             (DATA - 0x08000000, bytes(data))] + aps + [
             (HOOK11A - 0x08000000, hook11(HOOK11A, PALCMD_TABS[0][1])), (HOOK11B - 0x08000000, hook11(HOOK11B, PALCMD_TABS[1][1])),
             (PALCMD_TABS[0][0] - 0x08000000, struct.pack('<I', HOOK11A | 1)), (PALCMD_TABS[1][0] - 0x08000000, struct.pack('<I', HOOK11B | 1)),
