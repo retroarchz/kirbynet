@@ -19,9 +19,10 @@ MKF, COR, PRETO = 0x0203F9F4, 0xDF, 5
 ANIM, BURNING, NORMAL, CHEIA = 0x157, 3, 0x0834C5D4, 0x0834C8B8
 PALS = 0x0834C5D0             # gUnk_0834C5D0: animação de onde sai a paleta do chapéu sem habilidade (nunca usada)
 
-# prata com chama roxa (as cores do Burning, 107, não combinavam com o preto); a habilidade Burning continua dourada
-CORES = {4: '402858', 5: 'F8F8FF', 6: 'C8C8F0', 7: '8888C8', 8: 'F8F8FF', 9: 'F8F8FF', 10: 'E0E0FF', 11: 'C0C0F0', 12: '9090D0',
-         13: 'D868FF', 14: '9828F0'}
+# platina com chama roxa. A chama é um degradê da borda (14) ao centro (8): manter a ordem do escuro para o claro, senão
+# vira chuvisco (era o defeito das cores anteriores). 7/6/5 = metal escuro, médio e claro; 4 = sombra
+CORES = {4: '282840', 5: 'F8F8FF', 6: 'B0B8D8', 7: '585C88', 8: 'FFFFFF', 9: 'F8E8FF', 10: 'E8D0FF', 11: 'D898FF', 12: 'B050F8',
+         13: '8820E0', 14: '5008A0'}
 # Poses de aspirar: o vento (animação 0x14, sub_08088AC8) carrega 11 blocos em VRAM +0x200, onde fica o chapéu. Nelas a
 # coroa (no máximo 4 blocos) vai para +0x380; nas outras fica em +0x200
 VENTO = (26, 27, 29, 106, 107)
@@ -30,10 +31,14 @@ VENTO = (26, 27, 29, 106, 107)
 COROAS = {'p': (0x157, 0), 't': (0x15A, 7), 'c': (0x144, 3), 'b': (0x141, 3)}
 # (animação do corpo, quadro) -> (coroa, dx, dy)
 POS = {
+    # aspirar: o rosto sobe para o topo da cabeça; a coroa senta em cima dela, sem tapar olhos nem boca
+    (6, 0): ('p', 0, 0), (6, 1): ('p', 0, 1), (6, 2): ('p', 1, -2), (6, 3): ('p', 1, -5), (6, 4): ('p', 1, -5),
+    (6, 5): ('p', 1, -5), (6, 17): ('p', 1, -5), (6, 18): ('p', 1, -8), (6, 19): ('p', 1, -9), (6, 22): ('p', 1, -7),
+    (6, 25): ('p', 1, -7), (6, 26): ('p', 1, -8), (6, 27): ('p', 1, -7), (6, 28): ('p', 1, -8),
     (6, 11): ('p', 0, 3), (6, 12): ('p', -1, 7), (6, 13): ('p', 0, 6), (6, 14): ('p', 0, -5), (6, 15): ('p', 0, 4),
-    (6, 16): ('p', 0, 3), (6, 20): ('p', 2, -5), (6, 21): ('p', 3, -6), (6, 22): ('c', 0, 3), (6, 23): ('p', 0, -3),
-    (6, 24): ('p', 0, -2), (6, 5): ('c', 0, 5), (6, 25): ('c', 0, 3), (6, 26): ('c', 0, 2), (6, 27): ('c', 0, 3),
-    (6, 28): ('c', 0, 2), (6, 29): ('p', 0, 4), (6, 30): ('p', 0, 6), (6, 31): ('p', 0, 3), (6, 32): ('p', 0, 2),
+    (6, 16): ('p', 0, 3), (6, 20): ('p', 2, -5), (6, 21): ('p', 3, -6), (6, 23): ('p', 0, -3),
+    (6, 24): ('p', 0, -2),
+    (6, 29): ('p', 0, 4), (6, 30): ('p', 0, 6), (6, 31): ('p', 0, 3), (6, 32): ('p', 0, 2),
     (6, 6): ('p', 2, -3), (6, 7): ('p', 2, -2), (6, 8): ('p', 2, -2), (6, 9): ('p', 1, -4), (6, 10): ('p', 2, -3),
     (0x61, 0): ('p', 0, 1), (0x61, 1): ('p', 0, 1), (0x61, 2): ('p', -2, -4), (0x61, 3): ('p', 0, -4),
     (0x61, 4): ('p', 0, -4), (0x61, 5): ('p', 2, -4),
@@ -50,7 +55,7 @@ POS = {
 # escada: variante da coroa 0x150 (chifres em chama) em cada quadro do corpo (animação 9)
 ESCADA = {0: 4, 1: 6, 2: 8, 3: 10, 4: 3, 5: 5, 6: 7, 7: 9, 8: 11, 9: 2, 10: 12, 11: 13, 12: 14}
 TOMBO = (0, 1, 2, 1, 5, 6, 5, 0, 1, 2, 1, 0, 5, 6, 5)       # cambalhota do dano (animação 0xB) = quadro da 0x2C/0x167
-POR_QUADRO = (30, 37, 38, 45, 46, 55, 103, 106, 107, 122)        # poses de boca vazia com variante nova
+POR_QUADRO = (26, 27, 28, 29, 30, 31, 36, 37, 38, 43, 45, 46, 55, 103, 106, 107, 122)        # poses de boca vazia com variante nova
 SEM_COROA = (52, 53, 54, 104, 105) + tuple(range(56, 74)) + tuple(range(108, 122))   # golpes de habilidade e óculos
 # poses do Kirby de boca cheia (sub_0806E4EC, flags & 0x80): pose -> posição na lista CHEIA
 MAPA_CHEIA = [(0, 0), (2, 1), (4, 2), (6, 3), (8, 4), (10, 5), (48, 6), (49, 6), (50, 6), (51, 7), (11, 8), (12, 9), (25, 10),
