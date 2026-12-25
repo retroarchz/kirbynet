@@ -126,3 +126,9 @@ Testado (motor do site, no Node)
   anotadas e todas ligadas a poses do Meta Knight; fotos de fogo, bomba, martelo, lutador, Smash e missil.
 - Nao testado: multiplayer pelo cabo / "Mesmo PC" com dois Meta Knights; habilidades copiadas com a
   espada guardada (os golpes delas viram cortes sem espada).
+
+Sapphire (25/12): quem está com a tinta Sapphire (kirby->color 7, sem ser Meta Knight) vê as habilidades em cores
+que combinam com ela (fogo azul-escuro, raio azul, gorros/chapéus azuis...). O hook11 chama primeiro SAPPH_CODE,
+que troca a paleta do comando -2 pela versão Sapphire (tabela em SAPPH_CODE, paletas em SAPPH_PALS). As cores saem
+de hack-fonte/sapphire/cores.py (lista das paletas medida no jogo em sapphire/teste/paletas.json + chapéus).
+Fotos de conferência: sapphire/teste/ver.js + zoom.py; multiplayer: kirbycoop/teste/mundosite.js com MK=2 SAFIRA=1.

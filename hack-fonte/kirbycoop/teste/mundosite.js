@@ -91,6 +91,24 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
     process.exit(0);
   }
   if (ap[1].km.modo() !== 'convidado') throw new Error('não entrou');
+  if (process.env.SAFIRA) {   // os dois de Sapphire: o host com Fire (1) e o convidado com Burning (3), atacando; as cores
+    // novas das habilidades têm que sair nas duas telas, iguais
+    const CH = 0x0203F8D0, w32 = (m, a, v) => { m.w16(a, v & 0xFFFF); m.w16(a + 2, v >>> 16); };
+    const chama = (m, fn, r0) => { const n = m.r8(CH); w32(m, CH + 4 + 8 * n, fn | 1); w32(m, CH + 8 + 8 * n, r0); m.w8(CH, n + 1); };
+    let n = 0;
+    for (let t = 0; t < 700; t++) {
+      if (t === 60 || t === 64) for (const m of [ap[0].s.ram(0), motorB().ram(0)]) for (const [i, hab] of [[0, 1], [1, +(process.env.HAB1 ?? 3)]].filter(([i]) => i === (t === 60 ? 0 : 1))) {
+        m.w8(K0 + i * KSZ + 0x103, hab); const cor = i ? +(process.env.COR1 ?? 7) : 7; m.w8(K0 + i * KSZ + 0xDF, cor); m.w8(0x0203AD1C + i, cor); chama(m, 0x0806F260, K0 + i * KSZ); chama(m, 0x0806EFF8, K0 + i * KSZ); chama(m, 0x0803E558, i); }
+      const a = t > 100 && t < 400 ? (t % 60 < 30 ? 'B' : '') : '';
+      const b = t > 250 && t < 600 ? (t % 80 < 10 ? 'B' : (t % 80 < 40 ? 'L' : '')) : '';
+      await roda([a, b]);
+      if ([120, 140, 270, 300, 330, 420].includes(t)) { const g = motorB().ram(0); console.log(t, 'tintas', g.r8(K0 + 0xDF), g.r8(K0 + KSZ + 0xDF), 'habilidades', g.r8(K0 + 0x103), g.r8(K0 + KSZ + 0x103)); ap[0].W.shot('sfA' + n + '.png'); ap[1].mundo.shot('sfB' + n + '.png'); n++; }
+    }
+    let comuns = 0, dif = 0;
+    for (const [q, a] of fotos[0]) { const b = fotos[1].get(q); if (b === undefined || q >= Math.max(...fotos[1].keys())) continue; comuns++; if (a !== b) { dif++; console.log('diferente no quadro', q); } }
+    console.log('quadros comparados', comuns, 'diferentes', dif, '| pedidos de nova cópia', ap.map(z => z.km.medidas().desencontros));
+    process.exit(0);
+  }
   if (process.env.SHIFT) {   // Shift = Meta Knight: o host aperta, depois o convidado, depois o host de novo (volta a Kirby)
     const MKF = 0x0203F9F4;
     const ve = (t) => { const h = ap[0].s.ram(0), g = motorB().ram(0);

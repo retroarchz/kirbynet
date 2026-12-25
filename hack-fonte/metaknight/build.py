@@ -67,6 +67,12 @@ CUTTER_PAL = 139
 GALAXIA_PAL = 443
 SILVERPAL = BLUEPAL + 0x20
 KIRBYS = 0x02020EE0        # gKirbys (0x1A8 bytes cada)
+# Sapphire (pedido do usuário 25/12): habilidades com cores que combinam com a tinta Sapphire, só para quem está com
+# ela (e não é o Meta Knight). O comando de paleta das fileiras do jogador (0..3 corpo, 4..7 chapéu/arma/efeitos)
+# passa por SAPPH_CODE: se a paleta está na tabela, carrega a versão Sapphire (hack-fonte/sapphire/cores.py)
+SAPPH_PALS = 0x08F4310C    # paletas novas, 0x20 cada ((endereço - PALETTE) múltiplo de 0x20)
+SAPPH_CODE = 0x08F43C00    # função + tabela {u16 paleta original, u16 nova} terminada em 0xFFFF
+SAPPH_TINTA = 7
 SWAB = 0x0203FFDC          # 4 bytes: habilidade com que a espada foi desenhada por último (Master/Sword): se mudar, a
                            # animação da espada recomeça e recarrega a paleta (dourada/prateada)
 VANISH = 0x0203FFC0        # 4 bytes: dança da vitória: 0 = dançando / guardando o floreio (42), 1 = enrolando na
@@ -725,6 +731,7 @@ def hook11(base, orig):
     a = Asm(base)
     a.push(['r4', 'r5'], lr=True)
     a.movh('r4', 'r0'); a.movh('r5', 'r1')
+    a.ldr_lit('r2', SAPPH_CODE | 1); a.bl('callr2'); a.movh('r4', 'r0')          # Sapphire: talvez outra paleta
     a.ldr_i('r2', 'r4', 4); a.cmpi('r2', CUTTER_PAL); a.bc('ne', 'naocut')
     a.ldrb_i('r3', 'r5', 0x1F); a.subi('r3', 4); a.cmpi('r3', 3); a.bc('hi', 'call')   # fileira 4..7
     a.ldr_lit('r2', NUM_HUMANS); a.ldrb_i('r2', 'r2', 0); a.alu('cmp', 'r3', 'r2'); a.bc('hs', 'call')
@@ -756,6 +763,51 @@ def hook11(base, orig):
     code = a.build()
     assert len(code) <= 0x100, hex(len(code))
     return code
+
+
+def sapphire():
+    # r0 = comando de paleta, r1 = sprite -> r0 = o mesmo comando ou FAKECMD com a paleta Sapphire
+    sys.path.insert(0, __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), '../sapphire'))
+    import cores
+    from am import PALETTE
+    L = cores.paletas_das_habilidades()
+    assert (SAPPH_PALS - PALETTE) % 0x20 == 0
+    pals = b''.join(struct.pack('<16H', *cores.sapphire(i)) for i in L)
+    assert SAPPH_PALS + len(pals) <= SAPPH_CODE
+    novo0 = (SAPPH_PALS - PALETTE) // 0x20
+    a = Asm(SAPPH_CODE)
+    a.push(['r4', 'r5', 'r6'], lr=True)
+    a.movh('r4', 'r0')
+    a.ldrb_i('r3', 'r1', 0x1F); a.cmpi('r3', 7); a.bc('hi', 'nao')               # fileiras 0..7 (jogadores)
+    a.mov('r2', 3); a.alu('and_', 'r3', 'r2')
+    a.ldr_lit('r2', NUM_HUMANS); a.ldrb_i('r2', 'r2', 0); a.alu('cmp', 'r3', 'r2'); a.bc('hs', 'nao')
+    a.ldr_lit('r2', MKF); a.ldrb_r('r2', 'r2', 'r3'); a.cmpi('r2', 0); a.bc('ne', 'nao')
+    a.ldr_lit('r2', 0x1A8); a.alu('mul', 'r3', 'r2'); a.ldr_lit('r2', KIRBYS + 0xDF)   # kirby->color
+    a.ldrb_r('r2', 'r2', 'r3'); a.cmpi('r2', SAPPH_TINTA); a.bc('ne', 'nao')
+    a.ldr_i('r2', 'r4', 4)
+    a.ldr_lit('r5', 0)                       # placeholder trocado abaixo (endereço da tabela de u16)
+    a.movh('r1', 'r5')
+    a.label('busca')
+    a.ldrh_i('r0', 'r5', 0); a.ldr_lit('r6', 0xFFFF); a.alu('cmp', 'r0', 'r6'); a.bc('eq', 'nao')
+    a.alu('cmp', 'r0', 'r2'); a.bc('eq', 'achou'); a.addi('r5', 2); a.b('busca')
+    a.label('achou')                         # nova = novo0 + (r5 - tabela) / 2
+    a.sub_r('r0', 'r5', 'r1'); a.lsr('r0', 'r0', 1); a.ldr_lit('r1', novo0); a.add_r('r0', 'r0', 'r1')
+    a.ldr_lit('r2', FAKECMD); a.str_i('r0', 'r2', 4)
+    a.ldr_i('r0', 'r4', 0); a.str_i('r0', 'r2', 0)
+    a.ldr_i('r0', 'r4', 8); a.str_i('r0', 'r2', 8)
+    a.movh('r0', 'r2'); a.pop(['r4', 'r5', 'r6'], pc=True)
+    a.label('nao')
+    a.movh('r0', 'r4'); a.pop(['r4', 'r5', 'r6'], pc=True)
+    a.pool()
+    code = bytearray(a.build())
+    tab_at = SAPPH_CODE + ((len(code) + 3) & ~3)
+    # troca o literal 0 (placeholder) pelo endereço da tabela
+    k = code.find(struct.pack('<I', 0), 4)
+    while k % 4: k = code.find(struct.pack('<I', 0), k + 1)
+    code[k:k + 4] = struct.pack('<I', tab_at)
+    code += b'\xff' * (tab_at - SAPPH_CODE - len(code))
+    tab = b''.join(struct.pack('<H', i) for i in L) + struct.pack('<H', 0xFFFF)
+    return pals, bytes(code) + tab
 
 
 def blue_pal():
@@ -931,7 +983,8 @@ def patches():
             (DATA - 0x08000000, bytes(data))] + aps + [
             (HOOK11A - 0x08000000, hook11(HOOK11A, PALCMD_TABS[0][1])), (HOOK11B - 0x08000000, hook11(HOOK11B, PALCMD_TABS[1][1])),
             (PALCMD_TABS[0][0] - 0x08000000, struct.pack('<I', HOOK11A | 1)), (PALCMD_TABS[1][0] - 0x08000000, struct.pack('<I', HOOK11B | 1)),
-            (BLUEPAL - 0x08000000, blue_pal() + silver_pal())]
+            (BLUEPAL - 0x08000000, blue_pal() + silver_pal())] + [
+            (SAPPH_PALS - 0x08000000, sapphire()[0]), (SAPPH_CODE - 0x08000000, sapphire()[1])]
 
 
 if __name__ == '__main__':
