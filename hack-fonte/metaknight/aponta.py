@@ -9,6 +9,7 @@ que derrota com um toque. A tecla já chega por jogador (sozinho e no multiplaye
 Os desenhos entram como variantes novas da animação 0x157 (coroa.py, que chama variantes())."""
 import struct
 from thumb import Asm
+import guia
 
 COR, PRETO, PODER = 0xDF, 5, 100
 DEFKEY, ANTES = 0x0203FFB8, 0x0203FFE0      # ANTES: 4 bytes, tecla no quadro anterior
@@ -162,6 +163,22 @@ def sopro():
     return r
 
 
+# só a luva (coroa desligada): os 5 lugares diferentes dela; LUVA[k] = qual usar na cena k
+LUGARES = sorted({(x, y) for _, _, x, y in CENAS})
+LUVA = [LUGARES.index((x, y)) for _, _, x, y in CENAS]
+
+
+def luvas():
+    r = []
+    for x0, y0 in LUGARES:
+        g = [[0] * 32 for _ in range(32)]
+        for y, l in enumerate(MAO):
+            for x, v in enumerate(l):
+                if v != '.' and x0 - 40 + x < 32: g[y0 - 48 + y][x0 - 40 + x] = int(v, 16)
+        r.append(g)
+    return r
+
+
 def maos():
     """CENAS: desenhos de 32x32 com a coroa e a luva (cores da coroa). Canto = (40, 48) no desenho de am.py; o corpo parado
     vai de (38, 63) a (58, 81)"""
@@ -185,58 +202,45 @@ def maos():
     return r
 
 
-def raio(fase):
-    """64x8: relâmpago em ziguezague com ponta de flecha à direita; as duas fases se alternam e ele estala"""
-    g = [[0] * 64 for _ in range(8)]
-    nos = ((0, 4), (9, 2), (15, 5), (25, 1), (32, 5), (42, 2), (48, 5), (56, 3), (63, 3)) if fase == 0 else \
-          ((0, 3), (7, 5), (14, 2), (22, 5), (30, 2), (39, 5), (46, 2), (55, 4), (63, 3))
-    for (xa, ya), (xb, yb) in zip(nos, nos[1:]):
-        for x in range(xa, xb + 1):
-            y = round(ya + (yb - ya) * (x - xa) / (xb - xa))
-            for d, c in ((-2, 14), (2, 14), (-1, 12), (1, 12), (0, 8)):
-                if abs(d) == 2 and x < 20: continue
-                if 0 <= y + d < 8 and (g[y + d][x] == 0 or c < g[y + d][x]): g[y + d][x] = c
-    for x in range(54, 64):                       # ponta
-        h = (63 - x) * .45
-        for y in range(8):
-            d = abs(y - 3.5)
-            g[y][x] = 8 if d <= h - 1.6 else 12 if d <= h - .7 else 14 if d <= h + .3 else 0
-    return g
-
-
 def blocos(g):
     return b''.join(bytes(g[by + y][bx + x] | g[by + y][bx + x + 1] << 4 for y in range(8) for x in range(0, 8, 2))
                     for by in range(0, len(g), 8) for bx in range(0, len(g[0]), 8))
 
 
 def desenhos():
-    # raio em duas metades de 32x8: os blocos de cada uma ficam seguidos
-    return blocos(corpo()) + blocos(corpo(True)) + b''.join(blocos([l[:32] for l in r]) + blocos([l[32:] for l in r]) for r in (raio(0), raio(1))) + \
-        b''.join(blocos(g) for g in maos() + sopro())
+    # raio: os pedacinhos do guia.py, em duas fases que se alternam (ele estala)
+    return blocos(corpo()) + blocos(corpo(True)) + b''.join(blocos(g) for fase in (0, 1) for g in guia.desenhos(fase)) + \
+        b''.join(blocos(g) for g in maos() + sopro() + luvas())
+
+
+QUADROS = []
 
 
 def variantes(bloco, quadro, pal):
     """bloco = número do 1º bloco de desenhos(); quadro(oams, w, h, ox, oy) cria um quadro; pal = cores da coroa.
     -> [corpo no disparo, raio, coroa + luva no preparo, coroa + luva no disparo, corpo no preparo]"""
     c = [quadro([(0, 0x8000, 0)], 32, 32, 13 + d, 19) for d in range(4)]
-    # o tiro nasce no meio do Kirby e anda ~8 pixels por quadro: até passar da mão, só a metade da frente, a partir do dedo
-    ponta, curto = quadro([(0x4000, 0x4000, 4)], 32, 8, -16, 8), quadro([(0x4000, 0x4000, 4)], 32, 8, 0, 8)
-    longo = quadro([(0x4000, 0x4000, 0), (0x4000, 0x4000 | 32, 4)], 64, 8, 32, 8)
+    # raio: guia.py desenha estes quadros um a um ao longo do caminho (a animação só troca os blocos)
+    QUADROS[:] = [quadro([(0x4000, 0, 0)], 16, 8, 8, 4), quadro([(0x8000, 0, 2)], 8, 16, 4, 8), quadro([(0, 0x4000, 4)], 16, 16, 8, 8),
+                  quadro([(0x4000, 0, 8)], 16, 8, 8, 4), quadro([(0x8000, 0, 10)], 8, 16, 4, 8), quadro([(0, 0x4000, 12)], 16, 16, 8, 8)]
     mao = [quadro([(0, 0x8000, 0)], 32, 32, 8 + d, 24) for d in range(4)]
     ti = lambda b, n: struct.pack('<iiI', -1, bloco + b, n)
     cor = struct.pack('<iiHH', -2, pal, 16, 0)
     fim = struct.pack('<i', -4)
     corpos = lambda b, tempo: ti(b, 16) + b''.join(struct.pack('<ii', n, c[d]) for n, _, d in tempo) + fim
-    def coroas(tempo):
+    def coroas(tempo, base=64, qual=None):
+        qual = qual or list(range(len(CENAS)))
         r, ult = cor, None
         for n, k, d in tempo:
-            if k != ult: r += ti(48 + 16 * k, 16); ult = k
+            k = qual[k]
+            if k != ult: r += ti(base + 16 * k, 16); ult = k
             r += struct.pack('<ii', n, mao[d])
         return r + fim
-    dois = ti(32, 8) + struct.pack('<iiii', 2, ponta, 5, curto) + b''.join(ti(32 + 8 * (k & 1), 8) + struct.pack('<ii', 3, longo) for k in range(20)) + fim
-    s, n = quadro([(0, 0x8000, 0)], 32, 32, 16, 18), 48 + 16 * len(CENAS)
+    dois = b''.join(ti(32 + 16 * (k & 1), 16) + struct.pack('<ii', 3, QUADROS[0]) for k in range(24)) + fim
+    L = 64 + 16 * (len(CENAS) + len(TEMPO_SOPRO))
+    s, n = quadro([(0, 0x8000, 0)], 32, 32, 16, 18), 64 + 16 * len(CENAS)
     solta = b''.join(ti(n + 16 * k, 16) + struct.pack('<ii', q, s) for k, q in enumerate(TEMPO_SOPRO)) + fim
-    return [corpos(0, DISPARO), dois, coroas(PREPARO), coroas(DISPARO), corpos(16, PREPARO), solta]
+    return [corpos(0, DISPARO), dois, coroas(PREPARO), coroas(DISPARO), corpos(16, PREPARO), solta, coroas(PREPARO, L, LUVA), coroas(DISPARO, L, LUVA)]
 
 
 def gatilho(a):
@@ -260,7 +264,6 @@ def gatilho(a):
     a.ldr_lit('r1', ANTES); a.ldrb_r('r2', 'r1', 'r5'); a.strb_r('r0', 'r1', 'r5')
     a.cmpi('r0', 0); a.bc('eq', 'semdedo'); a.cmpi('r2', 0); a.bc('ne', 'semdedo')
     a.mov('r0', COR); a.ldrb_r('r0', 'r4', 'r0'); a.cmpi('r0', PRETO); a.bc('ne', 'semdedo')
-    a.ldr_lit('r0', COROA); a.ldrb_r('r0', 'r0', 'r5'); a.cmpi('r0', 0); a.bc('eq', 'semdedo')
     a.ldr_lit('r0', 0x103); a.ldrb_r('r0', 'r4', 'r0'); a.cmpi('r0', 0); a.bc('ne', 'semdedo')
     a.ldr_lit('r0', 0x100); a.ldrb_r('r0', 'r4', 'r0'); a.cmpi('r0', 0); a.bc('eq', 'semdedo')     # sem vida
     a.mov('r0', 0xD4); a.ldrh_r('r0', 'r4', 'r0'); a.cmpi('r0', 24); a.bc('hi', 'semdedo')         # parado, andando, pulando
@@ -277,8 +280,13 @@ def varre(a):
     """Todo quadro do raio (r0): pedras grandes perto dele e pedras pretas acima/abaixo. r4 raio, r5 jogador, r6 estouros"""
     sp = lambda op, r, k: a.h(op | r << 8 | k)   # 0x9000 guarda / 0x9800 lê [sp + 4k]
     a.label('varre')
+    a.mov('r1', 0x8A); a.ldrb_r('r2', 'r0', 'r1'); a.cmpi('r2', 0); a.bc('eq', 'eraio')             # "puft": dura 4 quadros parado
+    a.addi('r2', 1); a.strb_r('r2', 'r0', 'r1'); a.cmpi('r2', 5); a.bc('lo', 'pufta'); a.ldr_i('r1', 'r0', 8); a.mov('r2', 0x10); a.lsl('r2', 'r2', 8); a.alu('orr', 'r1', 'r2'); a.str_i('r1', 'r0', 8)
+    a.label('pufta'); a.mov('r0', 0); a.bx('lr')
+    a.label('eraio')
     a.push(['r4', 'r5', 'r6', 'r7'], lr=True); a.h(0xB082)
     a.movh('r4', 'r0'); a.mov('r1', 0x56); a.ldrb_r('r5', 'r4', 'r1'); a.mov('r6', 0)
+    a.movh('r1', 'r5'); a.ldr_lit('r3', guia.CODIGO | 1); a.bl('chama3')                             # anda pelo caminho e desenha
     a.mov('r1', 0x88); a.ldrb_r('r0', 'r4', 'r1'); a.cmpi('r0', 0); a.bc('eq', 'sempedra'); a.subi('r0', 1); a.strb_r('r0', 'r4', 'r1')
     a.label('sempedra')                                                                             # +0x88 = 2 ao quebrar pedra grande: a batida nela só é vista no quadro seguinte
     a.ldr_lit('r0', NIVEL_T); a.alu('mul', 'r0', 'r5'); a.ldr_lit('r1', NIVEL + 0x65E); a.ldrb_r('r0', 'r0', 'r1')
@@ -288,6 +296,10 @@ def varre(a):
     a.label('pedra')
     a.cmpi('r7', 0); a.bfar('eq', 'pretas'); a.subi('r7', 4)
     sp(0x9800, 2, 1); a.add_r('r2', 'r2', 'r7'); a.ldr_i('r3', 'r2', 0); a.cmpi('r3', 0); a.bc('eq', 'pedra')
+    a.mov('r0', 0x82); a.ldrb_r('r0', 'r3', 'r0')                                                   # a lista também tem portas e plataformas: só pedras
+    for tp in guia.PEDRAS: a.cmpi('r0', tp); a.bc('eq', 'epedra')
+    a.b('pedra')
+    a.label('epedra')
     for eixo, lado, folga in ((0x40, 0x3E, 16), (0x44, 0x3F, 8)):
         a.ldr_i('r0', 'r3', eixo); a.ldr_i('r1', 'r4', eixo); a.sub_r('r0', 'r0', 'r1'); a.h(0x1200)  # asr r0, r0, #8
         a.mov('r1', lado); a.ldrb_r('r1', 'r3', 'r1'); a.addi('r1', folga); a.add_r('r0', 'r0', 'r1'); a.lsl('r1', 'r1', 1)
@@ -353,7 +365,7 @@ def varre(a):
     a.pool()
 
 
-def codigo(vcorpo, vraio, vprep):
+def codigo(vcorpo, vraio, vprep, acha):
     a = Asm(CODIGO)
     # --- estado (r0 = kirby) ---
     a.push(['r4', 'r5'], lr=True); a.movh('r4', 'r0')
@@ -371,7 +383,13 @@ def codigo(vcorpo, vraio, vprep):
     a.mov('r1', 0xD4); a.strh_r('r0', 'r4', 'r1')
     a.addi('r5', 1); a.strh_i('r5', 'r4', 4)
     a.cmpi('r5', TIRO + 1); a.bfar('ne', 'sai')
+    # --- sem a coroa: nada de raio; o inimigo comum da frente some ("puft"). O golpe nasce em cima dele, invisível ---
+    a.mov('r0', 0); a.push(['r0'])
+    a.mov('r0', 0x56); a.ldrb_r('r0', 'r4', 'r0'); a.ldr_lit('r1', COROA); a.ldrb_r('r0', 'r1', 'r0'); a.cmpi('r0', 0); a.bc('ne', 'raio')
+    a.movh('r0', 'r4'); a.ldr_lit('r3', acha | 1); a.bl('callr3'); a.pop(['r1']); a.push(['r0']); a.cmpi('r0', 0); a.bc('ne', 'raio')
+    a.pop(['r0']); a.b('sai')
     # --- raio ---
+    a.label('raio')
     a.movh('r0', 'r4'); a.ldr_lit('r3', LASER | 1); a.bl('callr3')
     a.ldr_lit('r0', NUM_TASKS); a.ldrb_i('r0', 'r0', 0); a.subi('r0', 1); a.lsl('r0', 'r0', 2)      # a tarefa que acabou de nascer
     a.ldr_lit('r1', TASK_PTRS); a.add_r('r0', 'r0', 'r1'); a.ldr_i('r0', 'r0', 0)
@@ -379,8 +397,11 @@ def codigo(vcorpo, vraio, vprep):
     a.mov('r0', 3); a.b('soma')
     a.label('ewram'); a.lsl('r1', 'r1', 2); a.mov('r0', 2)
     a.label('soma'); a.lsl('r0', 'r0', 24); a.add_r('r5', 'r0', 'r1')
+    a.pop(['r2'])                                                                                  # r2 = alvo do "puft"
     a.ldrb_i('r0', 'r5', 0); a.cmpi('r0', 2); a.bfar('ne', 'sai')
-    a.ldr_i('r0', 'r5', 0x70); a.alu('cmp', 'r0', 'r4'); a.bfar('ne', 'sai')
+    a.push(['r2'])
+    a.ldr_i('r0', 'r5', 0x70); a.alu('cmp', 'r0', 'r4'); a.bc('eq', 'emeu'); a.pop(['r2']); a.b('sai')
+    a.label('emeu')
     a.mov('r0', PODER); a.mov('r1', 0x63); a.strb_r('r0', 'r5', 'r1')
     a.ldr_lit('r0', 0x20000407); a.str_i('r0', 'r5', 0x68)                                          # elétrico, força máxima (7)
     a.movh('r1', 'r5'); a.addi('r1', 0x78); a.mov('r0', 0); a.str_i('r0', 'r1', 12)                                                                        # nem a regra "sem a habilidade Laser, some"
@@ -391,6 +412,11 @@ def codigo(vcorpo, vraio, vprep):
     a.ldr_lit('r0', ANIM); a.strh_i('r0', 'r5', 0x1C)
     a.movh('r1', 'r5'); a.addi('r1', 0x20); a.mov('r0', vraio); a.strb_i('r0', 'r1', 0xA); a.mov('r0', 0xFF); a.strb_i('r0', 'r1', 0xB)
     a.mov('r0', 0x56); a.ldrb_r('r0', 'r4', 'r0'); a.addi('r0', 4); a.strb_i('r0', 'r1', 0xF)        # cores da coroa
+    a.pop(['r2']); a.cmpi('r2', 0); a.bfar('eq', 'sai')
+    for d in (0x40, 0x44): a.ldr_i('r0', 'r2', d); a.str_i('r0', 'r5', d); a.str_i('r0', 'r5', d + 8)
+    a.mov('r0', 0); a.str_i('r0', 'r5', 0x50); a.mov('r0', 1); a.mov('r1', 0x8A); a.strb_r('r0', 'r5', 'r1')
+    a.ldr_i('r0', 'r5', 8); a.lsl('r0', 'r0', 1); a.lsr('r0', 'r0', 1); a.ldr_lit('r1', 0x500); a.alu('orr', 'r0', 'r1'); a.str_i('r0', 'r5', 8)   # invisível, sem tocar em parede nem bloco
+    a.ldr_lit('r0', 0x1FE); a.ldr_lit('r3', TOCA | 1); a.bl('callr3')
     a.b('sai')
     a.label('fim')
     a.ldr_i('r0', 'r4', 8); a.mov('r1', 0x60); a.ldr_lit('r3', PARADO | 1); a.alu('tst', 'r0', 'r1'); a.bc('eq', 'volta'); a.ldr_lit('r3', NO_AR | 1)
@@ -449,6 +475,9 @@ def codigo(vcorpo, vraio, vprep):
 
 
 def patches(vcorpo, vraio, vprep):
-    b, onde = codigo(vcorpo, vraio, vprep)
+    g, acha = guia.monta(QUADROS)
+    b, onde = codigo(vcorpo, vraio, vprep, acha)
+    assert len(g) <= guia.LIMITE - guia.CODIGO, hex(len(g))
     return [(CODIGO - 0x08000000, b), (SITIO - 0x08000000, struct.pack('<HHI', 0x4900, 0x4708, onde['dano'] | 1)),
-            (BLOCO - 0x08000000, struct.pack('<HHI', 0x4800, 0x4700, onde['bloco'] | 1)), (PAREDE_LIT - 0x08000000, struct.pack('<I', onde['parede'] | 1))]
+            (BLOCO - 0x08000000, struct.pack('<HHI', 0x4800, 0x4700, onde['bloco'] | 1)), (PAREDE_LIT - 0x08000000, struct.pack('<I', onde['parede'] | 1)),
+            (guia.CODIGO - 0x08000000, g), (guia.TIPO - 0x08000000, guia.tipos())]

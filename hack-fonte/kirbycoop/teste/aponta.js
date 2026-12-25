@@ -27,7 +27,7 @@ if (process.env.FORCA) for (let o = 0xF4A000; o < 0xF4A800; o += 4) if (rom[o] =
   const lado = m.r32(K0 + 8) & 1 ? -1 : 1, viv = () => [...KC.objs(m)].filter(([, o]) => o.tipo <= 0x52 && o.hp > 0 && !(o.fl & 0x1000));
   const alvo = CASO === 'amigo' ? 0 : (viv()[0] || [0])[0];
   console.log(CASO, process.env.CHEFE || '', '| inimigos na sala', viv().length, 'alvo', alvo.toString(16), 'tipo', alvo && m.r8(alvo + 0x82).toString(16));
-  const poe = () => { const x = s32(m, K0 + 0x40) + lado * 0x3800, y = s32(m, K0 + 0x44);
+  const poe = () => { const x = s32(m, K0 + 0x40) + (process.env.DX ? process.env.DX * 256 : lado * 0x3800), y = s32(m, K0 + 0x44) + (process.env.DY || 0) * 256;   // DX, DY: alvo em outro lugar (teleguiado)
     if (CASO === 'amigo') { w32(m, K0 + KSZ + 0x40, x); w32(m, K0 + KSZ + 0x44, y); } else if (alvo) { w32(m, alvo + 0x40, x); w32(m, alvo + 0x44, y); } };
   if (CASO === 'forte' && alvo) m.w16(alvo + 0x80, 900);
   const vida = () => CASO === 'amigo' ? (m.r8(K0 + KSZ + 0x100) << 24 >> 24) : alvo ? (m.r16(alvo + 0x80) << 16 >> 16) : null;

@@ -255,7 +255,9 @@ def codigo(cores, nvar):
     a.mov('r0', 0x56); a.ldrb_r('r0', 'r2', 'r0'); a.ldr_lit('r1', MKF); a.ldrb_r('r0', 'r1', 'r0')
     a.cmpi('r0', 0); a.bc('ne', 'grava')                       # Meta Knight
     a.mov('r0', 0x56); a.ldrb_r('r0', 'r2', 'r0'); a.ldr_lit('r1', 0x0203FFEC); a.ldrb_r('r0', 'r1', 'r0')
-    a.cmpi('r0', 0); a.bc('eq', 'grava')                       # tecla 1 (aponta.COROA) desligada
+    a.cmpi('r0', 0); a.bc('ne', 'ligada')                      # tecla 1 (aponta.COROA) desligada: só a luva, se está apontando
+    a.ldrh_i('r0', 'r4', 0); a.subi('r0', 52); a.cmpi('r0', 1); a.bc('hi', 'grava')
+    a.label('ligada')
     a.mov('r3', 4 * nvar); a.ldr_i('r0', 'r2', 8); a.mov('r1', 0x80); a.alu('tst', 'r0', 'r1'); a.bc('eq', 'grava')
     a.mov('r3', 4 * nvar + 1)
     a.label('grava')
@@ -267,6 +269,8 @@ def codigo(cores, nvar):
     a.ldrh_i('r0', 'r4', 0); a.lsl('r0', 'r0', 2); a.add_r('r1', 'r1', 'r0')
     a.ldrh_i('r3', 'r1', 0); a.ldrb_i('r5', 'r1', 2)
     a.cmpi('r3', 0); a.bc('eq', 'pronto')
+    a.mov('r0', 0x56); a.ldrb_r('r0', 'r2', 'r0'); a.ldr_lit('r1', 0x0203FFEC); a.ldrb_r('r0', 'r1', 'r0'); a.cmpi('r0', 0); a.bc('ne', 'comcoroa'); a.addi('r5', 4)   # +4 = as mesmas, só com a luva
+    a.label('comcoroa')
     # cores da coroa na fileira 4 + jogador: o jogo só as carrega ao trocar de sala; confere e recarrega se for preciso
     a.ldr_lit('r0', MAINFLAGS); a.ldr_i('r0', 'r0', 0); a.ldr_lit('r1', 0x20000); a.alu('tst', 'r0', 'r1'); a.bc('eq', 'confere')
     a.ldrh_i('r0', 'r6', 0xC); a.ldr_lit('r1', 0x141); a.sub_r('r0', 'r0', 'r1'); a.cmpi('r0', 0x170 - 0x141); a.bc('hi', 'carrega')
