@@ -992,7 +992,7 @@ def patches():
             (HOOK11A - 0x08000000, hook11(HOOK11A, PALCMD_TABS[0][1])), (HOOK11B - 0x08000000, hook11(HOOK11B, PALCMD_TABS[1][1])),
             (PALCMD_TABS[0][0] - 0x08000000, struct.pack('<I', HOOK11A | 1)), (PALCMD_TABS[1][0] - 0x08000000, struct.pack('<I', HOOK11B | 1)),
             (BLUEPAL - 0x08000000, blue_pal() + silver_pal())] + [
-            (SAPPH_PALS - 0x08000000, sapphire()[0]), (SAPPH_CODE - 0x08000000, sapphire()[1])] + preto_shadow()
+            (SAPPH_PALS - 0x08000000, sapphire()[0]), (SAPPH_CODE - 0x08000000, sapphire()[1])] + preto_shadow() + __import__('coroa').patches()
 
 
 if __name__ == '__main__':
