@@ -351,3 +351,12 @@ botão "📋 Log do coop", Pokémon do meio alinhado, 3 contra 1 sem reiniciar. 
 - Canto de baixo do convidado ficava com resto de barra de inimigo ("Waddle Dee"): chama sub_08034FA8(0) ao entrar.
 - Meta Knight de outra sala aparecia como fantasma: o hack (metaknight/build.py "mostra") agora só desenha na sala do
   jogador local. build.py precisa de AM=<rom original>; a saída bate com AM_METAKNIGHT do game.js. Teste: MK=2 FANTASMA=1.
+
+## 25/12: painel do convidado montado pelo próprio jogo (ideia trazida do Nightmare)
+- mundo.py ganhou `painel` (TaskDestroy 0x08152C3C do painel em 0x03000010 + sub_080338B4, que monta o painel do começo
+  da fase para o jogador local). kirbymundo.js: ao receber a cópia, redesenha a sala do convidado e, 20 quadros depois
+  (cenário assentado), chama painel + nome da rota (sub_08034FA8; o painel novo deixa o canto vazio).
+- Saiu o arrumaPainel (consertos à mão das setas, ícone das vidas, barra do inimigo). Comparado no mundosite.js
+  (mesma sala, LONGE, BARRA, SETA, MK, rede ruim): mesmas telas e 0 desencontros, e corrigiu o nome da habilidade do
+  convidado, que mostrava a do host (MASTER com o host de Meta Knight); as carinhas do topo também mostram o chapéu.
+- Chamar o painel no MESMO quadro do redesenha deixava o Kirby do host amarelo por um instante e sem nome da rota.

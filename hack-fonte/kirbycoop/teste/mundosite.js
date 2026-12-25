@@ -79,7 +79,7 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
     if (process.env.SETA) {   // mesma sala, o B se afasta: a seta na borda aponta para o host
       for (let t = 0, n = 0; t < 700; t++) {
         await roda(['', t % 40 < 10 ? 'R|A' : 'R']);
-        if (t % 100 === 99) { const g = motorB().ram(0); console.log('foto', n, 'x host', s32(g, K0 + 0x40) >> 8, 'x B', s32(g, K0 + KSZ + 0x40) >> 8, 'salas', g.r16(K0 + 0x60), g.r16(K0 + KSZ + 0x60)); ap[0].W.shot('sA' + n + '.png'); ap[1].mundo.shot('sB' + n + '.png'); n++; }
+        if (t % 100 === 99) { const g = motorB().ram(0); console.log('foto', n, 'habilidades', [0,1,2,3].map(i => g.r8(K0 + i * KSZ + 0x103)).join(','), 'tintas', [0,1,2,3].map(i => g.r8(0x0203AD1C + i)).join(','), 'x host', s32(g, K0 + 0x40) >> 8, 'x B', s32(g, K0 + KSZ + 0x40) >> 8, 'salas', g.r16(K0 + 0x60), g.r16(K0 + KSZ + 0x60)); ap[0].W.shot('sA' + n + '.png'); ap[1].mundo.shot('sB' + n + '.png'); n++; }
       }
       process.exit(0);
     }

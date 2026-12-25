@@ -12,7 +12,7 @@
   "use strict";
   const KC = typeof require !== "undefined" ? require("./kirbycoop.js") : root.KirbyCoop;
   // gerado por hack-fonte/kirbycoop/embute.py a partir de mundo.json (não editar à mão)
-  const G = /*MUNDO*/{"redesenha":150472597,"fila":33811968,"conta":33815008,"ligada":33815012,"sorteio":33815016,"patches":[[16254720,[119,180,26,76,37,104,1,53,37,96,25,72,0,104,25,73,8,96,25,72,0,104,0,40,37,208,63,32,40,64,0,1,22,73,68,24,32,104,168,66,29,209,0,38,112,0,4,48,0,25,2,136,144,5,128,13,1,33,201,7,8,67,16,73,9,120,142,66,0,211,0,32,177,0,14,77,73,25,8,96,80,5,192,15,12,73,136,85,16,5,192,15,11,73,136,85,1,54,4,46,226,219,119,188,9,75,24,71,224,249,3,2,216,104,0,3,232,249,3,2,228,249,3,2,0,238,3,2,48,173,3,2,0,249,3,2,184,255,3,2,208,255,3,2,69,4,248,8,16,181,130,176,4,28,0,169,1,170,11,75,0,240,19,248,0,168,1,169,9,75,0,240,14,248,9,75,0,240,11,248,8,72,96,67,8,73,64,24,8,75,0,240,4,248,2,176,16,188,1,188,0,71,24,71,173,8,0,8,81,210,3,8,57,52,0,8,104,6,0,0,48,53,2,2,249,25,0,8]],[1386132,[0,75,24,71,1,7,248,8]]]}/*FIM*/;
+  const G = /*MUNDO*/{"redesenha":150472597,"painel":150472677,"fila":33811968,"conta":33815008,"ligada":33815012,"sorteio":33815016,"patches":[[16254720,[119,180,26,76,37,104,1,53,37,96,25,72,0,104,25,73,8,96,25,72,0,104,0,40,37,208,63,32,40,64,0,1,22,73,68,24,32,104,168,66,29,209,0,38,112,0,4,48,0,25,2,136,144,5,128,13,1,33,201,7,8,67,16,73,9,120,142,66,0,211,0,32,177,0,14,77,73,25,8,96,80,5,192,15,12,73,136,85,16,5,192,15,11,73,136,85,1,54,4,46,226,219,119,188,9,75,24,71,224,249,3,2,216,104,0,3,232,249,3,2,228,249,3,2,0,238,3,2,48,173,3,2,0,249,3,2,184,255,3,2,208,255,3,2,69,4,248,8,16,181,130,176,4,28,0,169,1,170,11,75,0,240,19,248,0,168,1,169,9,75,0,240,14,248,9,75,0,240,11,248,8,72,96,67,8,73,64,24,8,75,0,240,4,248,2,176,16,188,1,188,0,71,24,71,173,8,0,8,81,210,3,8,57,52,0,8,104,6,0,0,48,53,2,2,249,25,0,8,0,181,5,72,0,104,5,75,0,240,5,248,4,75,0,240,2,248,1,188,0,71,24,71,16,0,0,3,61,44,21,8,181,56,3,8]],[1386132,[0,75,24,71,1,7,248,8]]]}/*FIM*/;
 
   const KIRBYS = 0x02020EE0, KSZ = 0x1A8, MULTI = 0x03002558, NKIRBYS = 0x0203AD44, NHUM = 0x0203AD30, LOCAL = 0x0203AD3C;
   const MAIN_FLAGS = 0x03002440, D10 = 0x0203AD10, TELA = 0x02023354, TINTA = 0x0203AD1C, PALETA_KIRBY = 0x0803E558;
@@ -38,25 +38,11 @@
     for (const lista of [P.patches, P.entra.patches, G.patches]) for (const [off, bytes] of lista) s.romWrite(off, new Uint8Array(bytes));
   }
 
-  // O painel da fase foi montado quando o "jogador local" era o 0: uma seta por Kirby (aponta onde ele está), menos a do
-  // próprio jogador, que é uma entrada sem figura. Trocando de jogador sem refazer, a seta do Kirby do host saía com lixo
-  // e o ícone das vidas ficava com a cor dele. Refaz as duas entradas como sub_080338B4 faz e recarrega o ícone
-  // (sub_08035FDC). Só no aparelho do convidado: é desenho, não muda o jogo
-  const PAINEL = 0x03000010, ICONE_VIDAS = 0x08035FDC, NOME_ROTA = 0x08034FA8;
-  function arrumaPainel(m, eu) {
-    const t = m.r32(PAINEL), fl = m.r16(t + 0x12), off = m.r16(t + 6), base = (fl & 0x10 ? 0x02000000 + off * 4 : 0x03000000 + off) + 0x20;
-    for (const i of [0, eu]) {
-      const s = base + 0x28 * i, k = KIRBYS + i * KSZ, meu = i === eu;
-      w32(m, s, meu ? 0 : m.r32(k + 0x10)); w32(m, s + 8, meu ? 0x40000 : 0x42000);
-      m.w16(s + 0x0C, meu ? 0x2DB : 0); m.w16(s + 0x10, meu ? 8 : 0); m.w16(s + 0x12, meu ? 0xF : 0);
-      m.w16(s + 0x14, 0x80); m.w16(s + 0x16, 0); m.w8(s + 0x1A, meu ? 1 : 0); m.w8(s + 0x1B, 0xFF); m.w8(s + 0x1C, 0x10);
-      m.w8(s + 0x1F, meu ? 0 : m.r8(k + 0x2F));
-    }
-    // a barra do inimigo que o HOST estava acertando não é minha: sem alvo, sem vida, sem contagem para sumir
-    const st = base - 0x20;
-    w32(m, st + 0x1C, 0); m.w8(st + 9, 0); m.w8(st + 10, 0); m.w8(st + 15, 0);
-    chama(m, G.redesenha, eu);   // o cenário da minha sala (posso estar longe do host)
-  }
+  // O painel da fase (setas dos Kirbys, ícone e cor das vidas, nome da habilidade, barra do inimigo) foi montado para o
+  // "jogador local" do host. No aparelho do convidado, o PRÓPRIO jogo monta de novo, como no começo de uma fase
+  // (G.painel = sub_080338B4 depois de desfazer o antigo), já com o convidado como jogador local. Antes eu consertava
+  // entrada por entrada e o nome da habilidade continuava o do host (ex.: MASTER do Meta Knight). Só desenho
+  const PAINEL = 0x03000010, NOME_ROTA = 0x08034FA8;
   // A seta que aponta um Kirby fora da vista (e a carinha dele no topo) é desenhada no bloco do próprio Kirby, que fica
   // sobrando quando ele sai de vista. O Meta Knight (tinta Sapphire) continua escrevendo no bloco dele e apagava a seta,
   // que sumia. A seta dele passa a ter um bloco só dela no fim da memória de vídeo (o jogo reserva até 0x06014000); a
@@ -242,8 +228,8 @@
       // a tela (fundo e câmera) segue o jogador guardado na tarefa de fundo (gUnk_02023354)
       const tar = m.r32(TELA), fl = m.r16(tar + 0x12), off = m.r16(tar + 6);
       m.w8(fl & 0x10 ? 0x02000000 + off * 4 : 0x03000000 + off, kirby);
-      arrumaPainel(m, kirby);
-      sobe = 23; cores = 20;   // as cores do painel, depois que o cenário novo assentou (senão ele passa por cima delas)
+      chama(m, G.redesenha, kirby);   // o cenário da minha sala (posso estar longe do host)
+      sobe = 23; cores = 20;   // o painel e as cores dele depois que o cenário novo assentou (senão ele passa por cima)   // as cores do painel, depois que o cenário novo assentou (senão ele passa por cima delas)
       const era = modo;
       modo = "convidado"; mundo = s; dono = de; kirbyMeu = kirby; chegada = agora(); teclasMandadas = -1;
       for (const [chave, l] of linhas) if (l.ep !== ep || l.n <= n) linhas.delete(chave);
@@ -266,8 +252,8 @@
         if (m.r32(G.sorteio) !== l.sorteio && agora() - pediuEm > 3000) { pediuEm = agora(); est.desencontros++; manda(Uint8Array.of(PEDIR, me), true); }
         escreveFila(m, l.n, l.k);
       }
-      // o canto de baixo vinha com o resto de uma barra de inimigo ("Waddle Dee" do nada): escreve o nome da minha rota
-      if (cores && !--cores) { chama(m, ICONE_VIDAS, 0); chama(m, NOME_ROTA, 0); }
+      // o painel montado pelo jogo, e o nome da rota no canto de baixo (o painel novo deixa o canto vazio)
+      if (cores && !--cores) { chama(m, G.painel, 0); chama(m, NOME_ROTA, 0); }
       // e manda o jogo levar as cores para a tela (MAIN_FLAG_BG_PALETTE_SYNC_ENABLE), logo depois da chamada acima
       if (q % 8 === 0) setaDoKnight(m);
       if (sobe && !--sobe) w32(m, MAIN_FLAGS, (m.r32(MAIN_FLAGS) | 1) >>> 0);

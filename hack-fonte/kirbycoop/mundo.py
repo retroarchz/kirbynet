@@ -54,9 +54,18 @@ a.ldr_lit('r3', 0x080019F8 | 1); a.bl('via')                           # refaz o
 a.h(0xB002); a.pop(['r4']); a.pop(['r0']); a.bx('r0')
 a.label('via'); a.bx('r3')
 a.pool()
+# painel(): o painel da fase como o próprio jogo monta no começo da fase (sub_080338B4), para o jogador local de AGORA:
+# setas de cada Kirby, ícone e cor das vidas, nome da rota, sem barra de inimigo. Desfaz o painel antigo (TaskDestroy)
+a.label('painel')
+a.push([], lr=True)
+a.ldr_lit('r0', 0x03000010); a.ldr_i('r0', 'r0', 0); a.ldr_lit('r3', 0x08152C3C | 1); a.bl('via2')
+a.ldr_lit('r3', 0x080338B4 | 1); a.bl('via2')
+a.pop(['r0']); a.bx('r0')
+a.label('via2'); a.bx('r3')
+a.pool()
 codigo = a.build()
 salto = struct.pack('<HHI', 0x4B00, 0x4718, BASE | 1)
-saida = {'redesenha': a.labels['redesenha'] | 1, 'fila': FILA, 'conta': CONTA, 'ligada': LIGADA, 'sorteio': SORTEIO,
+saida = {'redesenha': a.labels['redesenha'] | 1, 'painel': a.labels['painel'] | 1, 'fila': FILA, 'conta': CONTA, 'ligada': LIGADA, 'sorteio': SORTEIO,
          'patches': [[BASE - B, list(codigo)], [ENTRADA - B, list(salto)]]}
 (AQUI / 'mundo.json').write_text(json.dumps(saida, separators=(',', ':')))
 print(len(codigo), 'bytes em', hex(BASE))
