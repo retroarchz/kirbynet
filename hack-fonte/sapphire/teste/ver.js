@@ -16,7 +16,9 @@ const w32 = (m, a, v) => { m.w16(a, v & 0xFFFF); m.w16(a + 2, v >>> 16); };
   m.w8(PAINT, SAP ? 7 : 0xFF); m.w8(K0 + 0xDF, SAP ? 7 : 0); m.w8(0x0203F9F4, 0); chama(0x0803E558, 0); W.step(['']); W.step(['']);
   const so = process.env.SO ? process.env.SO.split(',').map(Number) : [...Array(27).keys()].slice(1);
   const fotos = (process.env.T || '25,45,70,95,140,175').split(',').map(Number);
+  const inicio = s.snapshot();   // cada habilidade começa do mesmo ponto (senão o Kirby vai parar na borda)
   for (const hab of so) {
+    s.restore(inicio); for (let i = 0; i < 2; i++) W.step(['']);
     m.w8(K0 + 0x103, hab); chama(0x0806F260, K0); chama(0x0806EFF8, K0); chama(0x0803E558, 0);
     const seq = [];
     for (let i = 0; i < 20; i++) seq.push(''); for (let i = 0; i < 70; i++) seq.push('B'); for (let i = 0; i < 20; i++) seq.push('');
