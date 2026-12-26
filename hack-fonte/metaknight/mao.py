@@ -11,7 +11,7 @@ from guia import A, SO_BICHO, INVENCIVEL
 
 CODIGO, LIMITE = 0x08F4C000, 0x08F4D800
 BLOCOS, BLOCOS_FIM = 0x08F4D800, 0x08F51000
-ESTADO, TAM = 0x0203CD00, 0xA0
+ESTADO, TAM = 0x0203CD00, 0xC0
 MAOKEY, LIGADA = 0x0203FFF0, 0x0203FFF4      # 1 byte por jogador: tecla V agora (mundo.py / kirbymundo.js); mão chamada
 VRAM, VHEAP, SEG0 = 0x06017800, 0x030064B0, 112   # 16 blocos por jogador no fim da memória de vídeo, reservados na lista do jogo
 ANIM = 0x157
@@ -24,7 +24,7 @@ NUM_TASKS, TASK_PTRS = 0x03002E7C, 0x03002560
 EV, T, HP, INV, COOL, VEZ, CUR, X, Y, VX, VY, ALVO, LADO, POSE, ATIVA, REL, SALA, NOVA, VR = 0, 1, 2, 3, 4, 5, 6, 8, 12, 16, 20, 24, 28, 29, 30, 31, 40, 42, 43
 SPR, SPRB, BALAS, NBALAS, TECLA, FOLGA = 44, 84, 124, 3, 0x9C, 0x9D     # bala: x, y (pixels), vida, lado; TECLA = V no quadro anterior; FOLGA = quadros sem se machucar depois de acertar
 LADOK, VIROU, LADOG = 32, 33, 34     # lado em que segue o Kirby, há quantos quadros ele virou, lado do alvo em que ela golpeia (fixo)
-SEGUE, SOCO, PEDRA, TIRO, AGARRA, SEGURA, OLA, DOR, FIM = range(9)
+SEGUE, SOCO, PEDRA, TIRO, AGARRA, SEGURA, OLA, DOR, FIM, ENGOL = range(10)
 # poses: [(quadros, quadro da 0x335)], em laço; 'p' = de pedra. Parada, ela só respira: o Sandro achou frenético o ciclo de 8 dedos do jogo
 # o relógio da animação (sprite + 0x16) é s16 em 1/256 de quadro: mais de 127 quadros num desenho estoura e ele passa na hora.
 # E ninguém pode zerar esse campo a cada quadro, senão a animação corre a 60 desenhos por segundo
@@ -33,6 +33,17 @@ POSES = {'I': [(50, 0), (14, 1), (14, 2), (26, 3), (14, 2), (14, 1)], 'P': [(9, 
          'R': [*SEGURE(12)], 'A': [*SEGURE(14)], 'F': [*SEGURE(16)], 'O': [(20, 22), (20, 23)], 'D': [*SEGURE(20)], 'B': [*SEGURE(30)]}
 assert all(q <= 127 for p in POSES.values() for q, _ in p)
 NOMES = list(POSES)
+# efeito em cima do inimigo comum (campos a partir de estado + FICHA): alvo, rotina dele guardada, último em quem ela bateu, lista da
+# sala, vida, força de contato, fase, tipo, relógio, cor, tipo das balas, poder
+FICHA = 0xA0
+F_ALVO, F_ROTINA, F_BATIDO, F_LISTA, F_VIDA, F_CONTATO, F_FASE, F_TIPO, F_T, F_COR, F_ELEM, F_PODER = 0, 4, 8, 12, 16, 18, 20, 21, 22, 23, 24, 25
+PANCADA, GELO, FOGO, CHOQUE, TONTO, EMPURRA = range(6)
+DURA = {GELO: 150, FOGO: 110, CHOQUE: 90, TONTO: 80, EMPURRA: 24}
+TIPO68 = {PANCADA: 0x20001007, GELO: 0x20000207, FOGO: 0x20000107, CHOQUE: 0x20000407, TONTO: 0x20001007, EMPURRA: 0x20001007}   # +0x68 do golpe
+RASTRO = {GELO: (0x29E, 0), FOGO: (0x297, 1), CHOQUE: (0x29D, 0)}      # desenhos do jogo que saem de quem leva gelo / fogo / choque
+VISUAL = {GELO: 0x0809EB90, FOGO: 0x0809E424, CHOQUE: 0x0809E79C}
+MACHUCADO = (0x0809B6A8, 0x0809B93C, 0x0809BBB0, 0x0809BEF8, 0x0809C180)   # rotinas do inimigo levando golpe
+ASPIRANDO, BOCA = (0x1A, 0x1B, 0x6A, 0x6B), 0x080547C4
 
 
 def variantes(novo, tiles4):
@@ -68,6 +79,7 @@ class M(A):
     def lb(self, d, o): self.ldrb_i(d, 'r6', o) if o < 32 else (self.mov(d, o), self.ldrb_r(d, 'r6', d))
     def sb(self, d, o, t='r3'): self.strb_i(d, 'r6', o) if o < 32 else (self.mov(t, o), self.strb_r(d, 'r6', t))
     def pbi(self, v, o): self.mov('r0', v); self.sb('r0', o)
+    def str_r(self, d, n, m): self.reg(0x5000, d, n, m)
     def far(self, cond, lab): self.bfar(cond, lab)
     def chama(self, alvo): self.ldr_lit('r3', alvo | 1); self.bl('via3')
 
@@ -91,14 +103,14 @@ def codigo(var, acha2, tipode):
     a.mov('r0', 0); a.movh('r1', 'r6'); a.mov('r2', TAM // 4)
     a.label('zera'); a.str_i('r0', 'r1', 0); a.addi('r1', 4); a.subi('r2', 1); a.bc('ne', 'zera')
     a.pbi(0x5A, NOVA); a.pbi(HPMAX, HP); a.pbi(1, VEZ)
-    a.label('jatem')
+    a.label('jatem'); a.bl('ficha')
     # tecla V: apertou agora -> chama / guarda. Fraca demais (derrotada há pouco) não vem
     a.ldr_lit('r1', MAOKEY); a.ldrb_r('r0', 'r1', 'r5'); a.mov('r2', TECLA); a.ldrb_r('r1', 'r6', 'r2'); a.strb_r('r0', 'r6', 'r2')
     a.cmpi('r0', 0); a.bc('eq', 'semv'); a.cmpi('r1', 0); a.bc('ne', 'semv')
     a.mov('r0', 0xDF); a.ldrb_r('r0', 'r4', 'r0'); a.cmpi('r0', 5); a.bc('ne', 'semv')
     a.ldr_lit('r2', LIGADA); a.ldrb_r('r0', 'r2', 'r5'); a.cmpi('r0', 0); a.bc('ne', 'desliga')
     a.lb('r0', HP); a.cmpi('r0', HPMIN); a.bc('lo', 'semv'); a.mov('r0', 1); a.b('trocou')
-    a.label('desliga'); a.mov('r0', 0)
+    a.label('desliga'); a.lb('r0', EV); a.cmpi('r0', ENGOL); a.bc('eq', 'semv'); a.mov('r0', 0)       # indo para a boca: V não vale
     a.label('trocou'); a.strb_r('r0', 'r2', 'r5')
     a.label('semv')
     a.mov('r0', 0xDF); a.ldrb_r('r0', 'r4', 'r0'); a.cmpi('r0', 5); a.bc('ne', 'guardada')
@@ -130,18 +142,18 @@ def codigo(var, acha2, tipode):
     a.b('junto')
     a.label('larga'); a.lb('r0', EV); a.cmpi('r0', SEGUE); a.bc('eq', 'junto'); muda(SEGUE); a.pbi(60, COOL); a.b('junto')
     a.label('puxa')
-    a.bl('perto'); muda(SEGUE); a.pbi(90, COOL); a.mov('r0', 0)
+    a.lb('r0', EV); a.cmpi('r0', ENGOL); a.bc('ne', 'puxa1'); a.bl('desaspira'); a.label('puxa1'); a.bl('perto'); muda(SEGUE); a.pbi(90, COOL); a.mov('r0', 0)
     for k in range(NBALAS): a.mov('r1', BALAS + 8 * k + 4); a.strb_r('r0', 'r6', 'r1')
     a.label('junto')
     for o in (INV, COOL, FOLGA):
         z = novo(); a.lb('r0', o); a.cmpi('r0', 0); a.bc('eq', z); a.subi('r0', 1); a.sb('r0', o); a.label(z)
     a.lb('r0', REL); a.addi('r0', 1); a.sb('r0', REL); a.lb('r0', T); a.addi('r0', 1); a.sb('r0', T)
     a.lb('r0', EV)
-    for e, l in ((SOCO, 'soco'), (PEDRA, 'pedra'), (TIRO, 'tiro'), (AGARRA, 'agarra'), (SEGURA, 'segura'), (OLA, 'ola'), (DOR, 'dor'), (FIM, 'fimgolpe')): a.cmpi('r0', e); a.far('eq', l)
+    for e, l in ((SOCO, 'soco'), (PEDRA, 'pedra'), (TIRO, 'tiro'), (AGARRA, 'agarra'), (SEGURA, 'segura'), (OLA, 'ola'), (DOR, 'dor'), (FIM, 'fimgolpe'), (ENGOL, 'engol')): a.cmpi('r0', e); a.far('eq', l)
 
     # ===== segue o Kirby e procura inimigo =====
     a.label('segue')
-    pose('I'); a.bl('junta')
+    pose('I'); a.bl('junta'); a.bl('comida'); a.bc('ne', 'vaiboca')
     a.lb('r0', COOL); a.cmpi('r0', 0); a.bc('ne', 'segue1')
     a.lb('r0', REL); a.mov('r1', 7); a.alu('and_', 'r0', 'r1'); a.alu('cmp', 'r0', 'r5'); a.bc('ne', 'segue1')
     a.ldr_i('r0', 'r4', 8); a.ldr_lit('r1', 0x08000000); a.alu('tst', 'r0', 'r1'); a.bc('ne', 'segue1')      # cena
@@ -153,7 +165,34 @@ def codigo(var, acha2, tipode):
     a.mov('r2', 0); a.ldr_i('r0', 'r7', 0x40); a.ldr_i('r1', 'r6', X); a.alu('cmp', 'r1', 'r0'); a.bc('lt', 'ladog'); a.mov('r2', 1); a.label('ladog'); a.mov('r1', LADOG); a.strb_r('r2', 'r6', 'r1')
     a.label('segue1'); a.b('andou')
     a.label('ola')
-    pose('O'); a.bl('junta'); a.lb('r0', T); a.cmpi('r0', 78); a.bc('lo', 'segue1'); muda(SEGUE); a.b('andou')
+    pose('O'); a.bl('junta'); a.bl('comida'); a.bc('ne', 'vaiboca'); a.lb('r0', T); a.cmpi('r0', 78); a.bc('lo', 'segue1'); muda(SEGUE); a.b('andou')
+    a.label('vaiboca')
+    muda(ENGOL); a.mov('r1', 0xDE); a.ldrb_r('r0', 'r4', 'r1'); a.addi('r0', 1); a.strb_r('r0', 'r4', 'r1'); som(SOM_GARRA); a.b('andou')
+    a.label('engol')                                                                                        # puxada para a boca, se debatendo
+    pose('O'); a.bl('aspira'); a.bc('eq', 'escapou')
+    a.ldr_i('r0', 'r4', 0x40); a.ldr_i('r1', 'r4', 0x44); a.mov('r2', 4); a.bl('vai')
+    a.lb('r0', T); a.cmpi('r0', 40); a.bc('hs', 'nhac'); a.cmpi('r0', 8); a.bc('lo', 'engol1')
+    a.ldr_i('r0', 'r4', 0x40); a.ldr_i('r1', 'r6', X); a.sub_r('r0', 'r0', 'r1'); a.mov('r1', 14); a.lsl('r1', 'r1', 8); a.add_r('r0', 'r0', 'r1'); a.lsl('r1', 'r1', 1); a.alu('cmp', 'r0', 'r1'); a.bc('hi', 'engol1')
+    a.label('nhac')
+    a.lb('r1', REL); a.mov('r0', 15); a.alu('and_', 'r1', 'r0'); a.addi('r1', 0x21); a.push(['r1']); a.movh('r0', 'r4'); a.mov('r1', 0x1B); a.chama(BOCA)   # 0x1B = "sorteie"; o jogo cuida da boca cheia
+    a.pop(['r1']); a.mov('r2', 0xDD); a.ldrb_r('r0', 'r4', 'r2'); a.lsr('r0', 'r0', 7); a.bc('ne', 'nhac1'); a.strb_r('r1', 'r4', 'r2')   # começa a roleta num lugar diferente
+    a.label('nhac1'); a.ldr_lit('r1', LIGADA); a.mov('r0', 0); a.strb_r('r0', 'r1', 'r5'); a.strh_i('r0', 'r6', CUR); a.sb('r0', ATIVA); a.sb('r0', HP); a.bl('solta'); a.b('fim')
+    a.label('escapou'); a.bl('desaspira'); volta()
+    a.label('engol1'); a.b('andou')
+    a.label('desaspira'); a.mov('r1', 0xDE); a.ldrb_r('r0', 'r4', 'r1'); a.cmpi('r0', 0); a.bc('eq', 'desasp1'); a.subi('r0', 1); a.strb_r('r0', 'r4', 'r1'); a.label('desasp1'); a.bx('lr')
+    # aspira() -> ne = o Kirby está aspirando. comida() -> ne = e a mão está na frente dele, ao alcance, e ele se virou para ela de propósito
+    a.label('aspira')
+    a.ldr_lit('r1', 0x103); a.ldrb_r('r0', 'r4', 'r1'); a.cmpi('r0', 0); a.bc('ne', 'aspnao'); a.mov('r1', 0xD4); a.ldrh_r('r0', 'r4', 'r1')
+    for k in ASPIRANDO: a.cmpi('r0', k); a.bc('eq', 'aspsim')
+    a.label('aspnao'); a.mov('r0', 0); a.cmpi('r0', 0); a.bx('lr')
+    a.label('aspsim'); a.mov('r0', 1); a.cmpi('r0', 0); a.bx('lr')
+    a.label('comida')
+    a.push([], lr=True); a.bl('aspira'); a.bc('eq', 'cnao')
+    a.ldr_i('r2', 'r4', 8); a.mov('r3', 1); a.alu('and_', 'r2', 'r3'); a.lb('r0', LADOK); a.alu('cmp', 'r0', 'r2'); a.bc('eq', 'cnao')
+    a.ldr_i('r0', 'r6', X); a.ldr_i('r1', 'r4', 0x40); a.sub_r('r0', 'r0', 'r1'); a.cmpi('r2', 0); a.bc('eq', 'cdir'); a.neg('r0', 'r0'); a.label('cdir'); a.asr('r0', 'r0', 8); a.cmpi('r0', 52); a.bc('hi', 'cnao')
+    a.ldr_i('r0', 'r6', Y); a.ldr_i('r1', 'r4', 0x44); a.sub_r('r0', 'r0', 'r1'); a.asr('r0', 'r0', 8); a.addi('r0', 40); a.cmpi('r0', 64); a.bc('hi', 'cnao')
+    a.mov('r0', 1); a.b('cfimc'); a.label('cnao'); a.mov('r0', 0)
+    a.label('cfimc'); a.pop(['r1']); a.cmpi('r0', 0); a.bx('r1')
     a.label('dor')                                                                                          # recua, freando
     pose('D'); a.bl('freia'); a.lb('r0', T); a.cmpi('r0', 28); a.bc('lo', 'segue1'); volta()
     a.label('fimgolpe')
@@ -168,7 +207,7 @@ def codigo(var, acha2, tipode):
     a.label('soca')
     a.cmpi('r0', 84); a.far('hs', 'desiste')
     a.bl('centro'); a.mov('r2', 4); a.bl('vai'); a.bl('encosta'); a.bc('eq', 'soco1')
-    a.mov('r0', 3); a.bl('golpe'); som(SOM_SOCO); acertou()
+    a.mov('r0', 3); a.mov('r1', EMPURRA); a.bl('golpe'); som(SOM_SOCO); acertou()
     a.label('soco1'); a.b('andou')
     # ===== soco de pedra: sobe em cima do alvo, vira pedra e cai =====
     a.label('pedra')
@@ -179,7 +218,7 @@ def codigo(var, acha2, tipode):
     a.label('caindo'); a.cmpi('r0', 62); a.bc('lo', 'soco1'); a.cmpi('r0', 120); a.far('hs', 'desiste')     # um instante parada, virando pedra
     a.ldr_i('r0', 'r6', VY); a.addi('r0', 0x48); a.str_i('r0', 'r6', VY); a.ldr_i('r1', 'r6', Y); a.add_r('r1', 'r1', 'r0'); a.str_i('r1', 'r6', Y)
     a.bl('vale'); a.bc('eq', 'chao'); a.bl('encosta'); a.bc('eq', 'chao')
-    a.mov('r0', 4); a.bl('golpe'); som(SOM_SOCO); acertou()
+    a.mov('r0', 4); a.mov('r1', TONTO); a.bl('golpe'); som(SOM_SOCO); acertou()
     a.label('chao')
     a.mov('r0', 8); a.bl('piso'); a.cmpi('r0', 1); a.bc('ne', 'soco1'); som(SOM_SOCO); acertou()
     a.pool()
@@ -191,7 +230,9 @@ def codigo(var, acha2, tipode):
     a.label('atira')
     a.lb('r0', T)
     for k in range(NBALAS): a.cmpi('r0', 46 + 22 * k); a.bc('eq', 'bala%d' % k)
-    a.cmpi('r0', 46); a.bc('hs', 'tiro1'); pose('G')
+    a.cmpi('r0', 1); a.bc('ne', 'mesmoel'); a.movh('r2', 'r6'); a.addi('r2', FICHA); a.ldrb_i('r1', 'r2', F_ELEM); a.addi('r1', 1); a.cmpi('r1', CHOQUE); a.bc('ls', 'poeel'); a.mov('r1', GELO)
+    a.label('poeel'); a.strb_i('r1', 'r2', F_ELEM)
+    a.label('mesmoel'); a.cmpi('r0', 46); a.bc('hs', 'tiro1'); pose('G')
     a.label('tiro1'); a.b('andou')
     for k in range(NBALAS): a.label('bala%d' % k); a.mov('r2', BALAS + 8 * k); a.b('dispara')
     a.label('dispara')                                                                                      # r2 = ficha da bala
@@ -214,7 +255,7 @@ def codigo(var, acha2, tipode):
     a.label('leva')
     a.ldr_i('r0', 'r6', X); a.str_i('r0', 'r7', 0x40); a.str_i('r0', 'r7', 0x48); a.ldr_i('r0', 'r6', Y); a.ldr_lit('r1', 0x400); a.add_r('r0', 'r0', 'r1'); a.str_i('r0', 'r7', 0x44); a.str_i('r0', 'r7', 0x4C)
     a.mov('r0', 0); a.str_i('r0', 'r7', 0x50); a.b('andou')
-    a.label('bateu'); a.mov('r0', 4); a.bl('golpe'); som(SOM_CHAO); acertou()
+    a.label('bateu'); a.mov('r0', 4); a.mov('r1', TONTO); a.bl('golpe'); som(SOM_CHAO); acertou()
     a.label('desiste'); volta()
     a.pool()
 
@@ -222,7 +263,7 @@ def codigo(var, acha2, tipode):
     a.label('andou')
     a.bl('voa')
     a.lb('r0', INV); a.lb('r1', FOLGA); a.alu('orr', 'r0', 'r1'); a.bc('ne', 'desenha1'); a.lb('r0', EV)
-    for e in (PEDRA, SEGURA, OLA, DOR, FIM): a.cmpi('r0', e); a.bc('eq', 'desenha1')
+    for e in (PEDRA, SEGURA, OLA, DOR, FIM, ENGOL): a.cmpi('r0', e); a.bc('eq', 'desenha1')
     a.cmpi('r0', SOCO); a.bc('ne', 'apanha'); a.lb('r0', T); a.cmpi('r0', 44); a.bc('hs', 'desenha1')
     a.label('apanha')
     a.bl('machuca'); a.cmpi('r0', 0); a.bc('eq', 'desenha1')
@@ -318,10 +359,11 @@ def codigo(var, acha2, tipode):
     a.label('rebate')                                                                                       # recuo macio depois do golpe
     a.ldr_lit('r0', 0x120); a.lb('r1', LADO); a.cmpi('r1', 0); a.bc('ne', 'reb1'); a.neg('r0', 'r0'); a.label('reb1'); a.str_i('r0', 'r6', VX)
     a.ldr_lit('r0', 0xC0); a.neg('r0', 'r0'); a.str_i('r0', 'r6', VY); a.bx('lr')
-    # lugar(): r0, r1 = atrás e acima do Kirby, subindo e descendo devagar. Só muda de lado se ele ficou virado 18 quadros
+    # lugar(): r0, r1 = atrás e acima do Kirby, subindo e descendo devagar. Só muda de lado se ele ficou virado 40 quadros (dá tempo de aspirá-la)
     a.label('lugar')
     a.ldr_i('r2', 'r4', 8); a.mov('r3', 1); a.alu('and_', 'r2', 'r3'); a.lb('r0', LADOK); a.mov('r1', 0); a.alu('cmp', 'r0', 'r2'); a.bc('eq', 'lconta')
-    a.lb('r1', VIROU); a.addi('r1', 1); a.cmpi('r1', 18); a.bc('lo', 'lconta'); a.mov('r1', 0); a.sb('r2', LADOK)
+    a.lb('r1', VIROU); a.addi('r1', 1); a.cmpi('r1', 40); a.bc('lo', 'lconta'); a.mov('r3', 0xD4); a.ldrh_r('r3', 'r4', 'r3'); a.cmpi('r3', 0x1A); a.bc('eq', 'lespera'); a.cmpi('r3', 0x1B); a.bc('eq', 'lespera'); a.mov('r1', 0); a.sb('r2', LADOK); a.b('lconta')
+    a.label('lespera'); a.mov('r1', 40)
     a.label('lconta'); a.sb('r1', VIROU); a.lb('r2', LADOK); a.sb('r2', LADO)
     a.lb('r3', REL); a.lsl('r3', 'r3', 25); a.lsr('r3', 'r3', 25); a.cmpi('r3', 64); a.bc('lo', 'sobe'); a.mov('r0', 127); a.sub_r('r3', 'r0', 'r3')
     a.label('sobe'); a.lsl('r3', 'r3', 4)                                                                    # 0..4 pixels, 2 segundos ida e volta
@@ -411,13 +453,13 @@ def codigo(var, acha2, tipode):
     a.movh('r8', 'r0'); a.movh('r1', 'r6'); a.addi('r1', BALAS); a.add_r('r1', 'r1', 'r0'); a.push(['r1'])
     a.ldrb_i('r0', 'r1', 4); a.cmpi('r0', 0); a.bc('eq', 'vprox'); a.subi('r0', 1); a.strb_i('r0', 'r1', 4)
     a.ldrh_i('r0', 'r1', 0); a.addi('r0', 3); a.ldrb_i('r2', 'r1', 5); a.cmpi('r2', 0); a.bc('eq', 'vdir'); a.subi('r0', 6); a.label('vdir'); a.strh_i('r0', 'r1', 0)
-    a.ldrh_i('r1', 'r1', 2); a.lsr('r0', 'r0', 4); a.lsr('r1', 'r1', 4); a.bl('bloco'); a.cmpi('r0', 1); a.bc('eq', 'vsome'); a.cmpi('r0', 2); a.bc('eq', 'vsome')
+    a.bl('rastro'); a.h(0x9900); a.ldrh_i('r0', 'r1', 0); a.ldrh_i('r1', 'r1', 2); a.lsr('r0', 'r0', 4); a.lsr('r1', 'r1', 4); a.bl('bloco'); a.cmpi('r0', 1); a.bc('eq', 'vsome'); a.cmpi('r0', 2); a.bc('eq', 'vsome')
     a.bl('lista'); a.movh('r2', 'r0'); a.mov('r3', 32)
     a.label('vobj')
     a.ldr_i('r7', 'r2', 0); a.cmpi('r7', 0); a.bc('eq', 'vprox'); a.push(['r2', 'r3']); a.bl('vivo'); a.bc('eq', 'vseg')
     a.h(0x9A02); a.ldrh_i('r0', 'r2', 0); a.lsl('r0', 'r0', 8); a.ldrh_i('r1', 'r2', 2); a.lsl('r1', 'r1', 8); a.mov('r2', 6); a.mov('r3', 5); a.bl('caixa'); a.cmpi('r0', 0); a.bc('eq', 'vseg')   # ldr r2, [sp, #8] = a bala
     a.pop(['r2', 'r3']); a.h(0x9A00)                                                                        # ldr r2, [sp]
-    a.mov('r0', 0); a.strb_i('r0', 'r2', 4); a.mov('r0', 1); a.bl('golpe'); a.b('vprox')
+    a.mov('r0', 0); a.strb_i('r0', 'r2', 4); a.bl('elem'); a.mov('r0', 1); a.bl('golpe'); a.b('vprox')
     a.label('vseg'); a.pop(['r2', 'r3']); a.addi('r2', 4); a.subi('r3', 1); a.bc('ne', 'vobj'); a.b('vprox')
     a.label('vsome'); a.h(0x9900); a.mov('r0', 0); a.strb_i('r0', 'r1', 4)                                    # ldr r1, [sp]
     a.label('vprox')
@@ -427,20 +469,140 @@ def codigo(var, acha2, tipode):
 
     # ===== golpe(r0 = poder): o tiro do Laser, invisível, nasce no meio do alvo r7 e dura 4 quadros (aponta.varre) =====
     a.label('golpe')
-    a.push(['r5', 'r6'], lr=True); a.movh('r6', 'r0')
+    a.push(['r5', 'r6'], lr=True); a.push(['r1']); a.bl('prepara'); a.pop(['r5']); a.cmpi('r0', 0); a.bc('eq', 'gfim'); a.movh('r6', 'r0'); a.push(['r5'])
     a.movh('r0', 'r4'); a.chama(LASER)
     a.ldr_lit('r0', NUM_TASKS); a.ldrb_i('r0', 'r0', 0); a.subi('r0', 1); a.lsl('r0', 'r0', 2); a.ldr_lit('r1', TASK_PTRS); a.ldr_r('r0', 'r1', 'r0')
     a.ldrh_i('r1', 'r0', 6); a.ldrh_i('r0', 'r0', 0x12); a.mov('r2', 0x10); a.alu('tst', 'r0', 'r2'); a.bc('ne', 'gew'); a.mov('r0', 3); a.b('gsoma')
     a.label('gew'); a.lsl('r1', 'r1', 2); a.mov('r0', 2)
-    a.label('gsoma'); a.lsl('r0', 'r0', 24); a.add_r('r5', 'r0', 'r1')
+    a.label('gsoma'); a.lsl('r0', 'r0', 24); a.add_r('r5', 'r0', 'r1'); a.pop(['r2'])
     a.ldrb_i('r0', 'r5', 0); a.cmpi('r0', 2); a.bc('ne', 'gfim'); a.ldr_i('r0', 'r5', 0x70); a.alu('cmp', 'r0', 'r4'); a.bc('ne', 'gfim')
-    a.mov('r1', 0x63); a.strb_r('r6', 'r5', 'r1'); a.ldr_lit('r0', 0x20001007); a.str_i('r0', 'r5', 0x68)       # pancada, força máxima
+    a.mov('r1', 0x63); a.strb_r('r6', 'r5', 'r1'); a.ldr_lit('r0', 0x20001007)                                 # pancada, força máxima
+    for k in (GELO, FOGO, CHOQUE): z = novo(); a.cmpi('r2', k); a.bc('ne', z); a.ldr_lit('r0', TIPO68[k]); a.label(z)
+    a.str_i('r0', 'r5', 0x68)
     a.movh('r1', 'r5'); a.addi('r1', 0x78); a.ldr_lit('r0', 'varre'); a.str_i('r0', 'r1', 0); a.ldr_lit('r0', 'acerta'); a.str_i('r0', 'r1', 4); a.ldr_lit('r0', 'bate'); a.str_i('r0', 'r1', 8); a.mov('r0', 0); a.str_i('r0', 'r1', 12)
     a.bl('centro')
     a.str_i('r0', 'r5', 0x40); a.str_i('r0', 'r5', 0x48); a.str_i('r1', 'r5', 0x44); a.str_i('r1', 'r5', 0x4C)
     a.mov('r0', 0); a.str_i('r0', 'r5', 0x50); a.mov('r0', 1); a.mov('r1', 0x8A); a.strb_r('r0', 'r5', 'r1')
     a.ldr_i('r0', 'r5', 8); a.lsl('r0', 'r0', 1); a.lsr('r0', 'r0', 1); a.ldr_lit('r1', 0x500); a.alu('orr', 'r0', 'r1'); a.str_i('r0', 'r5', 8)
     a.label('gfim'); a.pop(['r5', 'r6']); a.pop(['r0']); a.bx('r0')
+    a.pool()
+
+    # ===== efeitos no inimigo comum: nenhum golpe dela mata de primeira =====
+    # elem() -> r1 = tipo das balas desta rajada
+    a.label('elem'); a.movh('r1', 'r6'); a.addi('r1', FICHA); a.ldrb_i('r1', 'r1', F_ELEM); a.bx('lr')
+    # rastro(): faíscas do tipo da bala r8 enquanto ela voa
+    a.label('rastro')
+    a.push(['r7'], lr=True); a.h(0x9F02)                                                                    # ldr r7, [sp, #8] = a bala
+    a.ldrb_i('r0', 'r7', 4); a.mov('r1', 7); a.alu('and_', 'r0', 'r1'); a.bc('ne', 'rfora'); a.bl('elem')
+    for k, (an, va) in RASTRO.items(): z = novo(); a.cmpi('r1', k); a.bc('ne', z); a.ldr_lit('r2', an); a.mov('r3', va); a.b('rfaz'); a.label(z)
+    a.b('rfora')
+    a.label('rfaz'); a.push(['r7']); a.movh('r0', 'r4'); a.mov('r1', 0); a.ldr_lit('r7', EFEITO | 1); a.bl('via7'); a.pop(['r7']); a.cmpi('r0', 0); a.bc('eq', 'rfora')
+    a.ldrh_i('r1', 'r7', 0); a.lsl('r1', 'r1', 8); a.str_i('r1', 'r0', 0x34); a.ldrh_i('r1', 'r7', 2); a.lsl('r1', 'r1', 8); a.str_i('r1', 'r0', 0x38)
+    a.label('rfora'); a.pop(['r7']); a.pop(['r0']); a.bx('r0')
+    # prepara(r0 = poder, r1 = tipo, r6 = estado) -> r0 = poder, ou 0 = não precisa do golpe. Só mexe em inimigo comum: ele leva o golpe com
+    # 100 de vida (assim o jogo faz a reação de quem sobrevive) e a ficha devolve a vida certa, nunca menos que 1. Morre só se já estava
+    # com 1, já tinha apanhado dela e o golpe não é bala
+    a.label('prepara')
+    a.push(['r5'], lr=True)
+    a.push(['r0', 'r1']); a.movh('r5', 'r6'); a.addi('r5', FICHA)
+    a.mov('r0', 0x82); a.ldrb_r('r0', 'r7', 'r0'); a.cmpi('r0', 0x37); a.far('hi', 'pnormal')
+    a.ldrb_i('r0', 'r5', F_FASE); a.cmpi('r0', 1); a.bc('eq', 'pnormal')                                     # o golpe anterior ainda está chegando
+    a.cmpi('r0', 0); a.bc('eq', 'plivre'); a.ldr_i('r0', 'r5', F_ALVO); a.alu('cmp', 'r0', 'r7'); a.bc('ne', 'plarga')
+    a.h(0x9801); a.cmpi('r0', CHOQUE); a.bc('hi', 'plarga')                                                 # r0 = tipo. Bala em quem já está sob efeito: só renova
+    a.strb_i('r0', 'r5', F_TIPO); a.mov('r1', 0); a.strb_i('r1', 'r5', F_T); a.bl('visual'); a.pop(['r0', 'r1']); a.mov('r0', 0); a.b('pfimp')
+    a.label('plarga'); a.bl('larga_ef')
+    a.label('plivre')
+    a.mov('r2', 0x80); a.ldrsh('r0', 'r7', 'r2'); a.cmpi('r0', 90); a.bc('ge', 'pnormal')                     # a mão do outro jogador está batendo agora
+    a.strh_i('r0', 'r5', F_VIDA); a.cmpi('r0', 1); a.bc('ne', 'ppoupa'); a.ldr_i('r1', 'r5', F_BATIDO); a.alu('cmp', 'r1', 'r7'); a.bc('ne', 'ppoupa'); a.h(0x9801); a.cmpi('r0', TONTO); a.bc('hs', 'pnormal')
+    a.label('ppoupa')
+    a.mov('r0', 100); a.strh_r('r0', 'r7', 'r2'); a.str_i('r7', 'r5', F_ALVO); a.str_i('r7', 'r5', F_BATIDO)
+    a.push(['r5']); a.mov('r5', 0x56); a.ldrb_r('r5', 'r4', 'r5'); a.bl('lista'); a.pop(['r5']); a.str_i('r0', 'r5', F_LISTA)
+    a.h(0x9801); a.strb_i('r0', 'r5', F_TIPO); a.h(0x9800); a.strb_i('r0', 'r5', F_PODER); a.mov('r0', 1); a.strb_i('r0', 'r5', F_FASE); a.mov('r0', 0); a.strb_i('r0', 'r5', F_T)
+    a.label('pnormal'); a.pop(['r0', 'r1'])
+    a.label('pfimp'); a.pop(['r5']); a.pop(['r1']); a.bx('r1')
+    a.pool()
+    # visual(r7 = alvo, r5 = ficha): gelo, chama, faísca ou estrelinha saindo dele
+    a.label('visual')
+    a.push([], lr=True); a.ldrb_i('r1', 'r5', F_TIPO); a.movh('r0', 'r7')
+    for k, fn in VISUAL.items(): z = novo(); a.cmpi('r1', k); a.bc('ne', z); a.chama(fn); a.b('visfim'); a.label(z)
+    a.cmpi('r1', TONTO); a.bc('ne', 'visfim'); a.mov('r1', 0); a.ldr_lit('r2', 0x2A3); a.mov('r3', 0); a.push(['r7']); a.ldr_lit('r7', EFEITO | 1); a.bl('via7'); a.pop(['r7']); a.cmpi('r0', 0); a.bc('eq', 'visfim')
+    a.ldr_i('r1', 'r0', 0x38); a.ldr_lit('r2', 14 << 8); a.sub_r('r1', 'r1', 'r2'); a.str_i('r1', 'r0', 0x38)
+    a.label('visfim'); a.pop(['r0']); a.bx('r0')
+    # tira(r7, r5): devolve cor, animação e contato. larga_ef(r5): encerra o efeito de onde estiver
+    a.label('tira')
+    a.movh('r1', 'r7'); a.addi('r1', 0x20); a.ldrb_i('r0', 'r5', F_COR); a.strb_i('r0', 'r1', 0xF); a.mov('r0', 0x10); a.strb_i('r0', 'r1', 0xC)
+    a.mov('r1', 0x68); a.ldr_r('r0', 'r7', 'r1'); a.ldrh_i('r2', 'r5', F_CONTATO); a.alu('orr', 'r0', 'r2'); a.str_r('r0', 'r7', 'r1'); a.bx('lr')
+    a.label('larga_ef')
+    a.push(['r7'], lr=True); a.ldrb_i('r0', 'r5', F_FASE); a.cmpi('r0', 3); a.bc('ne', 'lzera'); a.ldr_i('r7', 'r5', F_ALVO); a.bl('noseu'); a.bc('eq', 'lzera')
+    a.mov('r2', 0x78); a.ldr_r('r0', 'r7', 'r2'); a.ldr_lit('r1', 'nulo'); a.alu('cmp', 'r0', 'r1'); a.bc('ne', 'lcor'); a.ldr_i('r0', 'r5', F_ROTINA); a.str_r('r0', 'r7', 'r2'); a.mov('r0', 0); a.str_i('r0', 'r7', 0x50)
+    a.label('lcor'); a.bl('tira')
+    a.label('lzera'); a.mov('r0', 0); a.strb_i('r0', 'r5', F_FASE); a.pop(['r7']); a.pop(['r0']); a.bx('r0')
+    a.label('veloc')                                                                                        # r0 = velocidade lateral; quem cai continua caindo, quem voa fica parado no ar
+    a.movh('r1', 'r7'); a.addi('r1', 0x40); a.strh_i('r0', 'r1', 0x10); a.ldr_i('r2', 'r7', 8); a.lsr('r2', 'r2', 6); a.bc('hs', 'vcai'); a.mov('r2', 0); a.strh_i('r2', 'r1', 0x12); a.label('vcai'); a.bx('lr')
+    # noseu(r7) -> eq = o inimigo não está mais na lista da sala dele (o ponteiro não vale mais)
+    a.label('noseu')
+    a.ldr_i('r0', 'r5', F_LISTA); a.mov('r2', 32)
+    a.label('nlista'); a.ldr_i('r1', 'r0', 0); a.cmpi('r1', 0); a.bc('eq', 'nfora'); a.alu('cmp', 'r1', 'r7'); a.bc('eq', 'nachou'); a.addi('r0', 4); a.subi('r2', 1); a.bc('ne', 'nlista')
+    a.label('nfora'); a.mov('r0', 0); a.cmpi('r0', 0); a.bx('lr')
+    a.label('nachou'); a.ldrb_i('r0', 'r7', 0); a.cmpi('r0', 1); a.bc('ne', 'nfora'); a.mov('r0', 1); a.cmpi('r0', 0); a.bx('lr')
+    a.label('nulo'); a.bx('lr')                                                                             # rotina do inimigo sob efeito: não pensa, não ataca
+    a.pool()
+    # ficha(r6 = estado): todo quadro. fase 1 = golpe chegando; 2 = reação do jogo; 3 = sob efeito
+    a.label('ficha')
+    a.push(['r4', 'r5', 'r7'], lr=True); a.movh('r5', 'r6'); a.addi('r5', FICHA)
+    a.ldrb_i('r4', 'r5', F_FASE); a.cmpi('r4', 0); a.far('eq', 'ffim')
+    a.ldr_i('r7', 'r5', F_ALVO); a.bl('noseu'); a.far('eq', 'fzera')
+    a.ldrb_i('r3', 'r5', F_T); a.addi('r3', 1); a.strb_i('r3', 'r5', F_T)
+    a.cmpi('r4', 2); a.bc('eq', 'fase2'); a.far('hi', 'fase3')
+    # fase 1
+    a.mov('r2', 0x80); a.ldrsh('r0', 'r7', 'r2'); a.cmpi('r0', 0); a.far('le', 'fzera'); a.cmpi('r0', 100); a.bc('ne', 'fchegou')
+    a.cmpi('r3', 8); a.far('lo', 'ffim'); a.ldrh_i('r0', 'r5', F_VIDA); a.strh_r('r0', 'r7', 'r2'); a.b('fzera1')      # não acertou
+    a.label('fchegou'); a.mov('r1', 100); a.sub_r('r1', 'r1', 'r0'); a.ldrh_i('r0', 'r5', F_VIDA); a.sub_r('r0', 'r0', 'r1'); a.cmpi('r0', 1); a.bc('ge', 'fvida'); a.mov('r0', 1)
+    a.label('fvida'); a.strh_r('r0', 'r7', 'r2'); a.mov('r0', 2); a.strb_i('r0', 'r5', F_FASE); a.mov('r0', 0); a.strb_i('r0', 'r5', F_T); a.b('ffim1')
+    a.label('fzera1'); a.b('fzera')
+    a.label('ffim1'); a.b('ffim')
+    # fase 2: espera o jogo terminar a reação, e só então segura o inimigo
+    a.label('fase2')
+    a.cmpi('r3', 100); a.bc('hi', 'fzera1'); a.mov('r2', 0x80); a.ldrsh('r0', 'r7', 'r2'); a.cmpi('r0', 0); a.bc('le', 'fzera1')
+    a.ldr_i('r0', 'r7', 8); a.ldr_lit('r1', 0x01001200); a.alu('tst', 'r0', 'r1'); a.bc('ne', 'ffim1')
+    a.mov('r2', 0x78); a.ldr_r('r0', 'r7', 'r2')
+    for fn in MACHUCADO: a.ldr_lit('r1', fn | 1); a.alu('cmp', 'r0', 'r1'); a.bc('eq', 'ffim1')
+    a.ldrb_i('r1', 'r5', F_TIPO); a.cmpi('r1', 0); a.bc('eq', 'fzera1'); a.ldr_lit('r1', 'nulo'); a.alu('cmp', 'r0', 'r1'); a.bc('eq', 'fzera1')   # já preso pela outra mão
+    a.str_i('r0', 'r5', F_ROTINA); a.str_r('r1', 'r7', 'r2')
+    a.movh('r1', 'r7'); a.addi('r1', 0x20); a.ldrb_i('r0', 'r1', 0xF); a.strb_i('r0', 'r5', F_COR)
+    a.mov('r1', 0x68); a.ldr_r('r0', 'r7', 'r1'); a.mov('r2', 7); a.movh('r3', 'r0'); a.alu('and_', 'r3', 'r2'); a.strh_i('r3', 'r5', F_CONTATO); a.alu('bic', 'r0', 'r2'); a.str_r('r0', 'r7', 'r1')   # preso não machuca ninguém
+    a.mov('r0', 3); a.strb_i('r0', 'r5', F_FASE); a.mov('r0', 0); a.strb_i('r0', 'r5', F_T); a.b('ffim2')
+    a.label('ffim2'); a.b('ffim')
+    a.pool()
+    # fase 3
+    a.label('fase3')
+    a.mov('r2', 0x78); a.ldr_r('r0', 'r7', 'r2'); a.ldr_lit('r1', 'nulo'); a.alu('cmp', 'r0', 'r1'); a.bc('eq', 'fpreso')
+    a.bl('tira'); a.b('fzera2')                                                                             # levou outro golpe ou está sendo aspirado: o jogo cuida dele
+    a.label('fpreso')
+    a.ldrb_i('r4', 'r5', F_TIPO)
+    for k, d in DURA.items(): z = novo(); a.cmpi('r4', k); a.bc('ne', z); a.cmpi('r3', d); a.far('hs', 'facaba'); a.label(z)
+    a.cmpi('r4', EMPURRA); a.bc('eq', 'fempurra')
+    a.cmpi('r3', 1); a.bc('eq', 'fvis'); a.mov('r0', 15); a.alu('tst', 'r3', 'r0'); a.bc('ne', 'fsemvis')
+    a.label('fvis'); a.push(['r3']); a.bl('visual'); a.pop(['r3'])
+    a.label('fsemvis')
+    a.movh('r1', 'r7'); a.addi('r1', 0x20); a.ldrb_i('r2', 'r5', F_COR); a.mov('r0', 0)                       # r0 = velocidade, r2 = cor
+    a.cmpi('r4', TONTO); a.bc('eq', 'fvel'); a.cmpi('r4', FOGO); a.bc('eq', 'ffogo')
+    a.strb_i('r0', 'r1', 0xC)                                                                               # gelo e choque: o desenho para
+    a.cmpi('r4', CHOQUE); a.bc('eq', 'fchoque')
+    a.cmpi('r3', DURA[GELO] - 36); a.bc('lo', 'fvel'); a.lsr('r4', 'r3', 3); a.bc('lo', 'fvel')                # gelo derretendo: pisca
+    a.mov('r2', 15); a.b('fvel')
+    a.label('fchoque'); a.mov('r0', 0x80); a.lsr('r4', 'r3', 2); a.bc('lo', 'fch1'); a.neg('r0', 'r0'); a.label('fch1'); a.lsr('r4', 'r3', 4); a.bc('lo', 'fvel'); a.mov('r2', 15); a.b('fvel')
+    a.label('ffogo')                                                                                        # quem anda no chão corre de um lado para o outro
+    a.mov('r4', 0x62); a.ldrb_r('r4', 'r7', 'r4'); a.lsr('r4', 'r4', 3); a.bc('lo', 'fvel'); a.ldr_i('r4', 'r7', 8); a.lsr('r4', 'r4', 1); a.lsl('r4', 'r4', 1); a.mov('r0', 0x90); a.lsl('r0', 'r0', 1)
+    a.push(['r1']); a.lsr('r1', 'r3', 6); a.pop(['r1']); a.bc('lo', 'ffdir'); a.neg('r0', 'r0'); a.addi('r4', 1); a.label('ffdir'); a.str_i('r4', 'r7', 8)
+    a.label('fvel'); a.strb_i('r2', 'r1', 0xF); a.bl('veloc'); a.b('ffim')
+    a.label('fempurra')                                                                                     # soco: escorrega para longe da mão, freando
+    a.mov('r0', DURA[EMPURRA]); a.sub_r('r0', 'r0', 'r3'); a.lsl('r0', 'r0', 5); a.mov('r1', LADOG); a.ldrb_r('r1', 'r6', 'r1'); a.cmpi('r1', 0); a.bc('eq', 'fedir'); a.neg('r0', 'r0'); a.label('fedir'); a.bl('veloc'); a.b('ffim')
+    a.label('facaba'); a.bl('larga_ef'); a.b('ffim')
+    a.label('fzera2'); a.b('fzera')
+    a.label('fzera'); a.mov('r0', 0); a.strb_i('r0', 'r5', F_FASE)
+    a.label('ffim'); a.pop(['r4', 'r5', 'r7']); a.pop(['r0']); a.bx('r0')
+    a.pool()
     # som(r0): só para quem está na sala
     a.label('som')
     a.push(['r0'], lr=True); a.ldr_lit('r0', LOCAL); a.ldrb_i('r0', 'r0', 0); a.ldr_lit('r1', 0x1A8); a.alu('mul', 'r0', 'r1'); a.ldr_lit('r1', KIRBYS + 0x60); a.ldrh_r('r1', 'r1', 'r0'); a.mov('r2', 0x60); a.ldrh_r('r2', 'r4', 'r2'); a.pop(['r0'])
@@ -469,5 +631,6 @@ def monta(var, onde_guia, onde_aponta):
     finally: guia.LONGE = velho
     for i, it in enumerate(a.items):
         if it[0] == 'word' and it[1] in ('varre', 'acerta', 'bate'): a.items[i] = ('word', onde_aponta[it[1]] | 1)
+        if it == ('word', 'nulo'): a.items[i] = ('word', a.labels['nulo'] | 1)
     b = a.build(); assert len(b) <= LIMITE - CODIGO, hex(len(b))
     return b

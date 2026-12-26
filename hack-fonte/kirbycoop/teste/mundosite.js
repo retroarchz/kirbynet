@@ -28,7 +28,7 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
   for (let i = 0; i < 2; i++) {
     const sv = save(nomes[i]), W = comMK(await abre(1, [sv])), s = W.s;
     const a = { W, s, sv, avisos: [] };
-    for (const [e, k] of [[400, 'START'], [200, 'A'], [200, 'A'], [200, 'A'], [200, 'A'], [300, 'A'], [300, 'A']]) { for (let j = 0; j < e + 6; j++) { const m = W.ram(0); if (m && process.env.TINTA_B && i === 1) { m.w16(0x0203ADE0, +process.env.TINTA_B); m.w8(0x0203AD1C, +process.env.TINTA_B); } if (m && process.env.MK) { m.w8(0x0203F9F0, 4); if (i === 0 || process.env.MK === '2') m.w16(0x0203ADE0, 7); } W.step([j < e ? '' : k]); } }
+    for (const [e, k] of [[400, 'START'], [200, 'A'], [200, 'A'], [200, 'A'], [200, 'A'], [300, 'A'], [300, 'A']]) { for (let j = 0; j < e + 6; j++) { const m = W.ram(0); if (m && process.env.TINTA_B && i === 1) { m.w16(0x0203ADE0, +process.env.TINTA_B); m.w8(0x0203AD1C, +process.env.TINTA_B); } if (m && process.env.TINTA_A && i === 0) { m.w16(0x0203ADE0, +process.env.TINTA_A); m.w8(0x0203AD1C, +process.env.TINTA_A); } if (m && process.env.MK) { m.w8(0x0203F9F0, 4); if (i === 0 && !process.env.TINTA_A || process.env.MK === '2') m.w16(0x0203ADE0, 7); } W.step([j < e ? '' : k]); } }
     W.play([[600 + i * 77, '']]);
     a.km = KM.create({ motor: s, me: i, saveInicial: sv, prio: () => [1, 8], novo: async (s0) => { const w = comMK(await abre(1, [s0])); a.mundo = w; return w.s; },
       send: (b) => fila.push({ em: tick + ATRASO + Math.floor(rnd() * (VAR + 1)), para: 1 - i, b: b.slice() }), aviso: (t) => { a.avisos.push(t); console.log('tick', tick, 'aparelho', 'AB'[i], ':', t); } });
@@ -117,15 +117,18 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
     process.exit(0);
   }
   if (process.env.MAO) {   // tecla V: a mini Master Hand do convidado preto (TINTA_B=5) procura e bate; as duas cópias têm de concordar
-    const SM = 0x0203CD00 + 0xA0, LM = 0x0203FFF4, mem = [new Map(), new Map()], evs = new Set(); let hits = 0, hp0 = {};
+    const SM = 0x0203CD00 + 0xC0, LM = 0x0203FFF4, mem = [new Map(), new Map()], evs = new Set(), habs = new Set(), efs = new Set(), DEV = process.env.MAO === 'devora', MV = process.env.MAO === 'duas'; let virado = 0, hits = 0, hp0 = {};
     for (let t = 0; t < 1500; t++) {
-      await roda([t > 700 && t < 900 ? 'L' : '', (t >= 20 && t < 26) || (t >= 1300 && t < 1306) ? 'MAO' : t < 90 ? '' : t < 1200 ? ((t / 300 | 0) % 2 ? (t % 40 < 8 ? 'L|A' : 'L') : (t % 40 < 8 ? 'R|A' : 'R')) : '']);
-      [ap[0].s.ram(0), motorB().ram(0)].forEach((m, i) => { let h = ''; for (let k = 0; k < 44; k += 4) h += m.r32(SM + k).toString(16) + ','; h += m.r8(LM + 1); mem[i].set(m.r32(0x0203F9E0), h); if (!i) { evs.add(m.r8(SM)); for (const [a, o] of require(__dirname + '/../../../kirbycoop.js').objs(m)) if (o.tipo <= 0x52) { if (hp0[a] > o.hp) hits++; hp0[a] = o.hp; } } });
+      const olha = () => motorB().ram(0).r32(0x02020EE0 + 0x1A8 + 8) & 1; if (DEV && t === 140) virado = olha();
+      if (DEV && t >= 90) await roda(['', t < 140 ? '' : t < 144 ? (virado ? 'R' : 'L') : t < 148 ? '' : t < 200 ? 'B' : t < 230 ? '' : t < 238 ? 'D' : t < 300 ? '' : t < 306 ? 'A' : '']);
+      else await roda([MV && t >= 20 && t < 26 ? 'MAO' : MV && t >= 90 && t < 1200 ? ((t / 300 | 0) % 2 ? (t % 40 < 8 ? 'L|A' : 'L') : (t % 40 < 8 ? 'R|A' : 'R')) : t > 700 && t < 900 ? 'L' : '', (t >= 20 && t < 26) || (t >= 1300 && t < 1306) ? 'MAO' : t < 90 ? '' : t < 1200 ? ((t / 300 | 0) % 2 ? (t % 40 < 8 ? 'L|A' : 'L') : (t % 40 < 8 ? 'R|A' : 'R')) : '']);
+      [ap[0].s.ram(0), motorB().ram(0)].forEach((m, i) => { let h = ''; for (let k = 0; k < 44; k += 4) h += m.r32(SM + k).toString(16) + ','; for (let k = 0xA0; k < 0xBC; k += 4) h += m.r32(SM + k).toString(16) + ','; for (let k = 0xA0; k < 0xBC; k += 4) h += m.r32(SM - 0xC0 + k).toString(16) + ','; h += m.r8(LM + 1) + ' hab ' + m.r8(0x02020EE0 + 0x1A8 + 0x103) + ' boca ' + m.r8(0x02020EE0 + 0x1A8 + 0xDD); for (const [a, o] of require(__dirname + '/../../../kirbycoop.js').objs(m)) if (o.tipo <= 0x52) h += ' ' + [a, m.r32(a + 0x40), m.r32(a + 0x44), m.r16(a + 0x80), m.r32(a + 0x78)].map(x => x.toString(16)).join('/'); habs.add(i + ':' + m.r8(0x02020EE0 + 0x1A8 + 0x103)); efs.add(m.r8(SM + 0xB4) + '/' + m.r8(SM + 0xB5)); mem[i].set(m.r32(0x0203F9E0), h); if (!i) { evs.add(m.r8(SM)); for (const [a, o] of require(__dirname + '/../../../kirbycoop.js').objs(m)) if (o.tipo <= 0x52) { if (hp0[a] > o.hp) hits++; hp0[a] = o.hp; } } });
       if ([80, 400, 800].includes(t)) { ap[0].W.shot('maoA' + t + '.png'); ap[1].mundo.shot('maoB' + t + '.png'); }
       if ([60, 1290, 1400].includes(t)) console.log(t, 'chamada no host', ap[0].s.ram(0).r8(LM), ap[0].s.ram(0).r8(LM + 1), '| no convidado', motorB().ram(0).r8(LM), motorB().ram(0).r8(LM + 1));
     }
     let n = 0, d = 0, e = 0; for (const [q, a] of mem[0]) if (mem[1].has(q)) { n++; if (mem[1].get(q) !== a) { d++; if (d < 3) console.log('mão diferente', q, a, mem[1].get(q)); } }
     for (const [q, a] of fotos[0]) if (fotos[1].has(q) && fotos[1].get(q) !== a) e++;
+    console.log('habilidades do convidado vistas (tela:hab)', [...habs].join(' '), '| efeitos', [...efs].join(' '));
     console.log('estados da mão', [...evs].join(), '| inimigos atingidos', hits, '| quadros da mão comparados', n, 'diferentes', d, '| Kirbys diferentes', e, '| pedidos de nova cópia', ap.map(z => z.km.medidas().desencontros).join());
     process.exit(0);
   }
@@ -205,7 +208,7 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
     const ha = ap[0].s.ram(0); salas[0].add(ha.r16(K0 + 0x60)); salas[1].add(motorB().ram(0).r16(K0 + KSZ + 0x60));
     if (ha.r16(K0 + 0x60) !== ha.r16(K0 + KSZ + 0x60)) separados++;
     if (t % 600 === 599) { const md = ap.map(z => z.km.medidas()); desencontros += md[0].desencontros + md[1].desencontros; copias += md[0].copias; }
-    if (process.env.MAOSALA && t % 300 === 299) { const le = (g) => [g.r16(k + 0x60), g.r16(0x0203CDA0 + 40), g.r8(0x0203CDA0 + 30), g.r8(0x0203CDA0 + 43), g.r8(0x0203CDA0 + 2), s32(g, 0x0203CDA8) - s32(g, k + 0x40) >> 8, s32(g, 0x0203CDAC) - s32(g, k + 0x44) >> 8].join(' '); console.log(t, 'sala do Kirby / da mão, ativa, vídeo, vida, dx, dy | host', le(ap[0].s.ram(0)), '| convidado', le(motorB().ram(0))); }
+    if (process.env.MAOSALA && t % 300 === 299) { const le = (g) => [g.r16(k + 0x60), g.r16(0x0203CDC0 + 40), g.r8(0x0203CDC0 + 30), g.r8(0x0203CDC0 + 43), g.r8(0x0203CDC0 + 2), s32(g, 0x0203CDC8) - s32(g, k + 0x40) >> 8, s32(g, 0x0203CDCC) - s32(g, k + 0x44) >> 8].join(' '); console.log(t, 'sala do Kirby / da mão, ativa, vídeo, vida, dx, dy | host', le(ap[0].s.ram(0)), '| convidado', le(motorB().ram(0))); }
     if (t === Q - 1) { ap[0].W.shot('msA.png'); ap[1].mundo.shot('msB.png'); }
   }
   let comuns = 0, dif = 0;
