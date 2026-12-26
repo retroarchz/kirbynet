@@ -135,3 +135,20 @@ menu pesado (921 desenhos) 10-15 -> 17; filme 14 -> ~26 (o filme e de 30). Falta
 - `espera_ff.py INI ATE`: em que cada thread ESPERA (relogio de parede), do perfil do `perfilff.js`. Foi o que achou a trava.
 - Passagem titulo -> menu (921 desenhos): 34 com a maquina solta, 17 presa. Video do logo: 3-6 por uns 8 s (spu_aotc_133), proximo alvo.
 - Desligar borrao/desfoque/sombras na 1.00: classes CFxMotionBlur, CFxDepthOfField, CFxShadowMap, CFxReflectionMap no EBOOT.
+
+### 26/12 à tarde: vídeos lisos e começo sem travar (NA BATERIA, 35%)
+
+Antes -> depois no Firefox: começo 2-6 -> 33-37; vídeo do logo 8 -> 60; filme da história 26-33 -> ~56-60; título ~38-41 (bateria); aviso de save (~800 desenhos) 14-24.
+
+- Filmes: `filmes.py` converte os 28 .sfd para H.264 (`disco/.../FILMES`, fora do Git) + .sfd leve (mesmo som, imagem quase vazia). O navegador
+  decodifica na placa (`Module.filmeWeb` em pre_sonic.js) e `filme_web.cpp` troca a imagem na textura. Sem WebCodecs usa o original.
+- `sub_00C3F2C8` (CMovieDisplayer) dormia ~120 ms por quadro na conversão de cores em SPU: `sonic_quadro_filme` pula e carimba o número do quadro.
+  ATENÇÃO: a chamada foi posta À MÃO em `generated/ppu_204.cpp` (0xC3F340); se traduzir de novo, repor:
+  `if (!sonic_quadro_filme(c)) sub_00A63468(c);`
+- Shaders: o Firefox compila cada um PARADO (GetLinkResult, sem paralelo nem cache). Eram ~15 s no começo, o pior 3,5 s. Agora `translate_fp(..., var)`
+  gera leitura de textura enxuta conforme os registradores (sem sombra/gama/troca de canal quando não usa): ~7x mais rápido. SONIC_SEM_VARIANTE=1 volta;
+  SONIC_MEDE_LINK=1 mede. Banco novo `programas2.bin`; preparo adiantado só em tela de carregamento (`prelink_step`).
+- Aquecer funções (SONIC_AQUECE) não ajuda: desligado. A otimização do Firefox só vem após ~10 milhões de chamadas.
+- `pacote.py` agora também acrescenta arquivos novos do disco; `pasta_jogo.py` refaz o lista.json. `func.py ENDERECO` mostra uma função do jogo.
+- PRÓXIMO (título e menus): num quadro de 33 ms o jogo espera ~18 ms a tarefa 8 (programa de desenho, `spu_aotc_27`, ~1800 comandos por quadro);
+  a placa está folgada. Caminho: reescrever em C++ a leitura de comandos dessa tarefa (47f0 -> 9730 -> dd60 -> 9788). Jogo em si: não medido ainda.
