@@ -383,7 +383,7 @@ def codigo(vcorpo, vraio, vprep, acha):
     a.mov('r1', 0xD4); a.strh_r('r0', 'r4', 'r1')
     a.addi('r5', 1); a.strh_i('r5', 'r4', 4)
     a.cmpi('r5', TIRO + 1); a.bfar('ne', 'sai')
-    # --- sem a coroa: nada de raio; o inimigo comum da frente some ("puft"). O golpe nasce em cima dele, invisível ---
+    # --- sem a coroa: nada de raio; o inimigo comum mais perto na tela some ("puft", busca do guia.py). O golpe nasce em cima dele, invisível ---
     a.mov('r0', 0); a.push(['r0'])
     a.mov('r0', 0x56); a.ldrb_r('r0', 'r4', 'r0'); a.ldr_lit('r1', COROA); a.ldrb_r('r0', 'r1', 'r0'); a.cmpi('r0', 0); a.bc('ne', 'raio')
     a.movh('r0', 'r4'); a.ldr_lit('r3', acha | 1); a.bl('callr3'); a.pop(['r1']); a.push(['r0']); a.cmpi('r0', 0); a.bc('ne', 'raio')

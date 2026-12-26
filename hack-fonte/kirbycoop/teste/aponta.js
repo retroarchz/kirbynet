@@ -32,6 +32,9 @@ if (process.env.FORCA) for (let o = 0xF4A000; o < 0xF4A800; o += 4) if (rom[o] =
   if (CASO === 'forte' && alvo) m.w16(alvo + 0x80, 900);
   const vida = () => CASO === 'amigo' ? (m.r8(K0 + KSZ + 0x100) << 24 >> 24) : alvo ? (m.r16(alvo + 0x80) << 16 >> 16) : null;
   const v0 = vida(), minha = m.r8(K0 + 0x100), tela = new Uint8Array(153600), fotos = [], log = [], poses = new Set(); let vv = v0, bateu = -1, tiros = 0, tem = false;
+  // TAPA=F0 (ou outro bloco, em hexa): cerca o alvo com esse bloco; ABRE=1 deixa a casa de cima aberta
+  const anel = []; if (process.env.TAPA) { poe(); const N = 0x02023530, L = m.r16(N + 0xBC) >> 4, M = 0x02024ED0 + 1950 * m.r8(N + 0x65E), ax = s32(m, alvo + 0x40) >> 12, ay = s32(m, alvo + 0x44) >> 12;
+    for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) if ((x || y) && !(process.env.ABRE && !x && y < 0)) { const e = M + (ay + y) * L + ax + x; m.w8(e, parseInt(process.env.TAPA, 16)); anel.push(e); } }
   for (let t = 0; t < +(process.env.T || 110); t++) {
     if (bateu < 0 && t % 45 < 40 && !process.env.SOLTO) poe();
     m.w8(C, t < (CASO === 'segura' ? 100 : 4) || (process.env.VEZES && t % 45 < 4) ? 1 : 0); W.step(['']);
@@ -40,6 +43,7 @@ if (process.env.FORCA) for (let o = 0xF4A000; o < 0xF4A800; o += 4) if (rom[o] =
     if (process.env.VEZES && vida() !== vv) { log.push(t + ':' + vida()); vv = vida(); } if (bateu < 0 && vida() !== v0) { bateu = t; log.push(['vida', v0, '->', vida(), 'no quadro', t].join(' ')); }
     if (t < (process.env.VEZES ? 9e9 : 44) && t % (process.env.VEZES ? 15 : 2) === 0) { s.video(0, tela); fotos.push(Buffer.from(tela)); }
   }
+  if (anel.length) console.log('blocos em volta do alvo que ficaram', anel.filter(e => m.r8(e) === parseInt(process.env.TAPA, 16)).length, 'de', anel.length);
   const x0 = s32(m, K0 + 0x40); for (let q = 0; q < 30; q++) W.step([lado > 0 ? 'L' : 'R']);
   console.log(process.env.CHEFE || '', log.join(' | ') || 'vida não mudou', '| poses', [...poses].join(), '| tiros', tiros, '| minha vida', minha, '->', m.r8(K0 + 0x100), '| anda depois', s32(m, K0 + 0x40) !== x0, '| ainda existe', alvo ? viv().some(([a]) => a === alvo) : '-');
   fs.writeFileSync(FORA + '/' + CASO + (process.env.CHEFE || '') + '.bin', Buffer.concat(fotos)); process.exit(0);

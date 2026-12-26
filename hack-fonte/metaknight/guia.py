@@ -15,7 +15,8 @@ REC, REC_T = 0x0203C800, 128        # 8 fichas (2 raios por jogador)
 CONTA = 0x0203CC00
 # invencíveis: nem o raio procura, nem o "puft" pega (Gordo, bomba do Dark Mind, canhão Shotzo)
 INVENCIVEL = (0x06, 0x30, 0x35)
-ALCANCE, ALTURA = 112, 20    # "puft" sem a coroa: até onde na frente e quanto acima/abaixo, em pixels
+SO_BICHO = 40                # ficha + 40 = 1: "puft" (sem a coroa), só inimigo COMUM que está na tela; bloco vira parede
+CAMERA = 0x14                # câmera do jogador no nível, sem o tremor (igual em todos os aparelhos)
 PEDRAS = (0x79, 0x7D, 0x7E, 0x88, 0x89)
 LIM2 = 5                    # se o alvo saiu do lugar, procura de novo só aqui perto
 LIM, FOLGA, VIDA, RASTRO, VEL = 20, 3, 60, 8, 0x800
@@ -180,7 +181,19 @@ def codigo(q):
     a.lsl('r6', 'r6', 8); a.ldr_lit('r0', LISTA); a.add_r('r6', 'r6', 'r0'); a.mov('r7', 0)
     a.label('objeto')
     a.lsl('r0', 'r7', 2); a.ldr_r('r4', 'r6', 'r0'); a.cmpi('r4', 0); a.bfar('eq', 'comeca')
-    a.mov('r0', 0x82); a.ldrb_r('r0', 'r4', 'r0'); a.cmpi('r0', 0x71); a.bc('ne', 'naoporta')
+    a.mov('r0', 0x82); a.ldrb_r('r0', 'r4', 'r0')
+    a.spr('r1', 8); a.addi('r1', SO_BICHO); a.ldrb_i('r1', 'r1', 0); a.cmpi('r1', 0); a.bc('eq', 'todos')
+    a.cmpi('r0', 0x36); a.bc('eq', 'outro0'); a.cmpi('r0', 0x37); a.bc('hi', 'outro0')                                                                     # 0x36 Shadow Kirby, 0x38 em diante subchefes, chefes e objetos
+    a.ldrb_i('r1', 'r4', 0); a.cmpi('r1', 1); a.bc('ne', 'outro0')
+    a.ldr_i('r1', 'r4', 8); a.ldr_lit('r2', 0x1200); a.alu('tst', 'r1', 'r2'); a.bc('ne', 'outro0')
+    a.mov('r3', 0x60); a.spr('r2', 6); a.ldrh_r('r2', 'r2', 'r3'); a.ldrh_r('r1', 'r4', 'r3'); a.alu('cmp', 'r1', 'r2'); a.bc('ne', 'outro0')
+    a.nivel('r2', 'r1')
+    for eixo, cam, tam in ((0x40, CAMERA, 240), (0x44, CAMERA + 4, 160)):
+        a.ldr_i('r1', 'r4', eixo); a.ldr_i('r3', 'r2', cam); a.sub_r('r1', 'r1', 'r3'); a.asr('r1', 'r1', 8); a.cmpi('r1', tam); a.bc('hs', 'outro0')
+    a.b('todos')
+    a.label('outro0'); a.b('outro')
+    a.label('todos')
+    a.cmpi('r0', 0x71); a.bc('ne', 'naoporta')
     a.mov('r0', 0xB4); a.ldrb_r('r0', 'r4', 'r0'); a.mov('r1', 2); a.alu('tst', 'r0', 'r1'); a.bfar('ne', 'outro')
     a.ldr_i('r0', 'r4', 0x44); a.asr('r0', 'r0', 8); a.subi('r0', 8); a.bl('lugar'); a.bc('hs', 'outro1'); a.mov('r1', 0x7E); a.strb_r('r1', 'r3', 'r0')
     a.movh('r1', 'r9'); a.sub_r('r0', 'r0', 'r1'); a.bc('mi', 'outro1'); a.mov('r1', 0x7E); a.strb_r('r1', 'r3', 'r0')
@@ -241,7 +254,8 @@ def codigo(q):
     a.lsl('r2', 'r2', 16); a.alu('orr', 'r1', 'r2'); a.lsr('r0', 'r5', 24); a.addi('r0', 1); a.lsl('r0', 'r0', 24); a.alu('orr', 'r1', 'r0')
     a.movh('r0', 'r11'); a.spr('r2', 9); a.alu('cmp', 'r0', 'r2'); a.bc('hs', 'proximo'); a.str_i('r1', 'r0', 0); a.addi('r0', 4); a.movh('r11', 'r0'); a.b('proximo')
     a.label('fechado')
-    a.cmpi('r0', 2); a.bc('eq', 'bloco'); a.mov('r0', 0x7F); a.strb_r('r0', 'r4', 'r1'); a.b('proximo')
+    a.cmpi('r0', 2); a.bc('ne', 'muro'); a.spr('r0', 8); a.addi('r0', SO_BICHO); a.ldrb_i('r0', 'r0', 0); a.cmpi('r0', 0); a.bc('eq', 'bloco')
+    a.label('muro'); a.mov('r0', 0x7F); a.strb_r('r0', 'r4', 'r1'); a.b('proximo')
     a.label('bloco')
     a.addi('r3', 1); a.strb_r('r3', 'r4', 'r1'); a.mov('r2', 0)
     a.spr('r0', 4); a.alu('cmp', 'r1', 'r0'); a.bc('lo', 'normal'); a.spr('r0', 5); a.alu('cmp', 'r1', 'r0'); a.bc('hs', 'normal')
@@ -278,7 +292,7 @@ def codigo(q):
     a.label('a0'); a.subi('r1', 1); a.bx('lr')
     a.label('a1'); a.movh('r2', 'r9'); a.add_r('r1', 'r1', 'r2'); a.bx('lr')
     a.label('a2'); a.addi('r1', 1); a.bx('lr')
-    # centro(r2 = 0x80 | número, r7 = ficha): guarda o meio do alvo na ficha
+    # centro(r2 = 0x80 | número, r7 = ficha): guarda o meio do alvo (+16, +18) e quem é ele (+12) na ficha
     a.label('centro')
     a.push(['r4', 'r5'], lr=True)
     a.lsl('r2', 'r2', 27); a.lsr('r2', 'r2', 25); a.movh('r0', 'r8'); a.ldr_lit('r1', MAPA); a.sub_r('r0', 'r0', 'r1')   # nível = (mapa - MAPA) / 1950
@@ -286,7 +300,7 @@ def codigo(q):
     a.label('divide'); a.cmpi('r0', 0); a.bc('eq', 'dividiu'); a.sub_r('r0', 'r0', 'r1'); a.addi('r4', 1); a.b('divide')
     a.label('dividiu'); a.lsl('r4', 'r4', 8); a.add_r('r4', 'r4', 'r2'); a.ldr_lit('r0', LISTA); a.ldr_r('r4', 'r4', 'r0')
     a.ldr_i('r0', 'r4', 0x40); a.asr('r0', 'r0', 8); a.strh_i('r0', 'r7', 16)
-    a.mov('r1', 0x3D); a.ldrsb('r0', 'r4', 'r1'); a.mov('r1', 0x3F); a.ldrsb('r1', 'r4', 'r1'); a.add_r('r0', 'r0', 'r1'); a.asr('r0', 'r0', 1); a.ldr_i('r1', 'r4', 0x44); a.asr('r1', 'r1', 8); a.add_r('r0', 'r0', 'r1'); a.strh_i('r0', 'r7', 18)
+    a.mov('r1', 0x3D); a.ldrsb('r0', 'r4', 'r1'); a.mov('r1', 0x3F); a.ldrsb('r1', 'r4', 'r1'); a.add_r('r0', 'r0', 'r1'); a.asr('r0', 'r0', 1); a.ldr_i('r1', 'r4', 0x44); a.asr('r1', 'r1', 8); a.add_r('r0', 'r0', 'r1'); a.strh_i('r0', 'r7', 18); a.str_i('r4', 'r7', 12)
     a.pop(['r4', 'r5']); a.pop(['r0']); a.bx('r0')
     a.pool()
 
@@ -338,34 +352,20 @@ def codigo(q):
     a.label('riscou'); a.pop(['r0']); a.bx('r0')
     a.pool()
 
-    # ===== acha(r0 = kirby) -> r0 = inimigo COMUM mais perto na frente, na mesma altura e sem parede no meio, ou 0 =====
-    # r4 kirby, r5 jogador, r6 lista de objetos da sala, r7 inimigo; pilha 0 melhor, 1 distância dele, 2 distância deste
+    # ===== acha(r0 = kirby) -> r0 = inimigo COMUM mais perto (a mesma busca do raio, por caminho aberto), ou 0 =====
+    # A ficha fica na pilha: a busca só usa os primeiros 44 bytes. O Kirby vira para o lado do inimigo.
     a.label('acha')
-    a.push(['r4', 'r5', 'r6', 'r7'], lr=True); a.subsp(12); a.movh('r4', 'r0'); a.mov('r1', 0x56); a.ldrb_r('r5', 'r4', 'r1')
-    a.mov('r0', 0); a.spw('r0', 0); a.mov('r0', ALCANCE + 1); a.spw('r0', 1); a.nivel('r6', 'r0')
-    a.ldr_lit('r0', PORTA_NIVEL); a.ldrb_r('r6', 'r6', 'r0'); a.lsl('r6', 'r6', 8); a.ldr_lit('r0', LISTA); a.add_r('r6', 'r6', 'r0')      # objetos da sala
-    a.label('tarefa')
-    a.ldr_i('r7', 'r6', 0); a.addi('r6', 4); a.cmpi('r7', 0); a.bc('eq', 'achou')
-    a.ldrb_i('r0', 'r7', 0); a.cmpi('r0', 1); a.bc('ne', 'tarefa')
-    a.mov('r0', 0x82); a.ldrb_r('r0', 'r7', 'r0')
-    for t in INVENCIVEL + (0x36,): a.cmpi('r0', t); a.bc('eq', 'tarefa')                                           # (0x36 = Shadow Kirby)
-    a.cmpi('r0', 0x37); a.bc('hi', 'tarefa')                                                                       # 0x38 em diante: subchefes e chefes
-    a.mov('r0', 0x80); a.ldrsh('r0', 'r7', 'r0'); a.cmpi('r0', 0); a.bc('le', 'tarefa')
-    a.ldr_i('r0', 'r7', 8); a.ldr_lit('r1', 0x1200); a.alu('tst', 'r0', 'r1'); a.bc('ne', 'tarefa')
-    a.mov('r1', 0x60); a.ldrh_r('r0', 'r7', 'r1'); a.ldrh_r('r1', 'r4', 'r1'); a.alu('cmp', 'r0', 'r1'); a.bc('ne', 'tarefa')
-    a.ldr_i('r0', 'r7', 0x44); a.ldr_i('r1', 'r4', 0x44); a.sub_r('r0', 'r0', 'r1'); a.asr('r0', 'r0', 8); a.addi('r0', ALTURA); a.cmpi('r0', 2 * ALTURA); a.bc('hi', 'tarefa')
-    a.ldr_i('r0', 'r7', 0x40); a.ldr_i('r1', 'r4', 0x40); a.sub_r('r0', 'r0', 'r1'); a.asr('r0', 'r0', 8)
-    a.ldr_i('r1', 'r4', 8); a.mov('r2', 1); a.alu('tst', 'r1', 'r2'); a.bc('eq', 'dir'); a.neg('r0', 'r0')
-    a.label('dir'); a.cmpi('r0', 0); a.bc('lt', 'tarefa'); a.spr('r1', 1); a.alu('cmp', 'r0', 'r1'); a.bc('ge', 'tarefa'); a.spw('r0', 2)
-    # parede ou bloco entre os dois, na altura do Kirby?
-    a.push(['r6']); a.ldr_i('r6', 'r4', 0x40); a.lsr('r6', 'r6', 12)
-    a.label('olha')
-    a.ldr_i('r0', 'r7', 0x40); a.lsr('r0', 'r0', 12); a.alu('cmp', 'r0', 'r6'); a.bc('eq', 'livre'); a.bc('hi', 'mais'); a.subi('r6', 1); a.b('ve')
-    a.label('mais'); a.addi('r6', 1)
-    a.label('ve'); a.movh('r0', 'r6'); a.ldr_i('r1', 'r4', 0x44); a.lsr('r1', 'r1', 12); a.bl('tipode'); a.cmpi('r0', 1); a.bc('eq', 'tapado'); a.cmpi('r0', 2); a.bc('eq', 'tapado'); a.b('olha')
-    a.label('tapado'); a.pop(['r6']); a.b('tarefa')
-    a.label('livre'); a.pop(['r6']); a.spw('r7', 0); a.spr('r0', 2); a.spw('r0', 1); a.b('tarefa')
-    a.label('achou'); a.spr('r0', 0); a.addsp(12); a.pop(['r4', 'r5', 'r6', 'r7']); a.pop(['r1']); a.bx('r1')
+    a.push(['r4', 'r5', 'r6', 'r7'], lr=True); a.subsp(48); a.movh('r4', 'r0'); a.mov('r1', 0x56); a.ldrb_r('r5', 'r4', 'r1'); a.addspr('r7', 0)
+    a.mov('r0', 0); a.movh('r1', 'r7'); a.mov('r2', 12)
+    a.label('zera2'); a.str_i('r0', 'r1', 0); a.addi('r1', 4); a.subi('r2', 1); a.bc('ne', 'zera2')
+    a.mov('r0', 1); a.mov('r1', SO_BICHO); a.strb_r('r0', 'r7', 'r1')
+    a.ldr_i('r0', 'r4', 8); a.mov('r1', 1); a.alu('and_', 'r0', 'r1'); a.lsl('r0', 'r0', 1); a.strb_i('r0', 'r7', 9)
+    a.bl('plano')
+    a.mov('r0', 0); a.ldrb_i('r1', 'r7', 2); a.cmpi('r1', 1); a.bc('ne', 'achou')
+    a.ldr_i('r0', 'r7', 12); a.ldr_i('r1', 'r0', 0x40); a.ldr_i('r2', 'r4', 0x40); a.mov('r3', 1); a.alu('cmp', 'r1', 'r2'); a.bc('eq', 'achou'); a.bc('lt', 'esq'); a.ldr_i('r1', 'r4', 8); a.alu('bic', 'r1', 'r3'); a.b('virou')
+    a.label('esq'); a.ldr_i('r1', 'r4', 8); a.alu('orr', 'r1', 'r3')
+    a.label('virou'); a.str_i('r1', 'r4', 8)
+    a.label('achou'); a.addsp(48); a.pop(['r4', 'r5', 'r6', 'r7']); a.pop(['r1']); a.bx('r1')
     a.pool()
     return a
 
