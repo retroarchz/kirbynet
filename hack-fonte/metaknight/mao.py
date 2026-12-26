@@ -1,6 +1,8 @@
 """Mini Master Hand do Kirby preto (tecla V no site): companheira que flutua atrás dele, como o Chao (Cheese) da Cream no Sonic
 Advance 2: vai sozinha no inimigo mais perto e volta. Golpes da Master Hand do jogo: soco lateral, soco de pedra, tiro de dedo e
 agarrão. NÃO é invencível: tem HPMAX de vida, inimigos e tiros a machucam; derrotada, só volta depois de se recuperar guardada.
+Corda com plataforma pendurada (objeto 0x7B): sem inimigo por perto, ela serra a corda uns 3 segundos e meio e a plataforma cai.
+Nunca com um Kirby em cima (embaixo costuma ser buraco): não começa, e se ele subir no meio continua serrando até ele sair.
 Bate em chefes também, com dano normal (soco 3, pedra 4, bala 1, agarrão 4; inimigo comum tem 2, chefe 30 a 80).
 
 Tudo roda no gancho de cada quadro do Kirby (chamado por aponta.gatilho) e o estado fica em ESTADO: igual em todos os aparelhos no
@@ -24,25 +26,30 @@ NUM_TASKS, TASK_PTRS = 0x03002E7C, 0x03002560
 EV, T, HP, INV, COOL, VEZ, CUR, X, Y, VX, VY, ALVO, LADO, POSE, ATIVA, REL, SALA, NOVA, VR = 0, 1, 2, 3, 4, 5, 6, 8, 12, 16, 20, 24, 28, 29, 30, 31, 40, 42, 43
 SPR, SPRB, BALAS, NBALAS, TECLA, FOLGA = 44, 84, 124, 3, 0x9C, 0x9D     # bala: x, y (pixels), vida, lado; TECLA = V no quadro anterior; FOLGA = quadros sem se machucar depois de acertar
 LADOK, VIROU, LADOG = 32, 33, 34     # lado em que segue o Kirby, há quantos quadros ele virou, lado do alvo em que ela golpeia (fixo)
-SEGUE, SOCO, PEDRA, TIRO, AGARRA, SEGURA, OLA, DOR, FIM, ENGOL = range(10)
+SEGUE, SOCO, PEDRA, TIRO, AGARRA, SEGURA, OLA, DOR, FIM, ENGOL, SERRA = range(11)
 # poses: [(quadros, quadro da 0x335)], em laço; 'p' = de pedra. Parada, ela só respira: o Sandro achou frenético o ciclo de 8 dedos do jogo
 # o relógio da animação (sprite + 0x16) é s16 em 1/256 de quadro: mais de 127 quadros num desenho estoura e ele passa na hora.
 # E ninguém pode zerar esse campo a cada quadro, senão a animação corre a 60 desenhos por segundo
 SEGURE = lambda f: [(120, f)] * 3
 POSES = {'I': [(50, 0), (14, 1), (14, 2), (26, 3), (14, 2), (14, 1)], 'P': [(9, 8), *SEGURE(9)], 'S': [*SEGURE('p')], 'G': [(16, 11), *SEGURE(12)],
-         'R': [*SEGURE(12)], 'A': [*SEGURE(14)], 'F': [*SEGURE(16)], 'O': [(20, 22), (20, 23)], 'D': [*SEGURE(20)], 'B': [*SEGURE(30)]}
+         'R': [*SEGURE(12)], 'A': [*SEGURE(14)], 'F': [*SEGURE(16)], 'O': [(20, 22), (20, 23)], 'D': [*SEGURE(20)], 'B': [*SEGURE(30)], 'C': [*SEGURE('s')]}
 assert all(q <= 127 for p in POSES.values() for q, _ in p)
 NOMES = list(POSES)
 # efeito em cima do inimigo comum (campos a partir de estado + FICHA): alvo, rotina dele guardada, último em quem ela bateu, lista da
 # sala, vida, força de contato, fase, tipo, relógio, cor, tipo das balas, poder
 FICHA = 0xA0
 F_ALVO, F_ROTINA, F_BATIDO, F_LISTA, F_VIDA, F_CONTATO, F_FASE, F_TIPO, F_T, F_COR, F_ELEM, F_PODER = 0, 4, 8, 12, 16, 18, 20, 21, 22, 23, 24, 25
-PANCADA, GELO, FOGO, CHOQUE, TONTO, EMPURRA = range(6)
+PANCADA, GELO, FOGO, CHOQUE, TONTO, EMPURRA, CORTE = range(7)
 DURA = {GELO: 150, FOGO: 110, CHOQUE: 90, TONTO: 80, EMPURRA: 24}
-TIPO68 = {PANCADA: 0x20001007, GELO: 0x20000207, FOGO: 0x20000107, CHOQUE: 0x20000407, TONTO: 0x20001007, EMPURRA: 0x20001007}   # +0x68 do golpe
+TIPO68 = {PANCADA: 0x20001007, GELO: 0x20000207, FOGO: 0x20000107, CHOQUE: 0x20000407, TONTO: 0x20001007, EMPURRA: 0x20001007, CORTE: 0x20002003}   # +0x68 do golpe
 RASTRO = {GELO: (0x29E, 0), FOGO: (0x297, 1), CHOQUE: (0x29D, 0)}      # desenhos do jogo que saem de quem leva gelo / fogo / choque
 VISUAL = {GELO: 0x0809EB90, FOGO: 0x0809E424, CHOQUE: 0x0809E79C}
 MACHUCADO = (0x0809B6A8, 0x0809B93C, 0x0809BBB0, 0x0809BEF8, 0x0809C180)   # rotinas do inimigo levando golpe
+# corda: objeto 0x7B, posição = onde ela prende na plataforma, caixa de acerto = a corda. Só cai com golpe que corta (0x2000)
+PLATAFORMA, PENDURADA = 0x7B, 0x0811FB54     # tipo; rotina dela enquanto está inteira
+CHEGA, CORTA, VAIVEM = 50, 250, 20             # quadros: chegar ao lado da corda, serrar até aqui (T é de 1 byte), ida e volta
+PERTO_X, PERTO_Y = 112, 88
+SOM_SERRA, SOM_CORTOU = 0xC1, 0x1FE
 ASPIRANDO, BOCA = (0x1A, 0x1B, 0x6A, 0x6B), 0x080547C4
 
 
@@ -149,7 +156,7 @@ def codigo(var, acha2, tipode):
         z = novo(); a.lb('r0', o); a.cmpi('r0', 0); a.bc('eq', z); a.subi('r0', 1); a.sb('r0', o); a.label(z)
     a.lb('r0', REL); a.addi('r0', 1); a.sb('r0', REL); a.lb('r0', T); a.addi('r0', 1); a.sb('r0', T)
     a.lb('r0', EV)
-    for e, l in ((SOCO, 'soco'), (PEDRA, 'pedra'), (TIRO, 'tiro'), (AGARRA, 'agarra'), (SEGURA, 'segura'), (OLA, 'ola'), (DOR, 'dor'), (FIM, 'fimgolpe'), (ENGOL, 'engol')): a.cmpi('r0', e); a.far('eq', l)
+    for e, l in ((SOCO, 'soco'), (PEDRA, 'pedra'), (TIRO, 'tiro'), (AGARRA, 'agarra'), (SEGURA, 'segura'), (OLA, 'ola'), (DOR, 'dor'), (FIM, 'fimgolpe'), (ENGOL, 'engol'), (SERRA, 'serra')): a.cmpi('r0', e); a.far('eq', l)
 
     # ===== segue o Kirby e procura inimigo =====
     a.label('segue')
@@ -157,11 +164,15 @@ def codigo(var, acha2, tipode):
     a.lb('r0', COOL); a.cmpi('r0', 0); a.bc('ne', 'segue1')
     a.lb('r0', REL); a.mov('r1', 7); a.alu('and_', 'r0', 'r1'); a.alu('cmp', 'r0', 'r5'); a.bc('ne', 'segue1')
     a.ldr_i('r0', 'r4', 8); a.ldr_lit('r1', 0x08000000); a.alu('tst', 'r0', 'r1'); a.bc('ne', 'segue1')      # cena
-    a.movh('r0', 'r4'); a.chama(acha2); a.cmpi('r0', 0); a.bc('eq', 'segue1')
+    a.lb('r0', VEZ); a.lsr('r0', 'r0', 1); a.bc('lo', 'kbicho'); a.bl('corda'); a.cmpi('r0', 0); a.bc('ne', 'achoucorda')   # corda e inimigo por perto: uma vez cada
+    a.label('kbicho'); a.movh('r0', 'r4'); a.chama(acha2); a.cmpi('r0', 0); a.bc('ne', 'achou')
+    a.bl('corda'); a.cmpi('r0', 0); a.bc('eq', 'segue1')
+    a.label('achoucorda'); a.str_i('r0', 'r6', ALVO); a.movh('r7', 'r0'); a.lb('r0', VEZ); a.addi('r0', 1); a.sb('r0', VEZ); a.mov('r0', SERRA); a.b('comecou')
+    a.label('achou')
     a.str_i('r0', 'r6', ALVO); a.movh('r7', 'r0')
     a.lb('r0', VEZ); a.addi('r0', 1); a.sb('r0', VEZ); a.mov('r1', 3); a.alu('and_', 'r0', 'r1')
     a.cmpi('r0', 3); a.bc('ne', 'golpeia'); a.mov('r1', 0x82); a.ldrb_r('r1', 'r7', 'r1'); a.cmpi('r1', 0x37); a.bc('ls', 'golpeia'); a.mov('r0', 0)   # chefe não se agarra
-    a.label('golpeia'); a.addi('r0', SOCO); a.sb('r0', EV); a.pbi(0, T)
+    a.label('golpeia'); a.addi('r0', SOCO); a.label('comecou'); a.sb('r0', EV); a.pbi(0, T)
     a.mov('r2', 0); a.ldr_i('r0', 'r7', 0x40); a.ldr_i('r1', 'r6', X); a.alu('cmp', 'r1', 'r0'); a.bc('lt', 'ladog'); a.mov('r2', 1); a.label('ladog'); a.mov('r1', LADOG); a.strb_r('r2', 'r6', 'r1')
     a.label('segue1'); a.b('andou')
     a.label('ola')
@@ -257,6 +268,21 @@ def codigo(var, acha2, tipode):
     a.mov('r0', 0); a.str_i('r0', 'r7', 0x50); a.b('andou')
     a.label('bateu'); a.mov('r0', 4); a.mov('r1', TONTO); a.bl('golpe'); som(SOM_CHAO); acertou()
     a.label('desiste'); volta()
+    a.pool()
+
+    # ===== corda: encosta de lado e serra, para lá e para cá; no fim, um golpe que corta =====
+    a.label('serra')
+    pose('C'); a.bl('vale'); a.far('eq', 'desiste')
+    a.lb('r0', T); a.cmpi('r0', CORTA); a.bc('hs', 'corta'); a.cmpi('r0', CHEGA); a.bc('hs', 'serrando')
+    a.mov('r2', 12); a.bl('aolado'); a.mov('r2', 5); a.bl('vai'); a.b('andou')
+    a.label('serrando')
+    a.subi('r0', CHEGA); a.label('kresto'); a.cmpi('r0', VAIVEM); a.bc('lo', 'kfase'); a.subi('r0', VAIVEM); a.b('kresto')
+    a.label('kfase'); a.push(['r0']); a.cmpi('r0', 0); a.bc('ne', 'kmudo'); som(SOM_SERRA); a.bl('farpa')
+    a.label('kmudo'); a.pop(['r0']); a.mov('r2', 12); a.cmpi('r0', VAIVEM // 2); a.bc('hs', 'kvai'); a.mov('r2', 0)
+    a.label('kvai'); a.bl('aolado'); a.mov('r2', 3); a.bl('vai'); a.b('andou')
+    a.label('corta')
+    a.bl('emcima'); a.bc('eq', 'kcorta'); a.pbi(CORTA - VAIVEM, T); a.b('andou')                             # tem gente em cima: mais uma serrada
+    a.label('kcorta'); a.mov('r0', 1); a.mov('r1', CORTE); a.bl('golpe'); som(SOM_CORTOU); acertou()
     a.pool()
 
     # ===== depois de andar: balas, dano, desenho =====
@@ -409,8 +435,45 @@ def codigo(var, acha2, tipode):
     a.push([], lr=True); a.ldr_i('r7', 'r6', ALVO); a.bl('lista'); a.mov('r2', 32)
     a.label('vlista'); a.ldr_i('r1', 'r0', 0); a.cmpi('r1', 0); a.bc('eq', 'vnao'); a.alu('cmp', 'r1', 'r7'); a.bc('eq', 'vsim'); a.addi('r0', 4); a.subi('r2', 1); a.bc('ne', 'vlista')
     a.label('vnao'); a.mov('r0', 0); a.b('vfim')
-    a.label('vsim'); a.bl('vivo')
+    a.label('vsim'); a.lb('r0', EV); a.cmpi('r0', SERRA); a.bc('eq', 'vcorda'); a.bl('vivo'); a.b('vfim')
+    a.label('vcorda'); a.bl('inteira')
     a.label('vfim'); a.pop(['r1']); a.cmpi('r0', 0); a.bx('r1')
+    # inteira(r7) -> ne = plataforma ainda pendurada pela corda, na sala
+    a.label('inteira')
+    a.ldrb_i('r0', 'r7', 0); a.cmpi('r0', 1); a.bc('ne', 'kcaiu'); a.mov('r0', 0x82); a.ldrb_r('r0', 'r7', 'r0'); a.cmpi('r0', PLATAFORMA); a.bc('ne', 'kcaiu')
+    a.mov('r0', 0x78); a.ldr_r('r0', 'r7', 'r0'); a.ldr_lit('r1', PENDURADA | 1); a.alu('cmp', 'r0', 'r1'); a.bc('ne', 'kcaiu'); a.ldr_i('r0', 'r7', 8); a.ldr_lit('r1', 0x1200); a.alu('tst', 'r0', 'r1'); a.bc('ne', 'kcaiu')
+    a.mov('r0', 0x60); a.ldrh_r('r0', 'r7', 'r0'); a.ldrh_i('r1', 'r6', SALA); a.alu('cmp', 'r0', 'r1'); a.bc('ne', 'kcaiu')
+    a.mov('r0', 1); a.cmpi('r0', 0); a.bx('lr')
+    a.label('kcaiu'); a.mov('r0', 0); a.cmpi('r0', 0); a.bx('lr')
+    # emcima(r7) -> ne = algum Kirby da sala em cima da plataforma ou no ar logo acima dela
+    a.label('emcima')
+    a.push(['r4', 'r5'], lr=True); a.ldr_lit('r4', KIRBYS); a.mov('r5', 4)
+    a.label('ekirby')
+    a.mov('r0', 0x60); a.ldrh_r('r0', 'r4', 'r0'); a.ldrh_i('r1', 'r6', SALA); a.alu('cmp', 'r0', 'r1'); a.bc('ne', 'eprox')
+    a.ldr_i('r0', 'r4', 0x40); a.ldr_i('r1', 'r7', 0x40); a.sub_r('r0', 'r0', 'r1'); a.asr('r0', 'r0', 8); a.addi('r0', 26); a.cmpi('r0', 52); a.bc('hi', 'eprox')
+    a.ldr_i('r0', 'r4', 0x44); a.ldr_i('r1', 'r7', 0x44); a.sub_r('r0', 'r0', 'r1'); a.asr('r0', 'r0', 8); a.addi('r0', 60); a.cmpi('r0', 64); a.bc('hi', 'eprox')
+    a.mov('r0', 1); a.b('efim')
+    a.label('eprox'); a.ldr_lit('r0', 0x1A8); a.add_r('r4', 'r4', 'r0'); a.subi('r5', 1); a.bc('ne', 'ekirby'); a.mov('r0', 0)
+    a.label('efim'); a.pop(['r4', 'r5']); a.pop(['r1']); a.cmpi('r0', 0); a.bx('r1')
+    # corda() -> r0 = plataforma pendurada perto do Kirby e sem parede entre ele e a corda, ou 0
+    a.label('corda')
+    a.push(['r7'], lr=True); a.bl('lista'); a.movh('r2', 'r0'); a.mov('r3', 32)
+    a.label('klista')
+    a.ldr_i('r7', 'r2', 0); a.cmpi('r7', 0); a.bc('eq', 'knada'); a.push(['r2', 'r3']); a.bl('inteira'); a.bc('eq', 'kprox'); a.bl('emcima'); a.bc('ne', 'kprox')
+    a.bl('centro')
+    for r_, c, lim in (('r0', 0x40, PERTO_X), ('r1', 0x44, PERTO_Y)):
+        a.ldr_i('r2', 'r4', c); a.sub_r(r_, r_, 'r2'); a.ldr_lit('r2', lim << 8); a.add_r('r3', r_, 'r2'); a.lsl('r2', 'r2', 1); a.alu('cmp', 'r3', 'r2'); a.bc('hi', 'kprox')
+    a.push(['r4', 'r6', 'r7']); a.asr('r0', 'r0', 3); a.asr('r1', 'r1', 3); a.push(['r0', 'r1'])               # 8 passos em linha reta
+    a.ldr_i('r6', 'r4', 0x44); a.ldr_i('r4', 'r4', 0x40); a.mov('r7', 8)
+    a.label('kpasso')
+    a.h(0x9800); a.add_r('r4', 'r4', 'r0'); a.h(0x9901); a.add_r('r6', 'r6', 'r1'); a.asr('r0', 'r4', 12); a.asr('r1', 'r6', 12); a.bl('bloco')
+    a.cmpi('r0', 1); a.bc('eq', 'kparede'); a.cmpi('r0', 2); a.bc('eq', 'kparede'); a.subi('r7', 1); a.bc('ne', 'kpasso')
+    a.pop(['r0', 'r1']); a.pop(['r4', 'r6', 'r7']); a.pop(['r2', 'r3']); a.movh('r0', 'r7'); a.b('kfim')
+    a.label('kparede'); a.pop(['r0', 'r1']); a.pop(['r4', 'r6', 'r7'])
+    a.label('kprox'); a.pop(['r2', 'r3']); a.addi('r2', 4); a.subi('r3', 1); a.bc('ne', 'klista')
+    a.label('knada'); a.mov('r0', 0)
+    a.label('kfim'); a.pop(['r7']); a.pop(['r1']); a.bx('r1')
+    a.pool()
     # caixa(r0, r1 = ponto 8.8; r2, r3 = folga em pixels; r7 = objeto) -> r0 = 1 se o ponto está na caixa de acerto dele + folga
     a.label('caixa')
     a.push(['r4', 'r5'], lr=True)
@@ -477,7 +540,7 @@ def codigo(var, acha2, tipode):
     a.label('gsoma'); a.lsl('r0', 'r0', 24); a.add_r('r5', 'r0', 'r1'); a.pop(['r2'])
     a.ldrb_i('r0', 'r5', 0); a.cmpi('r0', 2); a.bc('ne', 'gfim'); a.ldr_i('r0', 'r5', 0x70); a.alu('cmp', 'r0', 'r4'); a.bc('ne', 'gfim')
     a.mov('r1', 0x63); a.strb_r('r6', 'r5', 'r1'); a.ldr_lit('r0', 0x20001007)                                 # pancada, força máxima
-    for k in (GELO, FOGO, CHOQUE): z = novo(); a.cmpi('r2', k); a.bc('ne', z); a.ldr_lit('r0', TIPO68[k]); a.label(z)
+    for k in (GELO, FOGO, CHOQUE, CORTE): z = novo(); a.cmpi('r2', k); a.bc('ne', z); a.ldr_lit('r0', TIPO68[k]); a.label(z)
     a.str_i('r0', 'r5', 0x68)
     a.movh('r1', 'r5'); a.addi('r1', 0x78); a.ldr_lit('r0', 'varre'); a.str_i('r0', 'r1', 0); a.ldr_lit('r0', 'acerta'); a.str_i('r0', 'r1', 4); a.ldr_lit('r0', 'bate'); a.str_i('r0', 'r1', 8); a.mov('r0', 0); a.str_i('r0', 'r1', 12)
     a.bl('centro')
@@ -613,6 +676,10 @@ def codigo(var, acha2, tipode):
     a.push(['r7'], lr=True); a.movh('r0', 'r4'); a.mov('r1', 0); a.ldr_lit('r2', 0x28D); a.mov('r3', 0); a.ldr_lit('r7', EFEITO | 1); a.bl('via7'); a.cmpi('r0', 0); a.bc('eq', 'semef')
     a.ldr_i('r1', 'r6', X); a.str_i('r1', 'r0', 0x34); a.ldr_i('r1', 'r6', Y); a.str_i('r1', 'r0', 0x38)
     a.label('semef'); a.pop(['r7']); a.pop(['r0']); a.bx('r0')
+    a.label('farpa')                                                                                        # faísca na corda (r7), na altura da mão
+    a.push(['r7'], lr=True); a.movh('r0', 'r4'); a.mov('r1', 0); a.ldr_lit('r2', 0x2A3); a.mov('r3', 0); a.ldr_lit('r7', EFEITO | 1); a.bl('via7'); a.pop(['r7']); a.cmpi('r0', 0); a.bc('eq', 'semfarpa')
+    a.ldr_i('r1', 'r7', 0x40); a.str_i('r1', 'r0', 0x34); a.ldr_i('r1', 'r6', Y); a.str_i('r1', 'r0', 0x38)
+    a.label('semfarpa'); a.pop(['r0']); a.bx('r0')
     a.label('via7'); a.bx('r7')
     a.pool()
     return a

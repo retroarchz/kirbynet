@@ -36,6 +36,7 @@ def reduz(im, w, h, cores):
 def todas():
     """{quadro da 0x335: (grade, ox, oy)}"""
     r = {f: reduz(im, 32, 24, CLARO) for f, im in poses().items() if f < 26}
+    r['s'] = (reduz(poses()[24].rotate(90), 32, 24, CLARO)[0], 16, 12)      # mão de lado, dedos esticados na horizontal: a serra
     for f in (30, 31, 32): r[f] = (reduz(poses()[f], 16, 16, FOGO)[0], 8, 8)
     return r
 
@@ -46,6 +47,7 @@ if __name__ == '__main__':
     rgb = [tuple((c >> d & 31) * 255 // 31 for d in (0, 5, 10)) for c in pal]
     W = Image.new('RGB', (9 * 36, 4 * 36), (110, 160, 210))
     for f, (g, _, _) in todas().items():
+        if f == 's': f = 33
         for y, l in enumerate(g):
             for x, v in enumerate(l):
                 if v: W.putpixel((f % 9 * 36 + 2 + x, f // 9 * 36 + 2 + y), rgb[v])
