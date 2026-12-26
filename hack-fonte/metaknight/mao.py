@@ -21,6 +21,7 @@ HPMAX, HPMIN, CURA = 6, 3, 250
 SOM_SOCO, SOM_TIRO, SOM_CHAO, SOM_GARRA, SOM_DOR, SOM_SAI = 0x176, 0x177, 0x199, 0x19A, 304, 0x1FE
 KIRBYS, LOCAL, TREME = 0x02020EE0, 0x0203AD3C, 0x0203AD18
 PASSO_ANIM, MOSTRA, SOM, TREMOR, EFEITO, LASER = 0x08155128, 0x0815604C, 0x0815011C, 0x0806FE64, 0x0808AE30, 0x0807BCE0
+FILEIRA, NCORES = 14, 0x02022EA0              # cores: fileira 14 (mao_arte.TONS); com 7 paletas de bicho na sala o jogo a ocupa: aí, a do Kirby
 NUM_TASKS, TASK_PTRS = 0x03002E7C, 0x03002560
 # campos do estado
 EV, T, HP, INV, COOL, VEZ, CUR, X, Y, VX, VY, ALVO, LADO, POSE, ATIVA, REL, SALA, NOVA, VR = 0, 1, 2, 3, 4, 5, 6, 8, 12, 16, 20, 24, 28, 29, 30, 31, 40, 42, 43
@@ -55,7 +56,7 @@ ASPIRANDO, BOCA = (0x1A, 0x1B, 0x6A, 0x6B), 0x080547C4
 
 def variantes(novo, tiles4):
     """-> (variantes da animação 0x157, blocos). novo = coroa.patches.novo"""
-    g = mao_arte.todas(); cinza = {15: 2, 14: 3, 13: 3, 2: 4, 4: 5, 6: 6, 1: 1}
+    g = mao_arte.todas(); cinza = {15: 12, 14: 12, 13: 11, 12: 11, 11: 10, 10: 10, 1: 1}
     g['p'] = ([[cinza.get(v, 0) for v in l] for l in g[10][0]],) + g[10][1:]
     base, blocos, onde = (BLOCOS - tiles4 + 31) // 32, b'', {}
 
@@ -330,7 +331,7 @@ def codigo(var, acha2, tipode):
     a.push(['r7'], lr=True); a.movh('r7', 'r0')
     a.movh('r2', 'r6'); a.addi('r2', SPR); a.ldr_lit('r0', VRAM); a.lsl('r3', 'r5', 9); a.add_r('r0', 'r0', 'r3'); a.alu('cmp', 'r7', 'r2'); a.bc('eq', 'avram'); a.ldr_lit('r2', 0x180); a.add_r('r0', 'r0', 'r2')
     a.label('avram'); a.str_i('r0', 'r7', 0)
-    a.ldr_lit('r0', ANIM); a.strh_i('r0', 'r7', 0xC); a.mov('r0', 0x10); a.strb_i('r0', 'r7', 0x1C); a.strb_i('r5', 'r7', 0x1F)
+    a.ldr_lit('r0', ANIM); a.strh_i('r0', 'r7', 0xC); a.mov('r0', 0x10); a.strb_i('r0', 'r7', 0x1C); a.mov('r2', FILEIRA); a.ldr_lit('r0', NCORES); a.ldrb_i('r0', 'r0', 0); a.cmpi('r0', 7); a.bc('lo', 'temcor'); a.movh('r2', 'r5'); a.label('temcor'); a.strb_i('r2', 'r7', 0x1F)
     a.ldrh_i('r0', 'r4', 0x10 + 0x14); a.subi('r0', 0x40); a.strh_i('r0', 'r7', 0x14)
     a.ldrb_i('r0', 'r7', 0x1A); a.alu('cmp', 'r0', 'r1'); a.bc('eq', 'mesma'); a.strb_i('r1', 'r7', 0x1A); a.mov('r0', 0xFF); a.strb_i('r0', 'r7', 0x1B)
     a.label('mesma'); a.movh('r0', 'r7'); a.chama(PASSO_ANIM); a.cmpi('r0', 0); a.bc('ne', 'animou')
