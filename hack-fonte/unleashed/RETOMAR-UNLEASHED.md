@@ -122,3 +122,16 @@ menu pesado (921 desenhos) 10-15 -> 17; filme 14 -> ~26 (o filme e de 30). Falta
 - Busca de nome de animacao e de chave (sub_01520990 em ppu_309.cpp): era 12-18% da thread principal.
 - Ferramentas: `mede.sh "PARAMETROS" segundos "teclas"`; `SONIC_TRACO=segundos` + `traco.py` (linha do tempo de 200 ms); `arvore.py`, `ocupa.py`.
 - Menu pesado (921 desenhos, 19): o jogo prepara ~19 ms, trabalhos ~8, programa de desenho ~8, um depois do outro. Proximo: encurtar esses tres.
+
+### 26/12 de manha, na tomada
+
+- MESMO motor, titulo a 59-65 logo apos ligar o carregador e a 31-44 depois de horas de teste (modo Equilibrado, nucleos a ~2 GHz de 4,7 e
+  uso total baixo). Descartado como causa: trava nova x antiga (40 x 40), relogio (37 x 38), EcoQoS (`qos.ps1`). FALTA testar o modo de
+  energia "Melhor desempenho" (configuracao do usuario: pedir antes de mudar). So comparar A/B seguido, nunca com medida de outra hora.
+- Filmes .sfd sao gravados a 29,97: a meta neles e 30. Estavam em 20-26; as threads do CRI disputavam uma lwmutex e dormiam a cada troca.
+  `sys_lwmutex_*` (hle_sys.cpp) agora e CAS + insistencia de 25 us antes de dormir (SONIC_INSISTE=0 desliga): 28-40.
+- `relogio.cpp`: esperas de 1 ms ou mais usam um worker com mensagem + setTimeout(1) (passo de 1,6 ms no Firefox); so gira nas curtas
+  (SONIC_BARATO=0 desliga). Sem ganho de fps medido; a ideia e nao esquentar um nucleo a toa.
+- `espera_ff.py INI ATE`: em que cada thread ESPERA (relogio de parede), do perfil do `perfilff.js`. Foi o que achou a trava.
+- Passagem titulo -> menu (921 desenhos): 34 com a maquina solta, 17 presa. Video do logo: 3-6 por uns 8 s (spu_aotc_133), proximo alvo.
+- Desligar borrao/desfoque/sombras na 1.00: classes CFxMotionBlur, CFxDepthOfField, CFxShadowMap, CFxReflectionMap no EBOOT.
