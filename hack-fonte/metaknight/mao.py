@@ -23,29 +23,30 @@ NUM_TASKS, TASK_PTRS = 0x03002E7C, 0x03002560
 # campos do estado
 EV, T, HP, INV, COOL, VEZ, CUR, X, Y, VX, VY, ALVO, LADO, POSE, ATIVA, REL, SALA, NOVA, VR = 0, 1, 2, 3, 4, 5, 6, 8, 12, 16, 20, 24, 28, 29, 30, 31, 40, 42, 43
 SPR, SPRB, BALAS, NBALAS, TECLA, FOLGA = 44, 84, 124, 3, 0x9C, 0x9D     # bala: x, y (pixels), vida, lado; TECLA = V no quadro anterior; FOLGA = quadros sem se machucar depois de acertar
-SEGUE, SOCO, PEDRA, TIRO, AGARRA, SEGURA, OLA, DOR = range(8)
+LADOK, VIROU, LADOG = 32, 33, 34     # lado em que segue o Kirby, há quantos quadros ele virou, lado do alvo em que ela golpeia (fixo)
+SEGUE, SOCO, PEDRA, TIRO, AGARRA, SEGURA, OLA, DOR, FIM = range(9)
 # poses: [(quadros, quadro da 0x335)], em laço; 'p' = de pedra
-POSES = {'I': [(7, 0), (6, 1), (5, 2), (6, 3), (7, 4), (6, 5), (5, 6), (6, 7)], 'P': [(5, 8), (250, 9)], 'S': [(250, 'p')], 'G': [(6, 11), (250, 12)],
-         'R': [(7, 13), (250, 12)], 'A': [(6, 14), (250, 15)], 'F': [(250, 16)], 'O': [(7, 22), (9, 23)], 'D': [(250, 20)], 'B': [(3, 30), (3, 31), (3, 32)]}
+POSES = {'I': [(13, 0), (11, 1), (9, 2), (11, 3), (13, 4), (11, 5), (9, 6), (11, 7)], 'P': [(9, 8), (250, 9)], 'S': [(250, 'p')], 'G': [(10, 11), (250, 12)],
+         'R': [(9, 13), (250, 12)], 'A': [(10, 14), (250, 15)], 'F': [(250, 16)], 'O': [(12, 22), (14, 23)], 'D': [(250, 20)], 'B': [(4, 30), (4, 31), (4, 32)]}
 NOMES = list(POSES)
 
 
 def variantes(novo, tiles4):
     """-> (variantes da animação 0x157, blocos). novo = coroa.patches.novo"""
     g = mao_arte.todas(); cinza = {15: 2, 14: 3, 13: 3, 2: 4, 4: 5, 6: 6, 1: 1}
-    g['p'] = [[cinza.get(v, 0) for v in l] for l in g[10]]
+    g['p'] = ([[cinza.get(v, 0) for v in l] for l in g[10][0]],) + g[10][1:]
     base, blocos, onde = (BLOCOS - tiles4 + 31) // 32, b'', {}
 
     def oito(g, x0, y0): return b''.join(bytes(g[y0 + y][x0 + x] | g[y0 + y][x0 + x + 1] << 4 for x in range(0, 8, 2)) for y in range(8))
     for f in dict.fromkeys(f for p in POSES.values() for _, f in p):
-        d = g[f]; h, w = len(d), len(d[0])
+        d, ox, oy = g[f]; h, w = len(d), len(d[0])
         partes = {(32, 24): [(0, 0, 32, 16, 0x4000, 0x8000), (0, 16, 32, 8, 0x4000, 0x4000)], (24, 32): [(0, 0, 16, 32, 0x8000, 0x8000), (16, 0, 8, 32, 0x8000, 0x4000)],
                   (16, 16): [(0, 0, 16, 16, 0, 0x4000)]}[w, h]
         oams, n = [], 0; onde[f] = [base + len(blocos) // 32]
         for x, y, pw, ph, a0, a1 in partes:
             oams.append((a0 | y, a1 | x, n)); n += pw * ph // 64
             blocos += b''.join(oito(d, x + 8 * i, y + 8 * j) for j in range(ph // 8) for i in range(pw // 8))
-        onde[f] += [n, novo(oams, w, h, w // 2, h // 2)]
+        onde[f] += [n, novo(oams, w, h, ox, oy)]
     vs = []
     for p in POSES.values():
         b, ult = b'', None
@@ -74,7 +75,9 @@ def codigo(var, acha2, tipode):
     def novo():
         n[0] += 1; return 'm%d' % n[0]
     def muda(e): a.pbi(e, EV); a.pbi(0, T)
-    def volta(cool=110): muda(SEGUE); a.pbi(cool, COOL); a.b('andou')
+    def volta(cool=120): muda(SEGUE); a.pbi(cool, COOL); a.b('andou')
+    def acertou():                            # segura a pose do golpe um instante, recuando, e só então volta
+        a.bl('treme'); a.pbi(60, FOLGA); a.bl('rebate'); muda(FIM); a.b('andou')
     def som(k): a.ldr_lit('r0', k); a.bl('som')
 
     # ===== mao(r0 = kirby, r1 = jogador), todo quadro =====
@@ -109,7 +112,7 @@ def codigo(var, acha2, tipode):
     a.label('chamada')
     a.ldr_lit('r0', 0x100); a.ldrb_r('r0', 'r4', 'r0'); a.cmpi('r0', 0); a.bc('eq', 'fim1')              # Kirby sem vida: parada
     a.lb('r0', ATIVA); a.cmpi('r0', 0); a.bc('ne', 'viva')
-    a.pbi(1, ATIVA); a.pbi(40, INV); a.pbi(70, COOL); muda(OLA)
+    a.pbi(1, ATIVA); a.pbi(40, INV); a.pbi(130, COOL); muda(OLA)
     a.mov('r0', 0)
     for k in range(NBALAS): a.mov('r1', BALAS + 8 * k + 4); a.strb_r('r0', 'r6', 'r1')
     a.bl('perto'); a.bl('estouro'); som(SOM_SAI)
@@ -117,18 +120,20 @@ def codigo(var, acha2, tipode):
     a.label('viva')
     # trocou de sala ou ficou longe demais: vai para junto do Kirby
     a.mov('r1', 0x60); a.ldrh_r('r0', 'r4', 'r1'); a.ldrh_i('r1', 'r6', SALA); a.alu('cmp', 'r0', 'r1'); a.bc('ne', 'puxa')
-    for c, o in ((0x40, X), (0x44, Y)):
-        a.ldr_i('r0', 'r4', c); a.ldr_i('r1', 'r6', o); a.sub_r('r0', 'r0', 'r1'); a.asr('r0', 'r0', 8); a.addi('r0', 200); a.ldr_lit('r1', 400); a.alu('cmp', 'r0', 'r1'); a.bc('hi', 'puxa')
+    for lim, l in ((320, 'puxa'), (170, 'larga')):
+        for c, o in ((0x40, X), (0x44, Y)):
+            a.ldr_i('r0', 'r4', c); a.ldr_i('r1', 'r6', o); a.sub_r('r0', 'r0', 'r1'); a.asr('r0', 'r0', 8); a.ldr_lit('r1', lim); a.add_r('r0', 'r0', 'r1'); a.lsl('r1', 'r1', 1); a.alu('cmp', 'r0', 'r1'); a.bc('hi', l)
     a.b('junto')
+    a.label('larga'); a.lb('r0', EV); a.cmpi('r0', SEGUE); a.bc('eq', 'junto'); muda(SEGUE); a.pbi(60, COOL); a.b('junto')
     a.label('puxa')
-    a.bl('perto'); muda(SEGUE); a.pbi(50, COOL); a.mov('r0', 0)
+    a.bl('perto'); muda(SEGUE); a.pbi(90, COOL); a.mov('r0', 0)
     for k in range(NBALAS): a.mov('r1', BALAS + 8 * k + 4); a.strb_r('r0', 'r6', 'r1')
     a.label('junto')
     for o in (INV, COOL, FOLGA):
         z = novo(); a.lb('r0', o); a.cmpi('r0', 0); a.bc('eq', z); a.subi('r0', 1); a.sb('r0', o); a.label(z)
     a.lb('r0', REL); a.addi('r0', 1); a.sb('r0', REL); a.lb('r0', T); a.addi('r0', 1); a.sb('r0', T)
     a.lb('r0', EV)
-    for e, l in ((SOCO, 'soco'), (PEDRA, 'pedra'), (TIRO, 'tiro'), (AGARRA, 'agarra'), (SEGURA, 'segura'), (OLA, 'ola'), (DOR, 'dor')): a.cmpi('r0', e); a.far('eq', l)
+    for e, l in ((SOCO, 'soco'), (PEDRA, 'pedra'), (TIRO, 'tiro'), (AGARRA, 'agarra'), (SEGURA, 'segura'), (OLA, 'ola'), (DOR, 'dor'), (FIM, 'fimgolpe')): a.cmpi('r0', e); a.far('eq', l)
 
     # ===== segue o Kirby e procura inimigo =====
     a.label('segue')
@@ -141,83 +146,86 @@ def codigo(var, acha2, tipode):
     a.lb('r0', VEZ); a.addi('r0', 1); a.sb('r0', VEZ); a.mov('r1', 3); a.alu('and_', 'r0', 'r1')
     a.cmpi('r0', 3); a.bc('ne', 'golpeia'); a.mov('r1', 0x82); a.ldrb_r('r1', 'r7', 'r1'); a.cmpi('r1', 0x37); a.bc('ls', 'golpeia'); a.mov('r0', 0)   # chefe não se agarra
     a.label('golpeia'); a.addi('r0', SOCO); a.sb('r0', EV); a.pbi(0, T)
+    a.mov('r2', 0); a.ldr_i('r0', 'r7', 0x40); a.ldr_i('r1', 'r6', X); a.alu('cmp', 'r1', 'r0'); a.bc('lt', 'ladog'); a.mov('r2', 1); a.label('ladog'); a.mov('r1', LADOG); a.strb_r('r2', 'r6', 'r1')
     a.label('segue1'); a.b('andou')
     a.label('ola')
-    pose('O'); a.bl('junta'); a.lb('r0', T); a.cmpi('r0', 48); a.bc('lo', 'segue1'); muda(SEGUE); a.b('andou')
+    pose('O'); a.bl('junta'); a.lb('r0', T); a.cmpi('r0', 78); a.bc('lo', 'segue1'); muda(SEGUE); a.b('andou')
     a.label('dor')                                                                                          # recua, freando
-    pose('D'); a.ldr_i('r0', 'r6', VX); a.ldr_i('r1', 'r6', X); a.add_r('r1', 'r1', 'r0'); a.str_i('r1', 'r6', X); a.asr('r1', 'r0', 3); a.sub_r('r0', 'r0', 'r1'); a.str_i('r0', 'r6', VX)
-    a.lb('r0', T); a.cmpi('r0', 20); a.bc('lo', 'segue1'); volta(70)
+    pose('D'); a.bl('freia'); a.lb('r0', T); a.cmpi('r0', 28); a.bc('lo', 'segue1'); volta()
+    a.label('fimgolpe')
+    a.bl('freia'); a.lb('r0', T); a.cmpi('r0', 22); a.bc('lo', 'segue1'); volta(230)
     a.pool()
 
     # ===== soco lateral: recua ao lado do alvo e avança =====
     a.label('soco')
     pose('P'); a.bl('vale'); a.far('eq', 'desiste')
-    a.lb('r0', T); a.cmpi('r0', 24); a.bc('hs', 'soca')
-    a.mov('r2', 44); a.bl('aolado'); a.mov('r2', 3); a.bl('vai'); a.b('andou')
+    a.lb('r0', T); a.cmpi('r0', 44); a.bc('hs', 'soca')
+    a.mov('r2', 42); a.bl('aolado'); a.mov('r2', 5); a.bl('vai'); a.b('andou')
     a.label('soca')
-    a.cmpi('r0', 60); a.far('hs', 'desiste')
-    a.bl('centro'); a.mov('r2', 1); a.bl('vai'); a.bl('encosta'); a.bc('eq', 'soco1')
-    a.mov('r0', 3); a.bl('golpe'); som(SOM_SOCO); a.bl('treme'); a.pbi(45, FOLGA); volta()
+    a.cmpi('r0', 84); a.far('hs', 'desiste')
+    a.bl('centro'); a.mov('r2', 4); a.bl('vai'); a.bl('encosta'); a.bc('eq', 'soco1')
+    a.mov('r0', 3); a.bl('golpe'); som(SOM_SOCO); acertou()
     a.label('soco1'); a.b('andou')
     # ===== soco de pedra: sobe em cima do alvo, vira pedra e cai =====
     a.label('pedra')
-    a.lb('r0', T); a.cmpi('r0', 30); a.bc('hs', 'cai')
-    pose('P'); a.bl('vale'); a.far('eq', 'desiste'); a.bl('centro'); a.ldr_lit('r3', 46 << 8); a.sub_r('r1', 'r1', 'r3'); a.mov('r2', 3); a.bl('vai')
-    a.mov('r0', 0); a.str_i('r0', 'r6', VY); a.b('andou')
+    a.lb('r0', T); a.cmpi('r0', 50); a.bc('hs', 'cai')
+    pose('P'); a.bl('vale'); a.far('eq', 'desiste'); a.bl('centro'); a.ldr_lit('r3', 46 << 8); a.sub_r('r1', 'r1', 'r3'); a.mov('r2', 5); a.bl('vai'); a.b('andou')
     a.label('cai')
-    pose('S'); a.lb('r0', T); a.cmpi('r0', 38); a.bc('lo', 'soco1'); a.cmpi('r0', 90); a.far('hs', 'desiste')     # um instante parada, virando pedra
-    a.ldr_i('r0', 'r6', VY); a.addi('r0', 0x68); a.str_i('r0', 'r6', VY); a.ldr_i('r1', 'r6', Y); a.add_r('r1', 'r1', 'r0'); a.str_i('r1', 'r6', Y)
+    pose('S'); a.lb('r0', T); a.cmpi('r0', 50); a.bc('ne', 'caindo'); a.mov('r1', 0); a.str_i('r1', 'r6', VX); a.str_i('r1', 'r6', VY)
+    a.label('caindo'); a.cmpi('r0', 62); a.bc('lo', 'soco1'); a.cmpi('r0', 120); a.far('hs', 'desiste')     # um instante parada, virando pedra
+    a.ldr_i('r0', 'r6', VY); a.addi('r0', 0x48); a.str_i('r0', 'r6', VY); a.ldr_i('r1', 'r6', Y); a.add_r('r1', 'r1', 'r0'); a.str_i('r1', 'r6', Y)
     a.bl('vale'); a.bc('eq', 'chao'); a.bl('encosta'); a.bc('eq', 'chao')
-    a.mov('r0', 4); a.bl('golpe'); som(SOM_SOCO); a.bl('treme'); a.pbi(45, FOLGA); volta()
+    a.mov('r0', 4); a.bl('golpe'); som(SOM_SOCO); acertou()
     a.label('chao')
-    a.mov('r0', 8); a.bl('piso'); a.cmpi('r0', 1); a.bc('ne', 'soco1'); som(SOM_SOCO); a.bl('treme'); volta()
+    a.mov('r0', 8); a.bl('piso'); a.cmpi('r0', 1); a.bc('ne', 'soco1'); som(SOM_SOCO); acertou()
     a.pool()
     # ===== tiro de dedo: três balas =====
     a.label('tiro')
-    a.lb('r0', T); a.cmpi('r0', 76); a.far('hs', 'desiste')
-    a.bl('vale'); a.bc('ne', 'mirando'); a.lb('r0', T); a.cmpi('r0', 30); a.far('lo', 'desiste'); a.b('atira')
-    a.label('mirando'); a.mov('r2', 72); a.bl('aolado'); a.mov('r2', 3); a.bl('vai')
+    a.lb('r0', T); a.cmpi('r0', 118); a.bc('lo', 'tiro0'); volta(230); a.label('tiro0')
+    a.bl('vale'); a.bc('ne', 'mirando'); a.lb('r0', T); a.cmpi('r0', 46); a.far('lo', 'desiste'); a.b('atira')
+    a.label('mirando'); a.mov('r2', 62); a.bl('aolado'); a.mov('r2', 5); a.bl('vai')
     a.label('atira')
     a.lb('r0', T)
-    for k in range(NBALAS): a.cmpi('r0', 30 + 15 * k); a.bc('eq', 'bala%d' % k)
-    a.cmpi('r0', 30); a.bc('hs', 'tiro1'); pose('G')
+    for k in range(NBALAS): a.cmpi('r0', 46 + 22 * k); a.bc('eq', 'bala%d' % k)
+    a.cmpi('r0', 46); a.bc('hs', 'tiro1'); pose('G')
     a.label('tiro1'); a.b('andou')
     for k in range(NBALAS): a.label('bala%d' % k); a.mov('r2', BALAS + 8 * k); a.b('dispara')
     a.label('dispara')                                                                                      # r2 = ficha da bala
     a.add_r('r2', 'r2', 'r6'); a.lb('r1', LADO); a.strb_i('r1', 'r2', 5); a.mov('r0', 48); a.strb_i('r0', 'r2', 4)
-    a.ldr_i('r0', 'r6', X); a.asr('r0', 'r0', 8); a.cmpi('r1', 0); a.bc('eq', 'bdir'); a.subi('r0', 36); a.label('bdir'); a.addi('r0', 18); a.strh_i('r0', 'r2', 0)
+    a.ldr_i('r0', 'r6', X); a.asr('r0', 'r0', 8); a.cmpi('r1', 0); a.bc('eq', 'bdir'); a.subi('r0', 28); a.label('bdir'); a.addi('r0', 14); a.strh_i('r0', 'r2', 0)
     a.ldr_i('r0', 'r6', Y); a.asr('r0', 'r0', 8); a.strh_i('r0', 'r2', 2)
     pose('R'); a.mov('r0', 0xFF); a.mov('r1', SPR + 0x1B); a.strb_r('r0', 'r6', 'r1'); som(SOM_TIRO); a.b('andou')
     # ===== agarrão: pega o inimigo comum, levanta e bate no chão =====
     a.label('agarra')
-    pose('A'); a.bl('vale'); a.far('eq', 'desiste'); a.lb('r0', T); a.cmpi('r0', 60); a.far('hs', 'desiste')
-    a.bl('centro'); a.mov('r2', 2); a.bl('vai'); a.bl('encosta'); a.bc('eq', 'tiro1'); muda(SEGURA); som(SOM_GARRA); a.b('andou')
+    pose('A'); a.bl('vale'); a.far('eq', 'desiste'); a.lb('r0', T); a.cmpi('r0', 100); a.far('hs', 'desiste')
+    a.bl('centro'); a.mov('r2', 5); a.bl('vai'); a.bl('encosta'); a.bc('eq', 'tiro1'); muda(SEGURA); a.str_i('r0', 'r6', VX); a.str_i('r0', 'r6', VY); som(SOM_GARRA); a.b('andou')
     a.label('segura')
     pose('F'); a.bl('vale'); a.far('eq', 'desiste')
-    a.lb('r0', T); a.cmpi('r0', 28); a.bc('hs', 'arremessa')
+    a.lb('r0', T); a.cmpi('r0', 40); a.bc('hs', 'arremessa')
     a.mov('r0', 0); a.subi('r0', 22); a.bl('piso'); a.cmpi('r0', 0); a.bc('ne', 'leva')                       # teto: não sobe mais
-    a.ldr_i('r0', 'r6', Y); a.ldr_lit('r1', 0x180); a.sub_r('r0', 'r0', 'r1'); a.str_i('r0', 'r6', Y); a.b('leva')
+    a.ldr_i('r0', 'r6', Y); a.lb('r2', T); a.mov('r1', 40); a.sub_r('r1', 'r1', 'r2'); a.lsl('r1', 'r1', 3); a.addi('r1', 0x20); a.sub_r('r0', 'r0', 'r1'); a.str_i('r0', 'r6', Y); a.b('leva')     # sobe freando
     a.label('arremessa')
-    a.cmpi('r0', 56); a.bc('hs', 'bateu'); a.mov('r0', 14); a.bl('piso'); a.cmpi('r0', 0); a.bc('ne', 'bateu')
-    a.ldr_i('r0', 'r6', Y); a.ldr_lit('r1', 0x600); a.add_r('r0', 'r0', 'r1'); a.str_i('r0', 'r6', Y)
+    a.cmpi('r0', 76); a.bc('hs', 'bateu'); a.mov('r0', 14); a.bl('piso'); a.cmpi('r0', 0); a.bc('ne', 'bateu')
+    a.ldr_i('r1', 'r6', VY); a.addi('r1', 0x50); a.str_i('r1', 'r6', VY); a.ldr_i('r0', 'r6', Y); a.add_r('r0', 'r0', 'r1'); a.str_i('r0', 'r6', Y)
     a.label('leva')
     a.ldr_i('r0', 'r6', X); a.str_i('r0', 'r7', 0x40); a.str_i('r0', 'r7', 0x48); a.ldr_i('r0', 'r6', Y); a.ldr_lit('r1', 0x400); a.add_r('r0', 'r0', 'r1'); a.str_i('r0', 'r7', 0x44); a.str_i('r0', 'r7', 0x4C)
     a.mov('r0', 0); a.str_i('r0', 'r7', 0x50); a.b('andou')
-    a.label('bateu'); a.mov('r0', 4); a.bl('golpe'); som(SOM_CHAO); a.bl('treme'); a.pbi(45, FOLGA)
-    a.label('desiste'); volta(60)
+    a.label('bateu'); a.mov('r0', 4); a.bl('golpe'); som(SOM_CHAO); acertou()
+    a.label('desiste'); volta()
     a.pool()
 
     # ===== depois de andar: balas, dano, desenho =====
     a.label('andou')
     a.bl('voa')
     a.lb('r0', INV); a.lb('r1', FOLGA); a.alu('orr', 'r0', 'r1'); a.bc('ne', 'desenha1'); a.lb('r0', EV)
-    for e in (PEDRA, SEGURA, OLA, DOR): a.cmpi('r0', e); a.bc('eq', 'desenha1')
-    a.cmpi('r0', SOCO); a.bc('ne', 'apanha'); a.lb('r0', T); a.cmpi('r0', 24); a.bc('hs', 'desenha1')
+    for e in (PEDRA, SEGURA, OLA, DOR, FIM): a.cmpi('r0', e); a.bc('eq', 'desenha1')
+    a.cmpi('r0', SOCO); a.bc('ne', 'apanha'); a.lb('r0', T); a.cmpi('r0', 44); a.bc('hs', 'desenha1')
     a.label('apanha')
     a.bl('machuca'); a.cmpi('r0', 0); a.bc('eq', 'desenha1')
-    a.movh('r7', 'r0'); a.pbi(80, INV); a.lb('r0', HP); a.subi('r0', 1); a.sb('r0', HP); a.cmpi('r0', 0); a.bc('eq', 'derrota')
-    a.ldr_i('r0', 'r7', 0x40); a.ldr_i('r1', 'r6', X); a.ldr_lit('r2', 0x300); a.alu('cmp', 'r1', 'r0'); a.bc('ge', 'recua'); a.neg('r2', 'r2')
-    a.label('recua'); a.str_i('r2', 'r6', VX); muda(DOR); som(SOM_DOR)
+    a.movh('r7', 'r0'); a.lb('r1', EV); a.cmpi('r1', AGARRA); a.bc('ne', 'doeu'); a.ldr_i('r1', 'r6', ALVO); a.alu('cmp', 'r0', 'r1'); a.bc('eq', 'desenha1')   # indo agarrar: encostar no alvo é o golpe
+    a.label('doeu'); a.pbi(80, INV); a.lb('r0', HP); a.subi('r0', 1); a.sb('r0', HP); a.cmpi('r0', 0); a.bc('eq', 'derrota')
+    a.ldr_i('r0', 'r7', 0x40); a.ldr_i('r1', 'r6', X); a.ldr_lit('r2', 0x1C0); a.alu('cmp', 'r1', 'r0'); a.bc('ge', 'recua'); a.neg('r2', 'r2')
+    a.label('recua'); a.str_i('r2', 'r6', VX); a.mov('r0', 0); a.str_i('r0', 'r6', VY); muda(DOR); som(SOM_DOR)
     a.label('desenha1'); a.b('desenha')
     a.label('derrota')
     a.ldr_lit('r1', LIGADA); a.mov('r0', 0); a.strb_r('r0', 'r1', 'r5'); a.strh_i('r0', 'r6', CUR); a.sb('r0', ATIVA); a.bl('solta'); a.bl('estouro'); som(SOM_CHAO); a.bl('treme')
@@ -232,6 +240,7 @@ def codigo(var, acha2, tipode):
     a.movh('r0', 'r6'); a.addi('r0', SPR); a.lb('r1', POSE); a.bl('anima')
     a.ldr_lit('r0', LOCAL); a.ldrb_i('r0', 'r0', 0); a.ldr_lit('r1', 0x1A8); a.alu('mul', 'r0', 'r1'); a.ldr_lit('r1', KIRBYS + 0x60); a.ldrh_r('r0', 'r1', 'r0'); a.ldrh_i('r1', 'r6', SALA)
     a.alu('cmp', 'r0', 'r1'); a.bc('ne', 'fim')                                                               # só na sala do jogador deste aparelho
+    a.ldr_i('r0', 'r4', 8); a.ldr_lit('r1', 0x400); a.alu('tst', 'r0', 'r1'); a.far('ne', 'fim')              # Kirby escondido (porta, cena): ela também
     a.lb('r0', INV); a.mov('r1', 4); a.alu('tst', 'r0', 'r1'); a.bc('ne', 'sembrilho')                       # machucada: pisca
     a.movh('r0', 'r6'); a.addi('r0', SPR); a.ldr_i('r1', 'r6', X); a.asr('r1', 'r1', 8); a.ldr_i('r2', 'r6', Y); a.asr('r2', 'r2', 8)
     a.lb('r3', HP); a.cmpi('r3', 2); a.bc('hi', 'firme'); a.lb('r3', REL); a.lsl('r3', 'r3', 30); a.lsr('r3', 'r3', 31); a.add_r('r1', 'r1', 'r3')   # fraca: treme
@@ -290,29 +299,40 @@ def codigo(var, acha2, tipode):
     a.label('soltou'); a.pop(['r0']); a.bx('r0')
 
     # ===== movimento =====
-    # vai(r0, r1 = destino; r2 = suavidade): anda até 6 pixels por quadro e olha para onde vai o golpe
+    # vai(r0, r1 = destino; r2 = 6 mansa, 5 normal, 4 pancada): mola com freio. A velocidade continua de um quadro para o outro,
+    # então ela acelera, faz curva e para sem trancos
     a.label('vai')
     a.push([], lr=True); a.push(['r1']); a.mov('r3', X); a.bl('eixo'); a.pop(['r0']); a.mov('r3', Y); a.bl('eixo'); a.pop(['r0']); a.bx('r0')
-    a.label('eixo')                                                                                         # r0 destino, r2 suavidade, r3 campo
-    a.ldr_r('r1', 'r6', 'r3'); a.sub_r('r0', 'r0', 'r1'); a.h(0x4100 | 2 << 3 | 0)                            # asr r0, r2
-    a.push(['r2']); a.ldr_lit('r2', 0x600); a.alu('cmp', 'r0', 'r2'); a.bc('le', 'emax'); a.movh('r0', 'r2'); a.label('emax'); a.neg('r2', 'r2'); a.alu('cmp', 'r0', 'r2'); a.bc('ge', 'emin'); a.movh('r0', 'r2'); a.label('emin')
-    a.add_r('r1', 'r1', 'r0'); a.h(0x5000 | 3 << 6 | 6 << 3 | 1); a.pop(['r2']); a.bx('lr')                   # str r1, [r6, r3]
-    # lugar(): r0, r1 = atrás e acima do Kirby, subindo e descendo devagar
+    a.label('eixo')                                                                                         # r0 destino, r2 suavidade, r3 campo (velocidade em +8)
+    a.push(['r2', 'r4']); a.add_r('r4', 'r6', 'r3'); a.ldr_i('r1', 'r4', 0); a.sub_r('r0', 'r0', 'r1'); a.h(0x4100 | 2 << 3 | 0)   # asr r0, r2
+    a.ldr_i('r1', 'r4', 8); a.add_r('r1', 'r1', 'r0'); a.asr('r0', 'r1', 2); a.sub_r('r1', 'r1', 'r0')
+    a.ldr_lit('r2', 0x500); a.alu('cmp', 'r1', 'r2'); a.bc('le', 'emax'); a.movh('r1', 'r2'); a.label('emax'); a.neg('r2', 'r2'); a.alu('cmp', 'r1', 'r2'); a.bc('ge', 'emin'); a.movh('r1', 'r2'); a.label('emin')
+    a.str_i('r1', 'r4', 8); a.ldr_i('r0', 'r4', 0); a.add_r('r0', 'r0', 'r1'); a.str_i('r0', 'r4', 0); a.pop(['r2', 'r4']); a.bx('lr')
+    a.label('freia')                                                                                        # desliza e vai parando
+    for p_, v_ in ((X, VX), (Y, VY)): a.ldr_i('r0', 'r6', v_); a.ldr_i('r1', 'r6', p_); a.add_r('r1', 'r1', 'r0'); a.str_i('r1', 'r6', p_); a.asr('r1', 'r0', 3); a.sub_r('r0', 'r0', 'r1'); a.str_i('r0', 'r6', v_)
+    a.bx('lr')
+    a.label('rebate')                                                                                       # recuo macio depois do golpe
+    a.ldr_lit('r0', 0x120); a.lb('r1', LADO); a.cmpi('r1', 0); a.bc('ne', 'reb1'); a.neg('r0', 'r0'); a.label('reb1'); a.str_i('r0', 'r6', VX)
+    a.ldr_lit('r0', 0xC0); a.neg('r0', 'r0'); a.str_i('r0', 'r6', VY); a.bx('lr')
+    # lugar(): r0, r1 = atrás e acima do Kirby, subindo e descendo devagar. Só muda de lado se ele ficou virado 18 quadros
     a.label('lugar')
-    a.lb('r2', REL); a.lsl('r2', 'r2', 26); a.lsr('r2', 'r2', 26); a.cmpi('r2', 32); a.bc('lo', 'sobe'); a.mov('r0', 63); a.sub_r('r2', 'r0', 'r2')
-    a.label('sobe'); a.lsl('r2', 'r2', 6)                                                                    # 0..8 pixels
-    a.ldr_i('r1', 'r4', 0x44); a.ldr_lit('r0', 24 << 8); a.sub_r('r1', 'r1', 'r0'); a.add_r('r1', 'r1', 'r2')
-    a.ldr_i('r2', 'r4', 8); a.mov('r3', 1); a.alu('and_', 'r2', 'r3'); a.sb('r2', LADO); a.ldr_lit('r3', 26 << 8); a.cmpi('r2', 0); a.bc('ne', 'lesq'); a.neg('r3', 'r3')
+    a.ldr_i('r2', 'r4', 8); a.mov('r3', 1); a.alu('and_', 'r2', 'r3'); a.lb('r0', LADOK); a.mov('r1', 0); a.alu('cmp', 'r0', 'r2'); a.bc('eq', 'lconta')
+    a.lb('r1', VIROU); a.addi('r1', 1); a.cmpi('r1', 18); a.bc('lo', 'lconta'); a.mov('r1', 0); a.sb('r2', LADOK)
+    a.label('lconta'); a.sb('r1', VIROU); a.lb('r2', LADOK); a.sb('r2', LADO)
+    a.lb('r3', REL); a.lsl('r3', 'r3', 25); a.lsr('r3', 'r3', 25); a.cmpi('r3', 64); a.bc('lo', 'sobe'); a.mov('r0', 127); a.sub_r('r3', 'r0', 'r3')
+    a.label('sobe'); a.lsl('r3', 'r3', 4)                                                                    # 0..4 pixels, 2 segundos ida e volta
+    a.ldr_i('r1', 'r4', 0x44); a.ldr_lit('r0', 20 << 8); a.sub_r('r1', 'r1', 'r0'); a.add_r('r1', 'r1', 'r3')
+    a.ldr_lit('r3', 22 << 8); a.cmpi('r2', 0); a.bc('ne', 'lesq'); a.neg('r3', 'r3')
     a.label('lesq'); a.ldr_i('r0', 'r4', 0x40); a.add_r('r0', 'r0', 'r3'); a.bx('lr')
-    a.label('junta'); a.push([], lr=True); a.bl('lugar'); a.mov('r2', 3); a.bl('vai'); a.pop(['r0']); a.bx('r0')
+    a.label('junta'); a.push([], lr=True); a.bl('lugar'); a.mov('r2', 6); a.bl('vai'); a.pop(['r0']); a.bx('r0')
     a.label('perto')
-    a.push([], lr=True); a.bl('lugar'); a.str_i('r0', 'r6', X); a.str_i('r1', 'r6', Y); a.mov('r1', 0x60); a.ldrh_r('r0', 'r4', 'r1'); a.strh_i('r0', 'r6', SALA); a.pop(['r0']); a.bx('r0')
+    a.push([], lr=True); a.ldr_i('r0', 'r4', 8); a.mov('r1', 1); a.alu('and_', 'r0', 'r1'); a.sb('r0', LADOK); a.bl('lugar'); a.mov('r2', 0); a.str_i('r2', 'r6', VX); a.str_i('r2', 'r6', VY); a.str_i('r0', 'r6', X); a.str_i('r1', 'r6', Y); a.mov('r1', 0x60); a.ldrh_r('r0', 'r4', 'r1'); a.strh_i('r0', 'r6', SALA); a.pop(['r0']); a.bx('r0')
     # centro() -> r0, r1 = meio do alvo r7. aolado(r2 = pixels): ao lado dele, do lado em que a mão está; vira a mão para ele
     a.label('centro')
     a.mov('r1', 0x39); a.ldrsb('r1', 'r7', 'r1'); a.mov('r0', 0x3B); a.ldrsb('r0', 'r7', 'r0'); a.add_r('r1', 'r1', 'r0'); a.lsl('r1', 'r1', 8); a.ldr_i('r0', 'r7', 0x44); a.add_r('r1', 'r1', 'r0')
     a.ldr_i('r0', 'r7', 0x40); a.bx('lr')
     a.label('aolado')
-    a.push([], lr=True); a.bl('centro'); a.lsl('r2', 'r2', 8); a.ldr_i('r3', 'r6', X); a.alu('cmp', 'r3', 'r0'); a.bc('ge', 'adir')
+    a.push([], lr=True); a.bl('centro'); a.lsl('r2', 'r2', 8); a.lb('r3', LADOG); a.cmpi('r3', 0); a.bc('ne', 'adir')
     a.sub_r('r0', 'r0', 'r2'); a.mov('r2', 0); a.b('avira')
     a.label('adir'); a.add_r('r0', 'r0', 'r2'); a.mov('r2', 1)
     a.label('avira'); a.sb('r2', LADO); a.pop(['r3']); a.bx('r3')
@@ -386,7 +406,7 @@ def codigo(var, acha2, tipode):
     a.label('vbala')
     a.movh('r8', 'r0'); a.movh('r1', 'r6'); a.addi('r1', BALAS); a.add_r('r1', 'r1', 'r0'); a.push(['r1'])
     a.ldrb_i('r0', 'r1', 4); a.cmpi('r0', 0); a.bc('eq', 'vprox'); a.subi('r0', 1); a.strb_i('r0', 'r1', 4)
-    a.ldrh_i('r0', 'r1', 0); a.addi('r0', 4); a.ldrb_i('r2', 'r1', 5); a.cmpi('r2', 0); a.bc('eq', 'vdir'); a.subi('r0', 8); a.label('vdir'); a.strh_i('r0', 'r1', 0)
+    a.ldrh_i('r0', 'r1', 0); a.addi('r0', 3); a.ldrb_i('r2', 'r1', 5); a.cmpi('r2', 0); a.bc('eq', 'vdir'); a.subi('r0', 6); a.label('vdir'); a.strh_i('r0', 'r1', 0)
     a.ldrh_i('r1', 'r1', 2); a.lsr('r0', 'r0', 4); a.lsr('r1', 'r1', 4); a.bl('bloco'); a.cmpi('r0', 1); a.bc('eq', 'vsome'); a.cmpi('r0', 2); a.bc('eq', 'vsome')
     a.bl('lista'); a.movh('r2', 'r0'); a.mov('r3', 32)
     a.label('vobj')
