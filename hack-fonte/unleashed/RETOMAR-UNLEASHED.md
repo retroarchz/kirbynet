@@ -152,3 +152,15 @@ Antes -> depois no Firefox: começo 2-6 -> 33-37; vídeo do logo 8 -> 60; filme 
 - `pacote.py` agora também acrescenta arquivos novos do disco; `pasta_jogo.py` refaz o lista.json. `func.py ENDERECO` mostra uma função do jogo.
 - PRÓXIMO (título e menus): num quadro de 33 ms o jogo espera ~18 ms a tarefa 8 (programa de desenho, `spu_aotc_27`, ~1800 comandos por quadro);
   a placa está folgada. Caminho: reescrever em C++ a leitura de comandos dessa tarefa (47f0 -> 9730 -> dd60 -> 9788). Jogo em si: não medido ainda.
+
+## RETOMAR AQUI (adiado pelo Sandro em 26/12/2026)
+
+Ele testou o motor novo e disse que NÃO está com fluidez de jogo. Meta dele: **60 fps CAPADO** (travado em 60, sem oscilar). Quer pesquisa a fundo
+antes de mexer ("falta saber os lugares certos pra buscar"). Não disse em que parte nem quantos fps viu. Ordem sugerida:
+
+1. Medir a FASE em si, na tomada (nunca foi medida), com quadro a quadro (ms), não só a média: a oscilação é o que ele sente.
+2. Pesquisar em código, não em fórum: UnleashedRecomp (como solta a lógica dos 30 e o que troca no desenho), RPCS3 (tarefas SPURS e
+   leitura de comandos), outros jogos de PS3 recompilados, documentação do SPURS/GCM.
+3. Tarefa 8 (`spu_aotc_27`): reescrever em C++ a leitura de comandos (~18 ms de espera num quadro de 33 ms no título).
+4. Ritmo fixo: limitar a 60 com intervalo igual entre quadros; as telas de carregamento passam de 200 sem precisar.
+5. Desligar borrão, desfoque, sombras e reflexos se ainda faltar.
