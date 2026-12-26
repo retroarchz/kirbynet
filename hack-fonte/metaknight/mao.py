@@ -3,8 +3,8 @@ Advance 2: vai sozinha no inimigo mais perto e volta. Golpes da Master Hand do j
 agarrão. NÃO é invencível: tem HPMAX de vida, inimigos e tiros a machucam; derrotada, só volta depois de se recuperar guardada.
 Corda com plataforma pendurada (objeto 0x7B): sem inimigo por perto, ela serra a corda uns 3 segundos e meio e a plataforma cai.
 Nunca com um Kirby em cima (embaixo costuma ser buraco): não começa, e se ele subir no meio continua serrando até ele sair.
-Blocos: com o Kirby parado 2 segundos perto de blocos quebráveis (qualquer tipo, até os de metal), ela tira um por um, de cima para
-baixo: desce, agarra, sobe com ele e joga fora. Só os que dá para alcançar pelo ar, nunca o que está debaixo de um Kirby; inimigo vem antes.
+Blocos: chegou perto dos cinza de metal (só eles), ela já vai e tira um por um, de cima para baixo: desce, agarra, sobe com ele e
+joga fora. Só os que dá para alcançar pelo ar, nunca o que está debaixo de um Kirby; inimigo vem antes.
 Vale para o Kirby preto e para o Meta Knight. Bate em chefes também, com dano normal (soco 3, pedra 4, bala 1, agarrão 4; inimigo comum tem 2, chefe 30 a 80).
 
 Tudo roda no gancho de cada quadro do Kirby (chamado por aponta.gatilho) e o estado fica em ESTADO: igual em todos os aparelhos no
@@ -30,10 +30,11 @@ EV, T, HP, INV, COOL, VEZ, CUR, X, Y, VX, VY, ALVO, LADO, POSE, ATIVA, REL, SALA
 SPR, SPRB, BALAS, NBALAS, TECLA, FOLGA = 44, 84, 124, 3, 0x9C, 0x9D     # bala: x, y (pixels), vida, lado; TECLA = V no quadro anterior; FOLGA = quadros sem se machucar depois de acertar
 LADOK, VIROU, LADOG = 32, 33, 34     # lado em que segue o Kirby, há quantos quadros ele virou, lado do alvo em que ela golpeia (fixo)
 SEGUE, SOCO, PEDRA, TIRO, AGARRA, SEGURA, OLA, DOR, FIM, ENGOL, SERRA, BUSCA, CARREGA = range(13)
-# blocos: qual (coluna, linha), há quantos quadros o Kirby está parado e onde; bloco na mão: x, y (pixels), QV 0 nada, 255 na mão,
+# blocos: qual (coluna, linha), bloco na mão: x, y (pixels), QV 0 nada, 255 na mão,
 # 1..VOO voando, QL lado. BGS / FUNDO0 = desenhos do cenário, para ela carregar o bloco de verdade (cores mais próximas da fileira dela)
-BX, BY, PARADO, PX, PY, QX, QY, QV, QL = 35, 36, 37, 38, 39, 148, 150, 152, 153
-ESPERA, SOBE, SOLTA, VOO = 120, 36, 48, 22
+BX, BY, QX, QY, QV, QL = 35, 36, 148, 150, 152, 153
+SOBE, SOLTA, VOO = 36, 48, 22
+METAL = 0xF5                   # só o cinza de metal (pedido do Sandro): F0 é o de estrela, F1 bomba, F2 e F7 também são chão e parede disfarçados
 MKF, NIVEL, NIVEL_T, TIRABLOCO, BGPAL, OBJPAL = 0x0203F9F4, 0x02023530, 0x668, 0x08001408, 0x030037A0, 0x03002C60
 COLS, LINS = 13, 11             # janela em volta do Kirby
 # poses: [(quadros, quadro da 0x335)], em laço; 'p' = de pedra. Parada, ela só respira: o Sandro achou frenético o ciclo de 8 dedos do jogo
@@ -177,12 +178,6 @@ def codigo(var, acha2, tipode):
     a.label('junto')
     for o in (INV, COOL, FOLGA):
         z = novo(); a.lb('r0', o); a.cmpi('r0', 0); a.bc('eq', z); a.subi('r0', 1); a.sb('r0', o); a.label(z)
-    a.mov('r2', 0)                                                                                          # parado há quanto tempo?
-    for c, o in ((0x40, PX), (0x44, PY)):
-        z = novo(); a.ldr_i('r0', 'r4', c); a.lsl('r0', 'r0', 16); a.lsr('r0', 'r0', 24); a.lb('r1', o); a.alu('cmp', 'r0', 'r1'); a.bc('eq', z); a.sb('r0', o); a.mov('r2', 1); a.label(z)
-    a.cmpi('r2', 0); a.bc('eq', 'parado1'); a.pbi(0, PARADO); a.b('parado2')
-    a.label('parado1'); a.lb('r0', PARADO); a.cmpi('r0', ESPERA); a.bc('hs', 'parado2'); a.addi('r0', 1); a.sb('r0', PARADO)
-    a.label('parado2')
     a.lb('r0', REL); a.addi('r0', 1); a.sb('r0', REL); a.lb('r0', T); a.addi('r0', 1); a.sb('r0', T)
     a.lb('r0', EV)
     for e, l in ((SOCO, 'soco'), (PEDRA, 'pedra'), (TIRO, 'tiro'), (AGARRA, 'agarra'), (SEGURA, 'segura'), (OLA, 'ola'), (DOR, 'dor'), (FIM, 'fimgolpe'), (ENGOL, 'engol'), (SERRA, 'serra'), (BUSCA, 'busca'), (CARREGA, 'carrega')): a.cmpi('r0', e); a.far('eq', l)
@@ -190,13 +185,15 @@ def codigo(var, acha2, tipode):
     # ===== segue o Kirby e procura inimigo =====
     a.label('segue')
     pose('I'); a.bl('junta'); a.bl('comida'); a.bc('ne', 'vaiboca')
-    a.lb('r0', COOL); a.cmpi('r0', 0); a.bc('ne', 'segue1')
     a.lb('r0', REL); a.mov('r1', 7); a.alu('and_', 'r0', 'r1'); a.alu('cmp', 'r0', 'r5'); a.bc('ne', 'segue1')
     a.ldr_i('r0', 'r4', 8); a.ldr_lit('r1', 0x08000000); a.alu('tst', 'r0', 'r1'); a.bc('ne', 'segue1')      # cena
+    a.lb('r0', COOL); a.cmpi('r0', 0); a.bc('eq', 'descansada')                                              # tomando fôlego entre golpes: sem inimigo por perto, já vai nos blocos
+    a.movh('r0', 'r4'); a.chama(acha2); a.cmpi('r0', 0); a.bc('ne', 'segue1'); a.b('vebloco')
+    a.label('descansada')
     a.lb('r0', VEZ); a.lsr('r0', 'r0', 1); a.bc('lo', 'kbicho'); a.bl('corda'); a.cmpi('r0', 0); a.bc('ne', 'achoucorda')   # corda e inimigo por perto: uma vez cada
     a.label('kbicho'); a.movh('r0', 'r4'); a.chama(acha2); a.cmpi('r0', 0); a.bc('ne', 'achou')
     a.bl('corda'); a.cmpi('r0', 0); a.bc('ne', 'achoucorda')
-    a.lb('r0', PARADO); a.cmpi('r0', ESPERA); a.bc('lo', 'segue1'); a.lb('r0', QV); a.cmpi('r0', 0); a.bc('ne', 'segue1')
+    a.label('vebloco'); a.lb('r0', QV); a.cmpi('r0', 0); a.bc('ne', 'segue1')
     a.bl('blocos'); a.cmpi('r0', 0); a.bc('eq', 'segue1'); muda(BUSCA); a.b('andou')
     a.label('achoucorda'); a.str_i('r0', 'r6', ALVO); a.movh('r7', 'r0'); a.lb('r0', VEZ); a.addi('r0', 1); a.sb('r0', VEZ); a.mov('r0', SERRA); a.b('comecou')
     a.label('achou')
@@ -533,7 +530,7 @@ def codigo(var, acha2, tipode):
     a.push(['r4', 'r7']); a.movh('r4', 'r0'); a.movh('r7', 'r1'); a.nivel('r2', 'r3'); a.movh('r3', 'r2'); a.addi('r3', 0xBC); a.ldrh_i('r3', 'r3', 0); a.lsr('r3', 'r3', 4); a.alu('mul', 'r1', 'r3'); a.add_r('r1', 'r1', 'r0')
     a.mov('r0', 0xF0); a.lsl('r0', 'r0', 1); a.ldr_r('r0', 'r2', 'r0')                                       # +0x1E0: a lista
     a.ldr_lit('r3', guia.PORTA_NIVEL); a.ldrb_r('r2', 'r2', 'r3'); a.ldr_lit('r3', 1950); a.alu('mul', 'r2', 'r3'); a.ldr_lit('r3', guia.MAPA); a.add_r('r2', 'r2', 'r3'); a.ldrb_r('r1', 'r2', 'r1')
-    a.cmpi('r1', 0xF0); a.bc('lo', 'anao'); a.cmpi('r1', 0xF7); a.bc('hi', 'anao')
+    a.cmpi('r1', METAL); a.bc('ne', 'anao')
     a.label('aficha')
     a.ldrb_i('r2', 'r0', 0); a.cmpi('r2', 0); a.bc('eq', 'anao'); a.cmpi('r2', 1); a.bc('ne', 'aoutra')
     for k, r_ in ((2, 'r4'), (3, 'r7'), (1, 'r1')): a.ldrb_i('r2', 'r0', k); a.alu('cmp', 'r2', r_); a.bc('ne', 'aoutra')
@@ -578,8 +575,8 @@ def codigo(var, acha2, tipode):
     a.label('bfimb'); a.h(0xB000 | 92 // 4); a.pop(['r4', 'r5', 'r6', 'r7']); a.pop(['r1']); a.bx('r1')
     a.label('bserve')                                                                                       # r0 = coluna da janela -> ne = serve (e já anota)
     a.push([], lr=True); a.spr('r1', X0 // 4 + 1); a.add_r('r0', 'r0', 'r1'); a.spr('r1', Y0 // 4 + 1); a.spr('r2', LIN // 4 + 1); a.add_r('r1', 'r1', 'r2'); a.sb('r0', BX); a.sb('r1', BY)
-    a.bl('pisa'); a.bc('ne', 'bnserve'); a.lb('r0', BX); a.lb('r1', BY); a.bl('acha'); a.b('bsfim')
-    a.label('bnserve'); a.mov('r0', 0)
+    a.bl('acha'); a.cmpi('r0', 0); a.bc('eq', 'bsfim'); a.lb('r0', BX); a.lb('r1', BY); a.bl('pisa'); a.bc('eq', 'blivre'); a.mov('r0', 0); a.b('bsfim')
+    a.label('blivre'); a.mov('r0', 1)
     a.label('bsfim'); a.pop(['r1']); a.cmpi('r0', 0); a.bx('r1')
     a.pool()
     # quadra(): o bloco na mão acompanha a mão; solto (jogado, ou ela levou um golpe), voa em arco e estoura
