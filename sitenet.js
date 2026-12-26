@@ -440,11 +440,13 @@ const AutoCoop = {
   },
   // quem é o host (mestre do cabo) quando estão juntos: André (internet por cabo), depois Sandro, depois qualquer outro, e o
   // Luan por último (pedido do usuário em 07/11/2026). Mesmo nome de sala em todos = mesma ordem em todos
-  HOSTS: ["andre", "sandro"], ULTIMOS: ["luan"],
+  // 25/12/2026: o Evandro também está no cabo. Nos Kirbys ele é o primeiro (o mundo é o dele); no Pokémon vem depois do André
+  HOSTS: ["andre", "evandro", "sandro"], HOSTS_KIRBY: ["evandro", "andre", "sandro"], ULTIMOS: ["luan"],
   prioridade(run, names) {
     if (!run || !Array.isArray(names)) return;
     const norm = (n) => String(n || "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
-    const v = names.map((n) => { const k = norm(n), i = this.HOSTS.indexOf(k); return i >= 0 ? i : this.ULTIMOS.includes(k) ? 8 : 5; });
+    const hosts = kirbyMundo(run.romSha1) ? this.HOSTS_KIRBY : this.HOSTS;
+    const v = names.map((n) => { const k = norm(n), i = hosts.indexOf(k); return i >= 0 ? i : this.ULTIMOS.includes(k) ? 8 : 5; });
     run.worker.postMessage({ t: "caboPrio", v });
   },
   // nomes no topo da tela: eu primeiro (você) e quem está agora no meu Wi-Fi. Antes ficavam os da sala velha depois que ela
