@@ -73,3 +73,21 @@ Pedido (25/12/2026): gameplay da versão PS3/360, dentro do site, 2 jogadores, o
 4. Pose do amigo por WebRTC (já usado em game.js/sitenet.js). 5. Tails Werehog. 6. Inimigos do host.
 
 Nunca pôr arquivos do jogo nem código gerado dele no repositório.
+
+## PRÓXIMO: 60 FPS (pedido do Sandro em 25/12/2026, adiado por ele para outro dia)
+
+Prioridade dele: "PRIORIZE O 60FPS". Nada foi otimizado ainda; só o medidor ficou pronto, e nenhum perfil foi gravado (parou no meio).
+
+- **Números de hoje:** menu 4 a 13 quadros por segundo no Chrome (cerca de 900 desenhos por quadro); telas leves 50 ou mais.
+  No Firefox os logos ficaram entre 1 e 17. Há travadas ao montar shaders e carregar (um quadro de 7,7 s com 14 programas novos).
+- **PC dele:** i7-1255U (2 núcleos fortes + 8 fracos) e vídeo integrado Iris Xe. Não prometer 60 antes de medir.
+- **Começar por aqui**, em `hack-fonte/unleashed/pc/`:
+  1. `bash liga_perfil.sh` liga a versão com nome das funções em `pagina/perfil/` (8 s; já feita uma vez). Refazer se o motor mudar.
+  2. `TECLAS="50:Enter" node perfil.js 58 6` abre `pagina/perfil.html` no Chrome sem janela e grava `saida/perfil.txt`
+     (quanto cada thread trabalha e em quais funções). O perfil.js ainda não rodou até o fim: conferir se funciona.
+  3. Decidir pelo resultado se o limite é a CPU do jogo, o interpretador de SPU ou os desenhos (rsx_gl.cpp).
+- **Candidatos, todos por confirmar no perfil:** ppu_184 compilado sem otimização (-O0); ppu_077 vem de obj/dbg_a.cpp; ligação em -O1;
+  código de depuração em rsx_gl.cpp; SPU interpretado (traduzir os programas mais usados); juntar desenhos; guardar shaders prontos;
+  resolução menor (F1CE_SCALE, hoje 1280x720).
+- Também falta: save (cellSaveDataFixedLoad2/Save2) e som picotando.
+- Medir também no Firefox (fotoff.js), que é o navegador que ele usa.
