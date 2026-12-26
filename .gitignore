@@ -11,3 +11,7 @@ hack-fonte/sapphire/teste/*.png
 __pycache__/
 hack-fonte/unleashed/pc/
 JOGO-SONIC/
+
+# jogo num arquivo so (nunca vai para o GitHub)
+*.sonic
+*.sonic.tmp

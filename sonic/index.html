@@ -45,10 +45,10 @@ dialog::backdrop { background: #000a; }
     <div class="row"><label for="nome">Nome</label><input id="nome" maxlength="16" placeholder="Seu nome"></div>
     <div class="row"><label for="jogo">ROM</label>
       <span id="rom" class="sub grow">Sonic Unleashed</span>
-      <input id="pasta" type="file" webkitdirectory hidden>
+      <input id="pasta" type="file" accept=".sonic" hidden>
       <select id="jogo"><option>Sonic Unleashed</option></select>
     </div>
-    <p class="sub">Escolha um jogo da lista. O Jogar pede a pasta do jogo: Downloads, kirbynet-site-retroarchz, JOGO-SONIC.</p>
+    <p class="sub">Escolha um jogo da lista. O Jogar pede um arquivo só: Sonic Unleashed.sonic, em Downloads, kirbynet-site-retroarchz.</p>
   </div>
   <div class="row">
     <button id="jogar" class="ghost">▶ Jogar</button>
@@ -58,7 +58,7 @@ dialog::backdrop { background: #000a; }
 </section>
 <dialog id="dlg-ajuda" aria-label="Ajuda">
   <h2>Como abrir</h2>
-  <p class="sub">Toque em Jogar e escolha a pasta JOGO-SONIC, dentro de Downloads e kirbynet-site-retroarchz. O Firefox pergunta se quer enviar os arquivos: pode aceitar, eles são lidos deste computador e não saem dele. O Firefox pede a pasta toda vez; o Chrome e o Edge lembram.</p>
+  <p class="sub">Toque em Jogar e escolha o arquivo Sonic Unleashed.sonic, dentro de Downloads e kirbynet-site-retroarchz. O jogo inteiro está nele e nada sai deste computador. O Firefox pede o arquivo toda vez; o Chrome e o Edge lembram.</p>
   <h2 style="margin-top:18px">Este aparelho aguenta?</h2>
   <p id="v" role="status">Testando…</p>
   <ul id="l" class="lista"></ul>
@@ -86,7 +86,7 @@ dialog::backdrop { background: #000a; }
   <button id="cheia" class="ghost">⛶ Tela cheia</button>
   <span id="fps"></span><span id="aviso" role="status"></span>
 </div>
-<script src="aba.js?v=20261226003000"></script>
+<script src="aba.js?v=20261226010000"></script>
 <script src="teste.js?v=20261225205409"></script>
 </body>
 </html>
