@@ -243,6 +243,7 @@ def hook():
     a.alu('cmp', 'r5', 'r1'); a.bfar('hs', 'notmk')  # só jogador humano (os ajudantes do computador não)
     a.ldr_lit('r1', MKF); a.ldrb_r('r0', 'r1', 'r5')
     a.cmpi('r0', MKON); a.bfar('ne', 'notmk')    # tinta escolhida na Collection Room: Sapphire
+    a.movh('r0', 'r4'); a.movh('r1', 'r5'); a.ldr_lit('r3', __import__('mao').CODIGO | 1); a.bl('callr3')   # mini Master Hand (V): também com ele
     # --- Meta Knight: esconde o Kirby e o chapéu ---
     a.ldr_lit('r1', 0x80000)
     a.ldr_i('r0', 'r7', 8); a.alu('orr', 'r0', 'r1'); a.str_i('r0', 'r7', 8)
