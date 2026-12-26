@@ -25,9 +25,13 @@ EV, T, HP, INV, COOL, VEZ, CUR, X, Y, VX, VY, ALVO, LADO, POSE, ATIVA, REL, SALA
 SPR, SPRB, BALAS, NBALAS, TECLA, FOLGA = 44, 84, 124, 3, 0x9C, 0x9D     # bala: x, y (pixels), vida, lado; TECLA = V no quadro anterior; FOLGA = quadros sem se machucar depois de acertar
 LADOK, VIROU, LADOG = 32, 33, 34     # lado em que segue o Kirby, há quantos quadros ele virou, lado do alvo em que ela golpeia (fixo)
 SEGUE, SOCO, PEDRA, TIRO, AGARRA, SEGURA, OLA, DOR, FIM = range(9)
-# poses: [(quadros, quadro da 0x335)], em laço; 'p' = de pedra
-POSES = {'I': [(13, 0), (11, 1), (9, 2), (11, 3), (13, 4), (11, 5), (9, 6), (11, 7)], 'P': [(9, 8), (250, 9)], 'S': [(250, 'p')], 'G': [(10, 11), (250, 12)],
-         'R': [(9, 13), (250, 12)], 'A': [(10, 14), (250, 15)], 'F': [(250, 16)], 'O': [(12, 22), (14, 23)], 'D': [(250, 20)], 'B': [(4, 30), (4, 31), (4, 32)]}
+# poses: [(quadros, quadro da 0x335)], em laço; 'p' = de pedra. Parada, ela só respira: o Sandro achou frenético o ciclo de 8 dedos do jogo
+# o relógio da animação (sprite + 0x16) é s16 em 1/256 de quadro: mais de 127 quadros num desenho estoura e ele passa na hora.
+# E ninguém pode zerar esse campo a cada quadro, senão a animação corre a 60 desenhos por segundo
+SEGURE = lambda f: [(120, f)] * 3
+POSES = {'I': [(50, 0), (14, 1), (14, 2), (26, 3), (14, 2), (14, 1)], 'P': [(9, 8), *SEGURE(9)], 'S': [*SEGURE('p')], 'G': [(16, 11), *SEGURE(12)],
+         'R': [*SEGURE(12)], 'A': [*SEGURE(14)], 'F': [*SEGURE(16)], 'O': [(20, 22), (20, 23)], 'D': [*SEGURE(20)], 'B': [*SEGURE(30)]}
+assert all(q <= 127 for p in POSES.values() for q, _ in p)
 NOMES = list(POSES)
 
 
@@ -75,7 +79,7 @@ def codigo(var, acha2, tipode):
     def novo():
         n[0] += 1; return 'm%d' % n[0]
     def muda(e): a.pbi(e, EV); a.pbi(0, T)
-    def volta(cool=120): muda(SEGUE); a.pbi(cool, COOL); a.b('andou')
+    def volta(cool=70): muda(SEGUE); a.pbi(cool, COOL); a.b('andou')
     def acertou():                            # segura a pose do golpe um instante, recuando, e só então volta
         a.bl('treme'); a.pbi(60, FOLGA); a.bl('rebate'); muda(FIM); a.b('andou')
     def som(k): a.ldr_lit('r0', k); a.bl('som')
@@ -112,7 +116,7 @@ def codigo(var, acha2, tipode):
     a.label('chamada')
     a.ldr_lit('r0', 0x100); a.ldrb_r('r0', 'r4', 'r0'); a.cmpi('r0', 0); a.bc('eq', 'fim1')              # Kirby sem vida: parada
     a.lb('r0', ATIVA); a.cmpi('r0', 0); a.bc('ne', 'viva')
-    a.pbi(1, ATIVA); a.pbi(40, INV); a.pbi(130, COOL); muda(OLA)
+    a.pbi(1, ATIVA); a.pbi(0, INV); a.pbi(40, FOLGA); a.pbi(100, COOL); muda(OLA)
     a.mov('r0', 0)
     for k in range(NBALAS): a.mov('r1', BALAS + 8 * k + 4); a.strb_r('r0', 'r6', 'r1')
     a.bl('perto'); a.bl('estouro'); som(SOM_SAI)
@@ -153,7 +157,7 @@ def codigo(var, acha2, tipode):
     a.label('dor')                                                                                          # recua, freando
     pose('D'); a.bl('freia'); a.lb('r0', T); a.cmpi('r0', 28); a.bc('lo', 'segue1'); volta()
     a.label('fimgolpe')
-    a.bl('freia'); a.lb('r0', T); a.cmpi('r0', 22); a.bc('lo', 'segue1'); volta(230)
+    a.bl('freia'); a.lb('r0', T); a.cmpi('r0', 22); a.bc('lo', 'segue1'); volta(130)
     a.pool()
 
     # ===== soco lateral: recua ao lado do alvo e avança =====
@@ -181,7 +185,7 @@ def codigo(var, acha2, tipode):
     a.pool()
     # ===== tiro de dedo: três balas =====
     a.label('tiro')
-    a.lb('r0', T); a.cmpi('r0', 118); a.bc('lo', 'tiro0'); volta(230); a.label('tiro0')
+    a.lb('r0', T); a.cmpi('r0', 118); a.bc('lo', 'tiro0'); volta(130); a.label('tiro0')
     a.bl('vale'); a.bc('ne', 'mirando'); a.lb('r0', T); a.cmpi('r0', 46); a.far('lo', 'desiste'); a.b('atira')
     a.label('mirando'); a.mov('r2', 62); a.bl('aolado'); a.mov('r2', 5); a.bl('vai')
     a.label('atira')
@@ -194,7 +198,7 @@ def codigo(var, acha2, tipode):
     a.add_r('r2', 'r2', 'r6'); a.lb('r1', LADO); a.strb_i('r1', 'r2', 5); a.mov('r0', 48); a.strb_i('r0', 'r2', 4)
     a.ldr_i('r0', 'r6', X); a.asr('r0', 'r0', 8); a.cmpi('r1', 0); a.bc('eq', 'bdir'); a.subi('r0', 28); a.label('bdir'); a.addi('r0', 14); a.strh_i('r0', 'r2', 0)
     a.ldr_i('r0', 'r6', Y); a.asr('r0', 'r0', 8); a.strh_i('r0', 'r2', 2)
-    pose('R'); a.mov('r0', 0xFF); a.mov('r1', SPR + 0x1B); a.strb_r('r0', 'r6', 'r1'); som(SOM_TIRO); a.b('andou')
+    pose('R'); a.ldr_lit('r0', 0x200); a.lb('r1', LADO); a.cmpi('r1', 0); a.bc('ne', 'coice'); a.neg('r0', 'r0'); a.label('coice'); a.str_i('r0', 'r6', VX); som(SOM_TIRO); a.b('andou')
     # ===== agarrão: pega o inimigo comum, levanta e bate no chão =====
     a.label('agarra')
     pose('A'); a.bl('vale'); a.far('eq', 'desiste'); a.lb('r0', T); a.cmpi('r0', 100); a.far('hs', 'desiste')
@@ -223,7 +227,7 @@ def codigo(var, acha2, tipode):
     a.label('apanha')
     a.bl('machuca'); a.cmpi('r0', 0); a.bc('eq', 'desenha1')
     a.movh('r7', 'r0'); a.lb('r1', EV); a.cmpi('r1', AGARRA); a.bc('ne', 'doeu'); a.ldr_i('r1', 'r6', ALVO); a.alu('cmp', 'r0', 'r1'); a.bc('eq', 'desenha1')   # indo agarrar: encostar no alvo é o golpe
-    a.label('doeu'); a.pbi(80, INV); a.lb('r0', HP); a.subi('r0', 1); a.sb('r0', HP); a.cmpi('r0', 0); a.bc('eq', 'derrota')
+    a.label('doeu'); a.pbi(64, INV); a.lb('r0', HP); a.subi('r0', 1); a.sb('r0', HP); a.cmpi('r0', 0); a.bc('eq', 'derrota')
     a.ldr_i('r0', 'r7', 0x40); a.ldr_i('r1', 'r6', X); a.ldr_lit('r2', 0x1C0); a.alu('cmp', 'r1', 'r0'); a.bc('ge', 'recua'); a.neg('r2', 'r2')
     a.label('recua'); a.str_i('r2', 'r6', VX); a.mov('r0', 0); a.str_i('r0', 'r6', VY); muda(DOR); som(SOM_DOR)
     a.label('desenha1'); a.b('desenha')
@@ -241,9 +245,9 @@ def codigo(var, acha2, tipode):
     a.ldr_lit('r0', LOCAL); a.ldrb_i('r0', 'r0', 0); a.ldr_lit('r1', 0x1A8); a.alu('mul', 'r0', 'r1'); a.ldr_lit('r1', KIRBYS + 0x60); a.ldrh_r('r0', 'r1', 'r0'); a.ldrh_i('r1', 'r6', SALA)
     a.alu('cmp', 'r0', 'r1'); a.bc('ne', 'fim')                                                               # só na sala do jogador deste aparelho
     a.ldr_i('r0', 'r4', 8); a.ldr_lit('r1', 0x400); a.alu('tst', 'r0', 'r1'); a.far('ne', 'fim')              # Kirby escondido (porta, cena): ela também
-    a.lb('r0', INV); a.mov('r1', 4); a.alu('tst', 'r0', 'r1'); a.bc('ne', 'sembrilho')                       # machucada: pisca
+    a.lb('r0', INV); a.mov('r1', 8); a.alu('tst', 'r0', 'r1'); a.bc('ne', 'sembrilho')                       # machucada: pisca
     a.movh('r0', 'r6'); a.addi('r0', SPR); a.ldr_i('r1', 'r6', X); a.asr('r1', 'r1', 8); a.ldr_i('r2', 'r6', Y); a.asr('r2', 'r2', 8)
-    a.lb('r3', HP); a.cmpi('r3', 2); a.bc('hi', 'firme'); a.lb('r3', REL); a.lsl('r3', 'r3', 30); a.lsr('r3', 'r3', 31); a.add_r('r1', 'r1', 'r3')   # fraca: treme
+    a.lb('r3', HP); a.cmpi('r3', 2); a.bc('hi', 'firme'); a.lb('r3', REL); a.lsl('r3', 'r3', 27); a.lsr('r3', 'r3', 31); a.add_r('r1', 'r1', 'r3')   # fraca: treme
     a.label('firme'); a.lb('r3', LADO); a.bl('poe')
     a.label('sembrilho')
     a.mov('r7', 0)
@@ -260,7 +264,7 @@ def codigo(var, acha2, tipode):
     a.movh('r2', 'r6'); a.addi('r2', SPR); a.ldr_lit('r0', VRAM); a.lsl('r3', 'r5', 9); a.add_r('r0', 'r0', 'r3'); a.alu('cmp', 'r7', 'r2'); a.bc('eq', 'avram'); a.ldr_lit('r2', 0x180); a.add_r('r0', 'r0', 'r2')
     a.label('avram'); a.str_i('r0', 'r7', 0)
     a.ldr_lit('r0', ANIM); a.strh_i('r0', 'r7', 0xC); a.mov('r0', 0x10); a.strb_i('r0', 'r7', 0x1C); a.strb_i('r5', 'r7', 0x1F)
-    a.mov('r0', 0); a.strh_i('r0', 'r7', 0x16); a.ldrh_i('r0', 'r4', 0x10 + 0x14); a.subi('r0', 0x40); a.strh_i('r0', 'r7', 0x14)
+    a.ldrh_i('r0', 'r4', 0x10 + 0x14); a.subi('r0', 0x40); a.strh_i('r0', 'r7', 0x14)
     a.ldrb_i('r0', 'r7', 0x1A); a.alu('cmp', 'r0', 'r1'); a.bc('eq', 'mesma'); a.strb_i('r1', 'r7', 0x1A); a.mov('r0', 0xFF); a.strb_i('r0', 'r7', 0x1B)
     a.label('mesma'); a.movh('r0', 'r7'); a.chama(PASSO_ANIM); a.cmpi('r0', 0); a.bc('ne', 'animou')
     a.mov('r0', 0xFF); a.strb_i('r0', 'r7', 0x1B); a.movh('r0', 'r7'); a.chama(PASSO_ANIM)
@@ -324,7 +328,7 @@ def codigo(var, acha2, tipode):
     a.ldr_i('r1', 'r4', 0x44); a.ldr_lit('r0', 20 << 8); a.sub_r('r1', 'r1', 'r0'); a.add_r('r1', 'r1', 'r3')
     a.ldr_lit('r3', 22 << 8); a.cmpi('r2', 0); a.bc('ne', 'lesq'); a.neg('r3', 'r3')
     a.label('lesq'); a.ldr_i('r0', 'r4', 0x40); a.add_r('r0', 'r0', 'r3'); a.bx('lr')
-    a.label('junta'); a.push([], lr=True); a.bl('lugar'); a.mov('r2', 6); a.bl('vai'); a.pop(['r0']); a.bx('r0')
+    a.label('junta'); a.push([], lr=True); a.bl('lugar'); a.mov('r2', 5); a.bl('vai'); a.pop(['r0']); a.bx('r0')
     a.label('perto')
     a.push([], lr=True); a.ldr_i('r0', 'r4', 8); a.mov('r1', 1); a.alu('and_', 'r0', 'r1'); a.sb('r0', LADOK); a.bl('lugar'); a.mov('r2', 0); a.str_i('r2', 'r6', VX); a.str_i('r2', 'r6', VY); a.str_i('r0', 'r6', X); a.str_i('r1', 'r6', Y); a.mov('r1', 0x60); a.ldrh_r('r0', 'r4', 'r1'); a.strh_i('r0', 'r6', SALA); a.pop(['r0']); a.bx('r0')
     # centro() -> r0, r1 = meio do alvo r7. aolado(r2 = pixels): ao lado dele, do lado em que a mão está; vira a mão para ele
