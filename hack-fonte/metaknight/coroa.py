@@ -118,7 +118,7 @@ MAPA_CHEIA = [(0, 0), (2, 1), (4, 2), (6, 3), (8, 4), (10, 5), (48, 6), (49, 6),
 
 
 def patches():
-    import am, aponta
+    import am, aponta, mao
     from am import R, ROM, u16, u32, script, ANIMS, ATTRS, OAMDATA
     tab = lambda p: [(u16(R(p) + 4 * i), ROM[R(p) + 4 * i + 2]) for i in range(185)]
     normal, burning = tab(NORMAL), tab(u32(R(0x08D60FDC) + 4 * BURNING))
@@ -212,6 +212,7 @@ def patches():
         b += struct.pack('<iiI', -1, *blocos(a, f)) + struct.pack('<ii', n, quadro(a, f, 0, 0))
     assert dedo + 5 == aponta.VSOPRO, dedo + 5
     vazia[36] = (ANIM, nvar + len(variantes)); variantes.append(b + struct.pack('<i', -4))
+    vmao = nvar + len(variantes); vs, (at_mao, blocos_mao) = mao.variantes(novo, am.TILES4); variantes.extend(vs)   # mini Master Hand
 
     # dados: listas da animação 0x157 (as originais + as novas) no fim da ROM
     n = nvar + len(variantes)
@@ -234,7 +235,7 @@ def patches():
     sitio = struct.pack('<HHHI', 0x4900 | 1, 0x4708, 0x46C0, CODIGO | 1)      # ldr r1, =CODIGO; bx r1
     return [(z(SITIO), sitio), (z(PALS), struct.pack('<HH', ANIM, ANIM)), (z(CODIGO), cod), (z(PALETA), struct.pack('<16H', *cores)), (z(TABS), tabs + dados), (z(am.TILES4) + 32 * des, desenhos),
             (z(ANIMS) + 4 * ANIM, struct.pack('<I', DADOS)), (z(ATTRS) + 4 * ANIM, struct.pack('<I', at_attrs)),
-            (z(OAMDATA) + 4 * ANIM, struct.pack('<I', at_oam))] + aponta.patches(dedo, dedo + 1, dedo + 4)
+            (z(OAMDATA) + 4 * ANIM, struct.pack('<I', at_oam))] + aponta.patches(dedo, dedo + 1, dedo + 4, vmao) + [(z(at_mao), blocos_mao)]
 
 
 def lugar_normal(a):

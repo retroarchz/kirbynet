@@ -23,6 +23,8 @@ RNG, REMOTO, ESPECIAL, CUTTER = 0x030068D8, 0x0203F900, 0x0203FFB8, 0x0203FFD0
 # MKANT[i] = como estava no quadro anterior. Troca na hora de apertar, igual em todos os aparelhos
 # coroa do Kirby preto (tecla 1 no site, bit 0x2000): metaknight/aponta.py liga e desliga
 COKEY = 0x0203FFE4
+# mini Master Hand do Kirby preto (tecla V no site, bit 0x4000): metaknight/mao.py chama e guarda
+MAOKEY = 0x0203FFF0
 MKF, MKBTN, MKANT, PALETA_KIRBY = 0x0203F9F4, 0x0203F9F8, 0x0203F9FC, 0x0803E558
 
 a = Asm(BASE)
@@ -44,6 +46,7 @@ a.lsl('r0', 'r2', 21); a.lsr('r0', 'r0', 31); a.ldr_lit('r1', ESPECIAL); a.strb_
 a.lsl('r0', 'r2', 20); a.lsr('r0', 'r0', 31); a.ldr_lit('r1', CUTTER); a.strb_r('r0', 'r1', 'r6')
 a.lsl('r0', 'r2', 19); a.lsr('r0', 'r0', 31); a.ldr_lit('r1', MKBTN); a.strb_r('r0', 'r1', 'r6')
 a.lsl('r0', 'r2', 18); a.lsr('r0', 'r0', 31); a.ldr_lit('r1', COKEY); a.strb_r('r0', 'r1', 'r6')
+a.lsl('r0', 'r2', 17); a.lsr('r0', 'r0', 31); a.ldr_lit('r1', MAOKEY); a.strb_r('r0', 'r1', 'r6')
 a.addi('r6', 1); a.cmpi('r6', 4); a.bc('lt', 'cada')
 a.label('fim')
 # Shift: troca Meta Knight <-> Kirby de quem apertou agora; voltando a Kirby, o jogo recarrega a cor da tinta dele

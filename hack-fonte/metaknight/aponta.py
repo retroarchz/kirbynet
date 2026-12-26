@@ -9,7 +9,7 @@ que derrota com um toque. A tecla já chega por jogador (sozinho e no multiplaye
 Os desenhos entram como variantes novas da animação 0x157 (coroa.py, que chama variantes())."""
 import struct
 from thumb import Asm
-import guia
+import guia, mao
 
 COR, PRETO, PODER = 0xDF, 5, 100
 DEFKEY, ANTES = 0x0203FFB8, 0x0203FFE0      # ANTES: 4 bytes, tecla no quadro anterior
@@ -274,6 +274,7 @@ def gatilho(a):
     a.mov('r1', 0xD8); a.strb_r('r0', 'r4', 'r1')
     a.ldr_lit('r0', CODIGO | 1); a.mov('r1', 0x78); a.add_r('r1', 'r4', 'r1'); a.str_i('r0', 'r1', 0)
     a.label('semdedo')
+    a.movh('r0', 'r4'); a.movh('r1', 'r5'); a.ldr_lit('r3', mao.CODIGO | 1); a.bl('callr3')              # mini Master Hand (tecla V, mao.py)
 
 
 def varre(a):
@@ -474,10 +475,11 @@ def codigo(vcorpo, vraio, vprep, acha):
     return b, a.labels
 
 
-def patches(vcorpo, vraio, vprep):
-    g, acha = guia.monta(QUADROS)
-    b, onde = codigo(vcorpo, vraio, vprep, acha)
+def patches(vcorpo, vraio, vprep, vmao):
+    g, og = guia.monta(QUADROS)
+    b, onde = codigo(vcorpo, vraio, vprep, og['acha'])
+    m = mao.monta(vmao, og, onde)
     assert len(g) <= guia.LIMITE - guia.CODIGO, hex(len(g))
     return [(CODIGO - 0x08000000, b), (SITIO - 0x08000000, struct.pack('<HHI', 0x4900, 0x4708, onde['dano'] | 1)),
             (BLOCO - 0x08000000, struct.pack('<HHI', 0x4800, 0x4700, onde['bloco'] | 1)), (PAREDE_LIT - 0x08000000, struct.pack('<I', onde['parede'] | 1)),
-            (guia.CODIGO - 0x08000000, g), (guia.TIPO - 0x08000000, guia.tipos())]
+            (guia.CODIGO - 0x08000000, g), (guia.TIPO - 0x08000000, guia.tipos()), (mao.CODIGO - 0x08000000, m)]

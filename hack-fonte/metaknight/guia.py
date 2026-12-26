@@ -15,7 +15,7 @@ REC, REC_T = 0x0203C800, 128        # 8 fichas (2 raios por jogador)
 CONTA = 0x0203CC00
 # invencíveis: nem o raio procura, nem o "puft" pega (Gordo, bomba do Dark Mind, canhão Shotzo)
 INVENCIVEL = (0x06, 0x30, 0x35)
-SO_BICHO = 40                # ficha + 40 = 1: "puft" (sem a coroa), só inimigo COMUM que está na tela; bloco vira parede
+SO_BICHO = 40                # ficha + 40 = 2: mini Master Hand (mao.py), o mesmo que 1 mas também chefes; 1: "puft" (sem a coroa), só inimigo COMUM que está na tela; bloco vira parede
 CAMERA = 0x14                # câmera do jogador no nível, sem o tremor (igual em todos os aparelhos)
 PEDRAS = (0x79, 0x7D, 0x7E, 0x88, 0x89)
 LIM2 = 5                    # se o alvo saiu do lugar, procura de novo só aqui perto
@@ -183,7 +183,8 @@ def codigo(q):
     a.lsl('r0', 'r7', 2); a.ldr_r('r4', 'r6', 'r0'); a.cmpi('r4', 0); a.bfar('eq', 'comeca')
     a.mov('r0', 0x82); a.ldrb_r('r0', 'r4', 'r0')
     a.spr('r1', 8); a.addi('r1', SO_BICHO); a.ldrb_i('r1', 'r1', 0); a.cmpi('r1', 0); a.bc('eq', 'todos')
-    a.cmpi('r0', 0x36); a.bc('eq', 'outro0'); a.cmpi('r0', 0x37); a.bc('hi', 'outro0')                                                                     # 0x36 Shadow Kirby, 0x38 em diante subchefes, chefes e objetos
+    a.cmpi('r0', 0x36); a.bc('eq', 'outro0'); a.cmpi('r0', 0x52); a.bc('hi', 'outro0'); a.cmpi('r1', 2); a.bc('eq', 'comchefe'); a.cmpi('r0', 0x37); a.bc('hi', 'outro0')
+    a.label('comchefe')                                                                     # 0x36 Shadow Kirby, 0x38 em diante subchefes, chefes e objetos
     a.ldrb_i('r1', 'r4', 0); a.cmpi('r1', 1); a.bc('ne', 'outro0')
     a.ldr_i('r1', 'r4', 8); a.ldr_lit('r2', 0x1200); a.alu('tst', 'r1', 'r2'); a.bc('ne', 'outro0')
     a.mov('r3', 0x60); a.spr('r2', 6); a.ldrh_r('r2', 'r2', 'r3'); a.ldrh_r('r1', 'r4', 'r3'); a.alu('cmp', 'r1', 'r2'); a.bc('ne', 'outro0')
@@ -207,7 +208,8 @@ def codigo(q):
     a.cmpi('r0', 0x6D); a.bc('eq', 'botao'); a.cmpi('r0', 0x86); a.bc('ne', 'outro1')
     a.label('botao'); a.mov('r1', 0x78); a.ldr_r('r1', 'r4', 'r1'); a.ldr_lit('r2', BOTAO_SOLTO); a.alu('cmp', 'r1', 'r2'); a.bc('ne', 'outro')
     a.label('serve')                                                                                            # o golpe do raio (0x400) pega nele?
-    a.ldr_i('r1', 'r4', 0x5C); a.mov('r2', 4); a.lsl('r2', 'r2', 8); a.alu('tst', 'r1', 'r2'); a.bc('ne', 'outro')
+    a.ldr_i('r1', 'r4', 0x5C); a.mov('r2', 4); a.lsl('r2', 'r2', 8); a.spr('r3', 8); a.addi('r3', SO_BICHO); a.ldrb_i('r3', 'r3', 0); a.cmpi('r3', 2); a.bc('ne', 'raioele'); a.lsl('r2', 'r2', 2)   # a mão bate com 0x1000
+    a.label('raioele'); a.alu('tst', 'r1', 'r2'); a.bc('ne', 'outro')
     a.label('pedrona')
     a.mov('r1', 0x3D); a.ldrsb('r0', 'r4', 'r1'); a.mov('r1', 0x3F); a.ldrsb('r1', 'r4', 'r1'); a.add_r('r0', 'r0', 'r1'); a.asr('r0', 'r0', 1); a.ldr_i('r1', 'r4', 0x44); a.asr('r1', 'r1', 8); a.add_r('r0', 'r0', 'r1')
     a.bl('lugar'); a.bc('hs', 'outro'); a.mov('r1', 0x80); a.alu('orr', 'r1', 'r7'); a.strb_r('r1', 'r3', 'r0')
@@ -354,15 +356,17 @@ def codigo(q):
 
     # ===== acha(r0 = kirby) -> r0 = inimigo COMUM mais perto (a mesma busca do raio, por caminho aberto), ou 0 =====
     # A ficha fica na pilha: a busca só usa os primeiros 44 bytes. O Kirby vira para o lado do inimigo.
-    a.label('acha')
-    a.push(['r4', 'r5', 'r6', 'r7'], lr=True); a.subsp(48); a.movh('r4', 'r0'); a.mov('r1', 0x56); a.ldrb_r('r5', 'r4', 'r1'); a.addspr('r7', 0)
+    a.label('acha2'); a.mov('r1', 2); a.b('busca')                                                               # para a mini mão: também chefes, e o Kirby não vira
+    a.label('acha'); a.mov('r1', 1)
+    a.label('busca')
+    a.push(['r4', 'r5', 'r6', 'r7'], lr=True); a.movh('r3', 'r1'); a.subsp(48); a.movh('r4', 'r0'); a.mov('r1', 0x56); a.ldrb_r('r5', 'r4', 'r1'); a.addspr('r7', 0)
     a.mov('r0', 0); a.movh('r1', 'r7'); a.mov('r2', 12)
     a.label('zera2'); a.str_i('r0', 'r1', 0); a.addi('r1', 4); a.subi('r2', 1); a.bc('ne', 'zera2')
-    a.mov('r0', 1); a.mov('r1', SO_BICHO); a.strb_r('r0', 'r7', 'r1')
+    a.mov('r1', SO_BICHO); a.strb_r('r3', 'r7', 'r1')
     a.ldr_i('r0', 'r4', 8); a.mov('r1', 1); a.alu('and_', 'r0', 'r1'); a.lsl('r0', 'r0', 1); a.strb_i('r0', 'r7', 9)
     a.bl('plano')
     a.mov('r0', 0); a.ldrb_i('r1', 'r7', 2); a.cmpi('r1', 1); a.bc('ne', 'achou')
-    a.ldr_i('r0', 'r7', 12); a.ldr_i('r1', 'r0', 0x40); a.ldr_i('r2', 'r4', 0x40); a.mov('r3', 1); a.alu('cmp', 'r1', 'r2'); a.bc('eq', 'achou'); a.bc('lt', 'esq'); a.ldr_i('r1', 'r4', 8); a.alu('bic', 'r1', 'r3'); a.b('virou')
+    a.ldr_i('r0', 'r7', 12); a.mov('r1', SO_BICHO); a.ldrb_r('r1', 'r7', 'r1'); a.cmpi('r1', 2); a.bc('eq', 'achou'); a.ldr_i('r1', 'r0', 0x40); a.ldr_i('r2', 'r4', 0x40); a.mov('r3', 1); a.alu('cmp', 'r1', 'r2'); a.bc('eq', 'achou'); a.bc('lt', 'esq'); a.ldr_i('r1', 'r4', 8); a.alu('bic', 'r1', 'r3'); a.b('virou')
     a.label('esq'); a.ldr_i('r1', 'r4', 8); a.alu('orr', 'r1', 'r3')
     a.label('virou'); a.str_i('r1', 'r4', 8)
     a.label('achou'); a.addsp(48); a.pop(['r4', 'r5', 'r6', 'r7']); a.pop(['r1']); a.bx('r1')
@@ -376,7 +380,7 @@ def monta(q):
         for i, (k, v) in enumerate(a.items):
             if k == 'bc' and not -256 <= a.labels[v[1]] - pc - 4 < 256: novos.add(a.onde[i])
             pc += a._size((k, v))
-        if not novos: return a.build(), a.labels['acha']
+        if not novos: return a.build(), a.labels
         LONGE.update(novos)
 
 

@@ -121,6 +121,8 @@ function maskFor(p) {
   if (p === 0 && (down.has("ShiftLeft") || down.has("ShiftRight")) && typeof Cheats !== "undefined" && Cheats.game === "B8KE") m |= 0x1000;
   // idem: 1 liga/desliga a coroa do Kirby preto (bit 0x2000), se ninguém pôs a tecla em outro botão do Jogador 1
   if (p === 0 && down.has("Digit1") && !Object.values(prof.kb).includes("Digit1") && typeof Cheats !== "undefined" && Cheats.game === "B8KE") m |= 0x2000;
+  // idem: V chama/guarda a mini Master Hand do Kirby preto (bit 0x4000)
+  if (p === 0 && down.has("KeyV") && !Object.values(prof.kb).includes("KeyV") && typeof Cheats !== "undefined" && Cheats.game === "B8KE") m |= 0x4000;
   if (pad && prof.stick) {
     const x = pad.axes[0] || 0, y = pad.axes[1] || 0;
     if (x < -0.5) m |= BIT.Esquerda; if (x > 0.5) m |= BIT.Direita;
