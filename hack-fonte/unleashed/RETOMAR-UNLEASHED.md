@@ -108,3 +108,17 @@ menu pesado (921 desenhos) 10-15 -> 17; filme 14 -> ~26 (o filme e de 30). Falta
 - SPU: `aot.sh` traduz `spu/blocos*.txt` (gravar mais com F1CE_SPU_DUMP_BLOCKS). Perfil: `perfil.js`/`le_perfil.py` (Chrome), `perfilff.js`/`le_ff.py` (Firefox).
 - Proximo: no menu pesado ninguem esta cheio, e fila de esperas (jogo -> SPU `linha_cadeia` -> leitor de comandos -> video);
   no logo em video, duas tarefas presas em `spu_aotc_133` (decodificador). 60 de verdade no jogo pede mexer no limite de 30 dele.
+
+### Continuacao 26/12 de madrugada (titulo 28 -> 41 no Firefox, medido NA BATERIA)
+
+- ANTES DE MEDIR: conferir a tomada (`Win32_Battery` BatteryStatus 1 = na bateria). Na bateria tudo cai e as medidas nao se comparam.
+- Jogo num arquivo so: `pacote.py` gera `Sonic Unleashed.sonic` (7,9 GB, fora do Git); `web.sh` troca so o motor dentro dele (6 s).
+  A pagina le o indice e o sw.js abre os blocos na hora. Os filmes ja sao comprimidos: apertar mais quase nao diminui.
+- Nem o RPCS3 tem ajuste de 60 para este jogo: no PS3 ele roda sem trava. O que limita e so a velocidade do motor.
+- Ajustes oficiais do RPCS3 que aliviam (enderecos da versao 1.02; a nossa e a 1.00, achar os equivalentes): borrao de movimento
+  0xe234e8, desfoque 0xe5d7c4, sombras 0xe0464c, reflexos 0xe1eef0 (cada um vira `li r0,0`).
+- Trabalhos graficos em paralelo (`Equipe` em hle_spurs.cpp, SONIC_SPUS=n) e preparo sem copiar 256 KB (188 -> 35 ms por segundo).
+- Tradutor SPU separa os trechos por programa (`separa`): misturados, os grupos nunca valiam. Esse foi o ganho grande.
+- Busca de nome de animacao e de chave (sub_01520990 em ppu_309.cpp): era 12-18% da thread principal.
+- Ferramentas: `mede.sh "PARAMETROS" segundos "teclas"`; `SONIC_TRACO=segundos` + `traco.py` (linha do tempo de 200 ms); `arvore.py`, `ocupa.py`.
+- Menu pesado (921 desenhos, 19): o jogo prepara ~19 ms, trabalhos ~8, programa de desenho ~8, um depois do outro. Proximo: encurtar esses tres.
