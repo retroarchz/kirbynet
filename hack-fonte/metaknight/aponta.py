@@ -6,6 +6,7 @@ que derrota com um toque. A tecla já chega por jogador (sozinho e no multiplaye
 - raio: o tiro da habilidade Laser (sub_0807BCE0) com desenho nosso, sem ricochete, e poder PODER
 - dano: em sub_0809AA10 ("vida -= dano"), golpe com poder PODER tira a vida toda. Quem é imune de verdade (dano <= 0:
   braços do Mega Titan...) continua imune
+- sem a coroa (tecla 1 desligada): sem raio e sem dano; o inimigo comum mais perto na tela fica preso em raios roxos (mao.raios)
 Os desenhos entram como variantes novas da animação 0x157 (coroa.py, que chama variantes())."""
 import struct
 from thumb import Asm
@@ -384,11 +385,10 @@ def codigo(vcorpo, vraio, vprep, acha):
     a.mov('r1', 0xD4); a.strh_r('r0', 'r4', 'r1')
     a.addi('r5', 1); a.strh_i('r5', 'r4', 4)
     a.cmpi('r5', TIRO + 1); a.bfar('ne', 'sai')
-    # --- sem a coroa: nada de raio; o inimigo comum mais perto na tela some ("puft", busca do guia.py). O golpe nasce em cima dele, invisível ---
+    # --- sem a coroa: nada de raio; o inimigo comum mais perto na tela (busca do guia.py) fica preso em raios roxos (mao.raios) ---
     a.mov('r0', 0); a.push(['r0'])
     a.mov('r0', 0x56); a.ldrb_r('r0', 'r4', 'r0'); a.ldr_lit('r1', COROA); a.ldrb_r('r0', 'r1', 'r0'); a.cmpi('r0', 0); a.bc('ne', 'raio')
-    a.movh('r0', 'r4'); a.ldr_lit('r3', acha | 1); a.bl('callr3'); a.pop(['r1']); a.push(['r0']); a.cmpi('r0', 0); a.bc('ne', 'raio')
-    a.pop(['r0']); a.b('sai')
+    a.movh('r0', 'r4'); a.ldr_lit('r3', acha | 1); a.bl('callr3'); a.pop(['r1']); a.mov('r1', 0x56); a.ldrb_r('r1', 'r4', 'r1'); a.lsl('r1', 'r1', 5); a.ldr_lit('r2', mao.RAIOS + mao.F_NOVO); a.add_r('r1', 'r1', 'r2'); a.str_i('r0', 'r1', 0); a.b('sai')
     # --- raio ---
     a.label('raio')
     a.movh('r0', 'r4'); a.ldr_lit('r3', LASER | 1); a.bl('callr3')

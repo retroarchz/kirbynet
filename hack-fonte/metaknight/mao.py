@@ -8,7 +8,7 @@ Bate em chefes também, com dano normal (soco 3, pedra 4, bala 1, agarrão 4; in
 Tudo roda no gancho de cada quadro do Kirby (chamado por aponta.gatilho) e o estado fica em ESTADO: igual em todos os aparelhos no
 multiplayer. O golpe é o "puft" do aponta.py: o tiro do Laser invisível em cima do alvo, com o poder do golpe."""
 import struct
-import guia, mao_arte
+import guia, mao_arte, raio_arte
 from guia import A, SO_BICHO, INVENCIVEL
 
 CODIGO, LIMITE = 0x08F4C000, 0x08F4D800
@@ -36,12 +36,16 @@ POSES = {'I': [(50, 0), (14, 1), (14, 2), (26, 3), (14, 2), (14, 1)], 'P': [(9, 
          'R': [*SEGURE(12)], 'A': [*SEGURE(14)], 'F': [*SEGURE(16)], 'O': [(20, 22), (20, 23)], 'D': [*SEGURE(20)], 'B': [*SEGURE(30)], 'C': [*SEGURE('s')]}
 assert all(q <= 127 for p in POSES.values() for q, _ in p)
 NOMES = list(POSES)
+NRAIO = len(NOMES)            # variante dos raios, logo depois das poses
 # efeito em cima do inimigo comum (campos a partir de estado + FICHA): alvo, rotina dele guardada, último em quem ela bateu, lista da
 # sala, vida, força de contato, fase, tipo, relógio, cor, tipo das balas, poder
 FICHA = 0xA0
 F_ALVO, F_ROTINA, F_BATIDO, F_LISTA, F_VIDA, F_CONTATO, F_FASE, F_TIPO, F_T, F_COR, F_ELEM, F_PODER = 0, 4, 8, 12, 16, 18, 20, 21, 22, 23, 24, 25
-PANCADA, GELO, FOGO, CHOQUE, TONTO, EMPURRA, CORTE = range(7)
-DURA = {GELO: 150, FOGO: 110, CHOQUE: 90, TONTO: 80, EMPURRA: 24}
+# segunda ficha igual, só do Kirby preto apontando sem a coroa (aponta.py): ele escreve o alvo em F_NOVO e a ficha o prende, sem tirar
+# vida, com raios roxos (raio_arte.py) por DURA[RAIO] quadros. Vale para os dois jeitos de jogar: a memória é a mesma em todos os aparelhos
+RAIOS, F_NOVO, SOM_RAIO = 0x0203D000, 28, 0xB5      # 32 bytes por jogador
+PANCADA, GELO, FOGO, CHOQUE, TONTO, EMPURRA, CORTE, RAIO = range(8)
+DURA = {GELO: 150, FOGO: 110, CHOQUE: 90, TONTO: 80, EMPURRA: 24, RAIO: 240}
 TIPO68 = {PANCADA: 0x20001007, GELO: 0x20000207, FOGO: 0x20000107, CHOQUE: 0x20000407, TONTO: 0x20001007, EMPURRA: 0x20001007, CORTE: 0x20002003}   # +0x68 do golpe
 RASTRO = {GELO: (0x29E, 0), FOGO: (0x297, 1), CHOQUE: (0x29D, 0)}      # desenhos do jogo que saem de quem leva gelo / fogo / choque
 VISUAL = {GELO: 0x0809EB90, FOGO: 0x0809E424, CHOQUE: 0x0809E79C}
@@ -78,6 +82,12 @@ def variantes(novo, tiles4):
             if f != ult: b += struct.pack('<iiI', -1, t, n); ult = f
             b += struct.pack('<ii', q, fr)
         vs.append(b + struct.pack('<i', -4))
+    b = b''
+    for g in raio_arte.desenhos():                  # última variante: raios em volta do inimigo preso (cores: fileira da coroa)
+        t = base + len(blocos) // 32
+        blocos += b''.join(oito(g, 8 * i, 8 * j) for j in range(4) for i in range(4))
+        b += struct.pack('<iiI', -1, t, 16) + struct.pack('<ii', raio_arte.TEMPO, novo([(0, 0x8000, 0)], 32, 32, 16, 16))
+    vs.append(b + struct.pack('<i', -4))
     assert tiles4 + 32 * base + len(blocos) <= BLOCOS_FIM, hex(len(blocos))
     return vs, (tiles4 + 32 * base, blocos)
 
@@ -110,8 +120,10 @@ def codigo(var, acha2, tipode):
     a.lb('r0', NOVA); a.cmpi('r0', 0x5A); a.bc('eq', 'jatem')                                           # primeira vez: vida cheia
     a.mov('r0', 0); a.movh('r1', 'r6'); a.mov('r2', TAM // 4)
     a.label('zera'); a.str_i('r0', 'r1', 0); a.addi('r1', 4); a.subi('r2', 1); a.bc('ne', 'zera')
+    a.ldr_lit('r1', RAIOS); a.lsl('r2', 'r5', 5); a.add_r('r1', 'r1', 'r2'); a.mov('r2', 8)
+    a.label('zerar'); a.str_i('r0', 'r1', 0); a.addi('r1', 4); a.subi('r2', 1); a.bc('ne', 'zerar')
     a.pbi(0x5A, NOVA); a.pbi(HPMAX, HP); a.pbi(1, VEZ)
-    a.label('jatem'); a.bl('ficha')
+    a.label('jatem'); a.bl('ficha'); a.bl('raios')
     # tecla V: apertou agora -> chama / guarda. Fraca demais (derrotada há pouco) não vem
     a.ldr_lit('r1', MAOKEY); a.ldrb_r('r0', 'r1', 'r5'); a.mov('r2', TECLA); a.ldrb_r('r1', 'r6', 'r2'); a.strb_r('r0', 'r6', 'r2')
     a.cmpi('r0', 0); a.bc('eq', 'semv'); a.cmpi('r1', 0); a.bc('ne', 'semv')
@@ -589,7 +601,11 @@ def codigo(var, acha2, tipode):
     a.label('visual')
     a.push([], lr=True); a.ldrb_i('r1', 'r5', F_TIPO); a.movh('r0', 'r7')
     for k, fn in VISUAL.items(): z = novo(); a.cmpi('r1', k); a.bc('ne', z); a.chama(fn); a.b('visfim'); a.label(z)
-    a.cmpi('r1', TONTO); a.bc('ne', 'visfim'); a.mov('r1', 0); a.ldr_lit('r2', 0x2A3); a.mov('r3', 0); a.push(['r7']); a.ldr_lit('r7', EFEITO | 1); a.bl('via7'); a.pop(['r7']); a.cmpi('r0', 0); a.bc('eq', 'visfim')
+    a.cmpi('r1', RAIO); a.bc('ne', 'vtonto')
+    a.mov('r1', 16); a.ldr_lit('r2', ANIM); a.mov('r3', var + NRAIO); a.push(['r7']); a.ldr_lit('r7', EFEITO | 1); a.bl('via7'); a.pop(['r7']); a.cmpi('r0', 0); a.bc('eq', 'visfim')
+    a.ldr_lit('r2', RAIOS); a.sub_r('r1', 'r5', 'r2'); a.lsr('r1', 'r1', 5); a.addi('r1', 4); a.movh('r2', 'r0'); a.addi('r2', 0x20); a.strb_i('r1', 'r2', 0xB)   # roxo: fileira da coroa de quem apontou
+    a.push(['r0']); a.bl('centro'); a.pop(['r2']); a.str_i('r0', 'r2', 0x34); a.str_i('r1', 'r2', 0x38); a.b('visfim')
+    a.label('vtonto'); a.cmpi('r1', TONTO); a.bc('ne', 'visfim'); a.mov('r1', 0); a.ldr_lit('r2', 0x2A3); a.mov('r3', 0); a.push(['r7']); a.ldr_lit('r7', EFEITO | 1); a.bl('via7'); a.pop(['r7']); a.cmpi('r0', 0); a.bc('eq', 'visfim')
     a.ldr_i('r1', 'r0', 0x38); a.ldr_lit('r2', 14 << 8); a.sub_r('r1', 'r1', 'r2'); a.str_i('r1', 'r0', 0x38)
     a.label('visfim'); a.pop(['r0']); a.bx('r0')
     # tira(r7, r5): devolve cor, animação e contato. larga_ef(r5): encerra o efeito de onde estiver
@@ -611,6 +627,17 @@ def codigo(var, acha2, tipode):
     a.label('nachou'); a.ldrb_i('r0', 'r7', 0); a.cmpi('r0', 1); a.bc('ne', 'nfora'); a.mov('r0', 1); a.cmpi('r0', 0); a.bx('lr')
     a.label('nulo'); a.bx('lr')                                                                             # rotina do inimigo sob efeito: não pensa, não ataca
     a.pool()
+    # raios(r4 = kirby, r5 = jogador): a ficha do apontar sem coroa. Alvo novo: solta o anterior e prende este; o mesmo: recomeça o tempo
+    a.label('raios')
+    a.push(['r5', 'r6', 'r7'], lr=True); a.ldr_lit('r6', RAIOS); a.lsl('r0', 'r5', 5); a.add_r('r6', 'r6', 'r0')
+    a.ldr_i('r7', 'r6', F_NOVO); a.cmpi('r7', 0); a.bc('eq', 'rsegue'); a.mov('r0', 0); a.str_i('r0', 'r6', F_NOVO); a.ldr_lit('r0', SOM_RAIO); a.bl('som')
+    a.bl('lista'); a.movh('r5', 'r6'); a.push(['r0'])
+    a.ldrb_i('r0', 'r5', F_FASE); a.cmpi('r0', 0); a.bc('eq', 'rprende'); a.ldr_i('r1', 'r5', F_ALVO); a.alu('cmp', 'r1', 'r7'); a.bc('ne', 'rlarga')
+    a.pop(['r0']); a.mov('r0', 0); a.strb_i('r0', 'r5', F_T); a.b('rsegue')
+    a.label('rlarga'); a.bl('larga_ef')
+    a.label('rprende'); a.pop(['r0']); a.str_i('r0', 'r5', F_LISTA); a.str_i('r7', 'r5', F_ALVO); a.mov('r0', RAIO); a.strb_i('r0', 'r5', F_TIPO); a.mov('r0', 0); a.strb_i('r0', 'r5', F_T); a.mov('r0', 2); a.strb_i('r0', 'r5', F_FASE)
+    a.label('rsegue'); a.subi('r6', FICHA); a.bl('ficha')
+    a.pop(['r5', 'r6', 'r7']); a.pop(['r0']); a.bx('r0')
     # ficha(r6 = estado): todo quadro. fase 1 = golpe chegando; 2 = reação do jogo; 3 = sob efeito
     a.label('ficha')
     a.push(['r4', 'r5', 'r7'], lr=True); a.movh('r5', 'r6'); a.addi('r5', FICHA)
@@ -631,7 +658,8 @@ def codigo(var, acha2, tipode):
     a.ldr_i('r0', 'r7', 8); a.ldr_lit('r1', 0x01001200); a.alu('tst', 'r0', 'r1'); a.bc('ne', 'ffim1')
     a.mov('r2', 0x78); a.ldr_r('r0', 'r7', 'r2')
     for fn in MACHUCADO: a.ldr_lit('r1', fn | 1); a.alu('cmp', 'r0', 'r1'); a.bc('eq', 'ffim1')
-    a.ldrb_i('r1', 'r5', F_TIPO); a.cmpi('r1', 0); a.bc('eq', 'fzera1'); a.ldr_lit('r1', 'nulo'); a.alu('cmp', 'r0', 'r1'); a.bc('eq', 'fzera1')   # já preso pela outra mão
+    a.ldrb_i('r1', 'r5', F_TIPO); a.cmpi('r1', 0); a.bc('eq', 'fzera1'); a.ldr_lit('r2', 'nulo'); a.alu('cmp', 'r0', 'r2'); a.bc('ne', 'fsolto'); a.cmpi('r1', RAIO); a.bc('eq', 'ffim1'); a.b('fzera1')
+    a.label('fsolto'); a.movh('r1', 'r2'); a.mov('r2', 0x78)   # já preso pela outra mão
     a.str_i('r0', 'r5', F_ROTINA); a.str_r('r1', 'r7', 'r2')
     a.movh('r1', 'r7'); a.addi('r1', 0x20); a.ldrb_i('r0', 'r1', 0xF); a.strb_i('r0', 'r5', F_COR)
     a.mov('r1', 0x68); a.ldr_r('r0', 'r7', 'r1'); a.mov('r2', 7); a.movh('r3', 'r0'); a.alu('and_', 'r3', 'r2'); a.strh_i('r3', 'r5', F_CONTATO); a.alu('bic', 'r0', 'r2'); a.str_r('r0', 'r7', 'r1')   # preso não machuca ninguém
@@ -652,9 +680,10 @@ def codigo(var, acha2, tipode):
     a.movh('r1', 'r7'); a.addi('r1', 0x20); a.ldrb_i('r2', 'r5', F_COR); a.mov('r0', 0)                       # r0 = velocidade, r2 = cor
     a.cmpi('r4', TONTO); a.bc('eq', 'fvel'); a.cmpi('r4', FOGO); a.bc('eq', 'ffogo')
     a.strb_i('r0', 'r1', 0xC)                                                                               # gelo e choque: o desenho para
-    a.cmpi('r4', CHOQUE); a.bc('eq', 'fchoque')
+    a.cmpi('r4', CHOQUE); a.bc('eq', 'fchoque'); a.cmpi('r4', RAIO); a.bc('eq', 'fraio')
     a.cmpi('r3', DURA[GELO] - 36); a.bc('lo', 'fvel'); a.lsr('r4', 'r3', 3); a.bc('lo', 'fvel')                # gelo derretendo: pisca
     a.mov('r2', 15); a.b('fvel')
+    a.label('fraio'); a.mov('r0', 0x80); a.lsr('r4', 'r3', 2); a.bc('lo', 'fvel'); a.neg('r0', 'r0'); a.b('fvel')                # treme no lugar
     a.label('fchoque'); a.mov('r0', 0x80); a.lsr('r4', 'r3', 2); a.bc('lo', 'fch1'); a.neg('r0', 'r0'); a.label('fch1'); a.lsr('r4', 'r3', 4); a.bc('lo', 'fvel'); a.mov('r2', 15); a.b('fvel')
     a.label('ffogo')                                                                                        # quem anda no chão corre de um lado para o outro
     a.mov('r4', 0x62); a.ldrb_r('r4', 'r7', 'r4'); a.lsr('r4', 'r4', 3); a.bc('lo', 'fvel'); a.ldr_i('r4', 'r7', 8); a.lsr('r4', 'r4', 1); a.lsl('r4', 'r4', 1); a.mov('r0', 0x90); a.lsl('r0', 'r0', 1)

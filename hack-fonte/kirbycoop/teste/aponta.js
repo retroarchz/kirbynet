@@ -1,4 +1,5 @@
 // Tecla C do Kirby preto (aponta e solta o raio). node aponta.js <pasta> <caso>: inimigo | forte | amigo | ar | esquerda | cor | habilidade | segura
+// SEMCOROA=1 PRESO=1: o inimigo fica preso em raios roxos (T=400); DE_NOVO=t aponta outra vez; ANDA=1 o Kirby encosta nele; ASPIRA=t aspira
 const fs = require('fs'), R = __dirname + '/../../../', FORA = process.argv[2], CASO = process.argv[3];
 const { abre } = require('./base.js'), KC = require(R + 'kirbycoop.js');
 const g = fs.readFileSync(R + 'game.js', 'utf8'), i = g.indexOf('const AM_METAKNIGHT = ['), f = g.indexOf('function amMetaKnight(rom)');
@@ -35,16 +36,19 @@ if (process.env.FORCA) for (let o = 0xF4A000; o < 0xF4A800; o += 4) if (rom[o] =
   // TAPA=F0 (ou outro bloco, em hexa): cerca o alvo com esse bloco; ABRE=1 deixa a casa de cima aberta
   const anel = []; if (process.env.TAPA) { poe(); const N = 0x02023530, L = m.r16(N + 0xBC) >> 4, M = 0x02024ED0 + 1950 * m.r8(N + 0x65E), ax = s32(m, alvo + 0x40) >> 12, ay = s32(m, alvo + 0x44) >> 12;
     for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) if ((x || y) && !(process.env.ABRE && !x && y < 0)) { const e = M + (ay + y) * L + ax + x; m.w8(e, parseInt(process.env.TAPA, 16)); anel.push(e); } }
+  const FR = 0x0203D000, ev = []; let ult = '', xs = [], pres = 0;
   for (let t = 0; t < +(process.env.T || 110); t++) {
-    if (bateu < 0 && t % 45 < 40 && !process.env.SOLTO) poe();
-    m.w8(C, t < (CASO === 'segura' ? 100 : 4) || (process.env.VEZES && t % 45 < 4) ? 1 : 0); W.step(['']);
+    if (bateu < 0 && t % 45 < 40 && !process.env.SOLTO && !(process.env.PRESO && t > 8)) poe();
+    m.w8(C, t < (CASO === 'segura' ? 100 : 4) || (process.env.VEZES && t % 45 < 4) || (process.env.DE_NOVO && t >= +process.env.DE_NOVO && t < +process.env.DE_NOVO + 4) ? 1 : 0); W.step([process.env.ANDA && t > 60 && t < 130 ? (lado > 0 ? 'R' : 'L') : process.env.ASPIRA && t >= +process.env.ASPIRA && t < +process.env.ASPIRA + 70 ? 'B' : '']);
+    if (process.env.PRESO) { const q = 'fase ' + m.r8(FR + 20) + ' vida ' + vida() + ' contato ' + (m.r32(alvo + 0x68) & 7) + ' minha ' + m.r8(K0 + 0x100) + ' boca ' + (m.r32(K0 + 8) >> 7 & 1); if (q !== ult) { ev.push(t + ': ' + q); ult = q; } if (m.r8(FR + 20) === 3) { pres++; xs.push(s32(m, alvo + 0x40) >> 8); } }
     const p = m.r16(K0 + 0xD4); poses.add(p);
     if (process.env.LOG) { const n = m.r8(0x03002E7C); for (let k = 0; k < n; k++) { const T = m.r32(0x03002560 + 4 * k), o = m.r16(T + 6), a = m.r16(T + 0x12) & 0x10 ? 0x02000000 + o * 4 : 0x03000000 + o; if (o && m.r8(a) === 2 && m.r32(a + 0x70) === K0) console.log(t, a.toString(16), 'x', s32(m, a + 0x40) - s32(m, K0 + 0x40) >> 8, 'vx', m.r16(a + 0x50).toString(16), 'fl', m.r32(a + 8).toString(16), 'u62', m.r8(a + 0x62).toString(16), 'u5c', m.r32(a + 0x5C).toString(16), 'u58', m.r32(a + 0x58).toString(16), 'u6c', m.r32(a + 0x6C).toString(16), 'an', m.r16(a + 0x1C).toString(16), m.r8(a + 0x2A), 'poder', m.r8(a + 0x63), [0x78, 0x7C, 0x80, 0x84].map(z => m.r32(a + z).toString(16)).join()); } } if (p === 52 && !tem) tiros++; tem = p === 52;
     if (process.env.VEZES && vida() !== vv) { log.push(t + ':' + vida()); vv = vida(); } if (bateu < 0 && vida() !== v0) { bateu = t; log.push(['vida', v0, '->', vida(), 'no quadro', t].join(' ')); }
-    if (t < (process.env.VEZES ? 9e9 : 44) && t % (process.env.VEZES ? 15 : 2) === 0) { s.video(0, tela); fotos.push(Buffer.from(tela)); }
+    if (t < (process.env.VEZES || process.env.PRESO ? 9e9 : 44) && t % (process.env.VEZES ? 15 : process.env.PRESO ? 5 : 2) === 0) { s.video(0, tela); fotos.push(Buffer.from(tela)); }
   }
   if (anel.length) console.log('blocos em volta do alvo que ficaram', anel.filter(e => m.r8(e) === parseInt(process.env.TAPA, 16)).length, 'de', anel.length);
   const x0 = s32(m, K0 + 0x40); for (let q = 0; q < 30; q++) W.step([lado > 0 ? 'L' : 'R']);
   console.log(process.env.CHEFE || '', log.join(' | ') || 'vida não mudou', '| poses', [...poses].join(), '| tiros', tiros, '| minha vida', minha, '->', m.r8(K0 + 0x100), '| anda depois', s32(m, K0 + 0x40) !== x0, '| ainda existe', alvo ? viv().some(([a]) => a === alvo) : '-');
-  fs.writeFileSync(FORA + '/' + CASO + (process.env.CHEFE || '') + '.bin', Buffer.concat(fotos)); process.exit(0);
+  if (process.env.PRESO) console.log(ev.join(' | '), '\n   quadros preso', pres, 'x do inimigo de', Math.min(...xs), 'a', Math.max(...xs));
+  fs.writeFileSync(FORA + '/' + (process.env.NOME || '') + CASO + (process.env.CHEFE || '') + '.bin', Buffer.concat(fotos)); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

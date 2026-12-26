@@ -145,6 +145,7 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
     const c = [[0, 0], [0, 0]], puft = [0, 0], sumiu = [0, 0]; let hostApontou = 0, q0 = 0;
     const CO = 0x0203FFEC, N1 = 0x02023530 + 0x668, W32 = (m, a, v) => { m.w16(a, v & 0xFFFF); m.w16(a + 2, v >>> 16); }, motores = () => [ap[0].s, motorB()];
     const coroas = (r) => console.log(r, '| coroa na tela do host', motores()[0].ram(0).r8(CO), motores()[0].ram(0).r8(CO + 1), '| na do convidado', motores()[1].ram(0).r8(CO), motores()[1].ram(0).r8(CO + 1), '| desenho', motores().map(s => s.ram(0).r16(KB + 0xE0)).join());
+    const presoV = [new Map(), new Map()];   // PUFT: sem a coroa, o inimigo fica preso em raios roxos nas duas telas
     let onde = null; const mapa = (m, x) => 0x02024ED0 + 1950 * m.r8(N1 + 0x65E) + onde[1] * (m.r16(N1 + 0xBC) >> 4) + x, blocos = () => motores().map(s => Array.from({ length: 5 }, (_, k) => s.ram(0).r8(mapa(s.ram(0), onde[0] + onde[2] * (2 + k))).toString(16)).join(' ')).join('  /  ');
     coroas('começo');
     for (let t = 0; t < 500; t++) {
@@ -163,10 +164,14 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
         const qd = m.r32(0x0203F9E0); if (vivo && qd >= q0 && qd < q0 + 45) { W32(m, b + 0x40, s32(m, KB + 0x40) + (process.env.PX ? process.env.PX * 256 : (m.r32(KB + 8) & 1 ? -1 : 1) * 40 * 256)); W32(m, b + 0x44, s32(m, KB + 0x44) + (process.env.PY || 0) * 256); W32(m, b + 0x60, m.r16(KB + 0x60) | m.r16(b + 0x62) << 16); } else if (!vivo && !sumiu[i]) { sumiu[i] = qd; console.log('puft: sumiu na tela', i ? 'do convidado' : 'do host', 'no quadro', qd - q0); } });
       await roda([t >= 300 && t < 306 ? 'ESP' : '', (process.env.DEDO !== '2' && t >= 20 && t < 26) || (t >= 400 && t < 406) ? 'COR' : (t >= 100 && t < 106) || (t >= 200 && t < 206) || (process.env.PUFT && t >= 458 && t < 464) ? 'ESP' : '']);
       [ap[0].s.ram(0), motorB().ram(0)].forEach((m, i) => { if (m.r16(KB + 0xD4) === 52) c[i][0]++; c[i][1] += tiro(m); if (m.r16(K0 + 0xD4) === 52) hostApontou++; });
+      if (process.env.PUFT) motores().forEach((q, i) => { const m = q.ram(0), F = 0x0203D020, a = m.r32(F), f = m.r8(F + 20); presoV[i].set(m.r32(0x0203F9E0), f ? [f, m.r8(F + 22), a.toString(16), m.r32(a + 0x40), m.r32(a + 0x44), m.r16(a + 0x80), m.r32(a + 0x78).toString(16)].join(' ') : '0'); });
+      if (process.env.PUFT && t === 480) { ap[0].W.shot('presoA.png'); ap[1].mundo.shot('presoB.png'); }
       if (t === 118) { ap[0].W.shot('dedoA.png'); ap[1].mundo.shot('dedoB.png'); }
     }
     let comuns = 0, dif = 0; for (const [q, a] of fotos[0]) { const b = fotos[1].get(q); if (b === undefined || q >= Math.max(...fotos[1].keys()) || q >= Math.max(...fotos[0].keys())) continue; comuns++; if (a !== b) { dif++; if (dif < 4) console.log('diferente no quadro', q, a, b, '| comparados de', Math.min(...fotos[1].keys()), 'a', Math.max(...fotos[1].keys())); } }
     console.log('convidado preto: quadros apontando / com raio | tela do host', c[0].join('/'), '| tela dele', c[1].join('/'), '| host de outra cor apontou', hostApontou, '| quadros comparados', comuns, 'diferentes', dif, '| pedidos de nova cópia', ap.map(z => z.km.medidas().desencontros).join(), '| cores', [K0, KB].map(k => ap[0].s.ram(0).r8(k + 0xDF)).join());
+    if (process.env.PUFT) { let c = 0, x = 0, f3 = [0, 0]; for (const [q, a] of presoV[0]) if (presoV[1].has(q)) { c++; if (presoV[1].get(q) !== a) { x++; if (x < 4) console.log('preso diferente', q, a, '/', presoV[1].get(q)); } } presoV.forEach((v, i) => { for (const a of v.values()) if (a[0] === '3') f3[i]++; });
+      console.log('preso em raios: quadros comparados', c, 'diferentes', x, '| quadros preso host/convidado', f3.join('/')); }
     if (process.env.DEDO === '2') { for (let t = 0; t < 20; t++) await roda(['', t > 5 && t < 10 ? 'COR' : '']); coroas('ligou outra vez'); ap[0].km.saiu(1); ap[1].km.saiu(0);
       for (let t = 0; t < 60; t++) { fila.length = 0; for (const a of ap) if (a.km.quadro(0) === false) a.s.runFrame([0]); tick++; }
       console.log('depois de sair: coroa no jogo do convidado', ap[1].s.ram(0).r8(CO), '| no host (vagas 0,1)', ap[0].s.ram(0).r8(CO), ap[0].s.ram(0).r8(CO + 1)); }
