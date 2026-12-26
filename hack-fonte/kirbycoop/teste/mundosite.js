@@ -171,6 +171,16 @@ const estado = (m) => JSON.stringify([0, 1, 2, 3].map(i => { const k = K0 + i * 
     ap[1].W.shot('kBsolo.png');
     process.exit(0);
   }
+  if (process.env.LIGA) {   // telefone (R do GBA): o host liga e depois o convidado, várias vezes; a bateria não pode acabar
+    const v = [[], []], ligs = new Set();
+    for (let t = 0; t < 3600; t++) {
+      const p = t % 450; for (const q of [ap[0].s, motorB()]) { const m = q.ram(0); if (m.r32(0x0203F9E0) % 450 === 15) m.w16(K0 + 3 * KSZ + 0x60, 101); for (const k of [0, 1]) if (m.r32(K0 + k * KSZ + 0x78) >>> 0 === 0x08057AD1) ligs.add((q === ap[0].s ? 'host' : 'conv') + ' vê P' + (k + 1) + ' ligar ' + (t / 450 | 0)); }
+      await roda([p >= 20 && p < 26 && (t / 450 | 0) % 2 === 0 ? 'RB' : '', p >= 20 && p < 26 && (t / 450 | 0) % 2 === 1 ? 'RB' : '']);
+      if (p === 445) [ap[0].s.ram(0), motorB().ram(0)].forEach((m, i) => v[i].push([m.r8(K0 + 0xDC), m.r8(K0 + KSZ + 0xDC)].join('/')));
+    }
+    let comuns = 0, dif = 0; for (const [q, a] of fotos[0]) { const b = fotos[1].get(q); if (b === undefined || q >= Math.max(...fotos[1].keys())) continue; comuns++; if (a !== b) { dif++; console.log('diferente no quadro', q, 'de', Math.min(...fotos[1].keys()), a, b); } }
+    console.log([...ligs].join(' | ')); console.log('bateria host/convidado na tela do host', v[0].join(' '), '| na do convidado', v[1].join(' '), '| quadros comparados', comuns, 'diferentes', dif); process.exit(0);
+  }
   const SEQ = ['R', 'R', 'B', 'L', 'A', 'R', 'B', 'L', 'U', '', 'D', 'A'];
   const Q = +(process.env.Q || 3600);
   for (let t = 0; t < Q; t++) {

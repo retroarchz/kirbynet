@@ -746,6 +746,7 @@ function startRun(opts) {
   // Sapphire o jogo é o mesmo do original). Quem escolher a Sapphire na Collection Room antes do multiplayer vira o MK.
   const mkSala = !!run.net && !run.free && SYS.id === "gba" && Cheats.game === "B8KE" && amMetaKnight(roms) === 1;
   run.mkSala = mkSala;
+  if (run.net && SYS.id === "gba" && Cheats.game === "B8KE") amBateria(roms);   // em sala também (todos com a mesma ROM)
   const amSolo = !run.net && SYS.id === "gba" && Cheats.game === "B8KE";
   if (amSolo) amAlteracoes(roms, run.solokc);
   quetzalTipos(roms);   // ajustes fixos do Quetzal: valem sempre (também online, todos iguais)
@@ -1066,7 +1067,16 @@ const AM_METAKNIGHT = [
 // junto: o amigo ocupa um Kirby "do computador"; o hack conta jogadores em gNumHumanPlayers (só os humanos viram
 // Meta Knight), então os literais dele passam a ler um byte nosso (o kirbycoop escreve 4 enquanto se joga a fase).
 const AM_JOGADORES = 0x0203F9F0;
+// bateria do telefone (tecla R do GBA, S no teclado) que nunca acaba: a ligação tirava 1 da bateria (sub_080572A0,
+// subs r1,#1); agora deixa sempre em 3, cheia. Vale para todos os jogadores
+function amBateria(rom) {
+  const at = 0x5735A;
+  if (rom[at] !== 0x01 || rom[at + 1] !== 0x39 || rom[at - 2] !== 0x01 || rom[at - 1] !== 0x78) return 0;
+  rom[at] = 0x03; rom[at + 1] = 0x21;   // movs r1,#3
+  return 1;
+}
 function amAlteracoes(rom, junto) {
+  amBateria(rom);
   amMetaKnight(rom);   // já aplicado antes (pronto do "?")? não muda nada
   if (!junto) return;
   const v = new DataView(rom.buffer, rom.byteOffset, rom.byteLength);

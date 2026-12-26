@@ -360,3 +360,6 @@ botão "📋 Log do coop", Pokémon do meio alinhado, 3 contra 1 sem reiniciar. 
   (mesma sala, LONGE, BARRA, SETA, MK, rede ruim): mesmas telas e 0 desencontros, e corrigiu o nome da habilidade do
   convidado, que mostrava a do host (MASTER com o host de Meta Knight); as carinhas do topo também mostram o chapéu.
 - Chamar o painel no MESMO quadro do redesenha deixava o Kirby do host amarelo por um instante e sem nome da rota.
+
+
+**Bateria do telefone infinita (25/12/2026):** game.js amBateria troca 0x5735A `subs r1,#1` por `movs r1,#3` (sub_080572A0); vale sozinho, junto e em sala. O jogo ainda recusa ligar quando os 4 Kirbys estão na mesma sala (regra dele). Testes: teste/bateria.js (SAVE=sandro, ORIGINAL=1 compara) e LIGA=1 MK=1 mundosite.js.
