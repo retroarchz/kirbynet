@@ -91,3 +91,20 @@ Prioridade dele: "PRIORIZE O 60FPS". Nada foi otimizado ainda; só o medidor fic
   resolução menor (F1CE_SCALE, hoje 1280x720).
 - Também falta: save (cellSaveDataFixedLoad2/Save2) e som picotando.
 - Medir também no Firefox (fotoff.js), que é o navegador que ele usa.
+
+## 60 FPS: feito em 26/12/2026 (Firefox agora igual ao Chrome)
+
+Firefox antes -> depois: logos 13-26 -> 60; carregamento 14-19 -> 120-165; titulo 10-15 -> ~27; menu -> ~40;
+menu pesado (921 desenhos) 10-15 -> 17; filme 14 -> ~26 (o filme e de 30). Falta: logo em video 6-8, menu pesado.
+
+- `relogio.cpp` (novo): no Windows, Atomics.wait com prazo dorme 15,6 ms mesmo pedindo 0,02 ms (medir em `pagina/sono.html`).
+  Uma thread acorda cada espera na hora; ligado por `-Wl,--wrap=emscripten_futex_wait` e `emscripten_thread_sleep`. Gasta um nucleo.
+- Imagem direta: a thread de video desenha na tela da pagina (`telaDireta` em aba.js, `web_pede_tela` em hle_gcm.cpp), no maximo
+  2 quadros na frente. `?copia` na pagina de teste volta ao jeito antigo.
+- FOTO TRAVA O FIREFOX: captureScreenshot durante a montagem dos efeitos trava o video 10 s por vez. Medir com `SEMFOTO=1 node fotoff.js`.
+- F1CE_MSAA=1 (sem suavizacao) por padrao em pre_sonic.js. Meia resolucao quase nao ajuda (28 -> 30).
+- Efeitos: lista guardada no navegador; da 2a abertura em diante sao montados no comeco e somem os 10-15 s parados no titulo.
+- `sinal_linha` so olha a lista se a linha for de tarefa dormindo (era 31% da thread principal); registro repetido corta em 60 linhas.
+- SPU: `aot.sh` traduz `spu/blocos*.txt` (gravar mais com F1CE_SPU_DUMP_BLOCKS). Perfil: `perfil.js`/`le_perfil.py` (Chrome), `perfilff.js`/`le_ff.py` (Firefox).
+- Proximo: no menu pesado ninguem esta cheio, e fila de esperas (jogo -> SPU `linha_cadeia` -> leitor de comandos -> video);
+  no logo em video, duas tarefas presas em `spu_aotc_133` (decodificador). 60 de verdade no jogo pede mexer no limite de 30 dele.

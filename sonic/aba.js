@@ -81,7 +81,7 @@ async function comeca(daqui, p) {
   await fala(navigator.serviceWorker.controller, "pasta");
   const teste = await fetch("pacote/PS3_GAME/PARAM.SFO");
   if (!teste.ok) { rodando = false; return diga("Não consegui ler a pasta do jogo. Toque em Jogar e escolha de novo."); }
-  const tela = $("tela"), x = $("video").getContext("bitmaprenderer"), linhas = window.linhas = [];
+  const tela = $("tela"), linhas = window.linhas = [];
   let n = 0, total = 0;
   document.querySelector(".page").hidden = true; tela.hidden = false;
   document.activeElement?.blur();
@@ -89,10 +89,13 @@ async function comeca(daqui, p) {
   const diz = t => { linhas.push(t); if (linhas.length > 3000) linhas.shift(); if (/FATAL|abort/i.test(t)) $("aviso").textContent = "O jogo parou: " + t; };
   window.Module = {
     print: diz, printErr: diz, discoUrl: "pacote/PS3_GAME/", listaUrl: "pacote/motor/lista.json",
+    // a thread de vídeo desenha direto na tela da página (copiar cada quadro custava caro no Firefox)
+    telaDireta() { return $("video").transferControlToOffscreen?.(); },
     mostra(b) {
       const v = $("video");
-      if (v.width !== b.width || v.height !== b.height) { v.width = b.width; v.height = b.height; }
-      x.transferFromImageBitmap(b); n++; if (!total++) $("aviso").textContent = "";
+      if (b && (v.width !== b.width || v.height !== b.height)) { v.width = b.width; v.height = b.height; }
+      if (b) v.getContext("bitmaprenderer").transferFromImageBitmap(b);
+      n++; if (!total++) $("aviso").textContent = "";
     }
   };
   setInterval(() => { $("fps").textContent = total ? n + " fps" : ""; window.fps = n; window.quadros = total; n = 0; }, 1000);
